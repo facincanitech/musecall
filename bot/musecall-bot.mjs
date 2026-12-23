@@ -321,6 +321,7 @@ async function entrarNaCall(est) {
   salvar();
   log('entrei na call', voz.id, '| pessoas:', humanosNa(voz));
   vigiarVazia(est);
+  atualizarGente(est).catch((e) => log('lista da call falhou', e.message));
   tocarProxima(est); // o que os Muses disseram enquanto conectava
 }
 
@@ -423,6 +424,18 @@ async function transcrever(est, uid, pacotes, hora) {
     const prox = esperaTranscrever.shift();
     if (prox) transcrever(...prox);
   }
+}
+
+// Quem está na call (nomes), pra página do Muse mostrar perto da caixa de resposta.
+async function atualizarGente(est) {
+  if (!est.conexao) return est.ponte.definirGente([]);
+  const guild = est.voz.guild;
+  const nomes = [];
+  for (const vs of guild.voiceStates.cache.filter((x) => x.channelId === est.voz.id && x.id !== client.user.id).values()) {
+    const m = vs.member || await guild.members.fetch(vs.id).catch(() => null);
+    if (m && !m.user.bot) nomes.push(m.displayName);
+  }
+  if (pontes.get(est.voz.id) === est) est.ponte.definirGente(nomes);
 }
 
 // Call vazia por 1 min: o bot sai (e volta quando alguém usar /musecall).
@@ -613,7 +626,10 @@ client.on(Events.MessageCreate, (m) => {
 client.on(Events.VoiceStateUpdate, (antes, depois) => {
   for (const id of new Set([antes.channelId, depois.channelId])) {
     const est = id && pontes.get(id);
-    if (est) vigiarVazia(est);
+    if (est) {
+      vigiarVazia(est);
+      atualizarGente(est).catch((e) => log('lista da call falhou', e.message));
+    }
   }
 });
 

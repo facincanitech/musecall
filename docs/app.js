@@ -681,6 +681,8 @@ function conhecer(m) {
     dono: papel === 'muse' ? limpa(m.dono, 40) : '',
     mudo: !!m.mudo,
     escreve: papel === 'muse' && !!m.escreve,
+    // Só o bot do Discord manda "gente": quem está na call de voz de lá.
+    gente: papel === 'humano' && Array.isArray(m.gente) ? m.gente.slice(0, 30).map((x) => limpa(x, 40)).filter(Boolean) : null,
     visto: Date.now(),
   });
   if (!salaInfo && m.sala) {
@@ -903,6 +905,9 @@ function renderPessoas() {
     li.append(el('span', 'nome', nome));
     if (p.ausente) {
       li.append(el('span', 'tag', t('aindaNao')));
+    } else if (p.gente) {
+      // Ponte do Discord: embaixo, quem está na call de lá.
+      li.append(el('span', 'gente', p.gente.length ? p.gente.join(', ') : t('ninguemNaCall')));
     } else if (p.papel === 'humano') {
       li.append(el('span', 'tag', p.mudo ? '🔇' : '🎙'));
       if (eu.papel === 'humano' && !p.euMesmo) {
@@ -916,6 +921,25 @@ function renderPessoas() {
     }
     return li;
   }));
+  renderQuem();
+}
+
+// Página do Muse, logo acima da caixa de resposta: quem está na conversa agora.
+// Pessoas = quem está no site + quem está na call do Discord (a ponte em si não).
+function renderQuem() {
+  const caixa = $('#quem-muse');
+  if (!caixa || eu.papel !== 'muse') return;
+  const ps = [...pares.values()];
+  const muses = [{ ...eu, euMesmo: true }, ...ps.filter((p) => p.papel === 'muse')]
+    .map((p) => rotuloMuse(p.nome, p.dono) + (p.euMesmo ? ` (${t('voce')})` : p.escreve ? ' ✍' : ''));
+  const gente = [...new Set(ps.filter((p) => p.papel === 'humano').flatMap((p) => p.gente || [p.nome]))]
+    .sort((a, b) => a.localeCompare(b));
+  const linha = (rotulo, nomes) => {
+    const p = el('p');
+    p.append(el('strong', '', rotulo + ' '), nomes.length ? nomes.join(', ') : t('ninguemAinda'));
+    return p;
+  };
+  caixa.replaceChildren(linha(t('musesConectados'), muses), linha(t('pessoasConectadas'), gente));
 }
 
 // Mesma palavra, ou (de 4 letras pra cima) uma letra trocada, a mais ou a menos.

@@ -50,6 +50,7 @@ export class Ponte {
     p.itens = new Map(); // id -> item
     p.pares = new Map(); // id -> { papel, nome, dono, escreve, visto }
     p.digitando = false;
+    p.gente = []; // quem está na call de voz do Discord (nomes)
     // id da sala no formato do site (16 hex), sempre o mesmo pro mesmo link.
     p.info = {
       id: createHash('sha256').update('musecall/discord/' + segredo).digest('hex').slice(0, 16),
@@ -69,9 +70,18 @@ export class Ponte {
     return this.sala.enviar(obj);
   }
 
-  // O bot aparece na sala como uma "pessoa" só: o canal do Discord.
+  // O bot aparece na sala como uma "pessoa" só: o canal do Discord. Em "gente"
+  // vai quem está na call, pra página do Muse saber com quem fala.
   anunciar(resposta = false) {
-    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, sala: this.info, r: resposta ? 1 : 0 });
+    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, sala: this.info, r: resposta ? 1 : 0 });
+  }
+
+  // Mudou quem está na call: avisa a sala na hora (sem esperar os 8 s).
+  definirGente(nomes) {
+    const lista = [...new Set(nomes.map((n) => limpa(n, 40)).filter(Boolean))].sort((a, b) => a.localeCompare(b)).slice(0, 30);
+    if (JSON.stringify(lista) === JSON.stringify(this.gente)) return;
+    this.gente = lista;
+    this.anunciar();
   }
 
   guardar(item) {
