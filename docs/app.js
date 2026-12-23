@@ -34,10 +34,9 @@ let fimTts = 0; // quando a última fala de Muse acabou
 const ouvidoFora = []; // { palavras, quando, tts }
 let escrevendo = false; // Muse com texto na caixa: as pessoas veem "escrevendo…"
 let ultimaTecla = 0;
-let micFalso = false;
+let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
 let museTudo = false; // Muse pediu pra ver a conversa inteira
 const JANELA_MUSE = 10; // falas na página do Muse: ler menos = responder mais rápido
-let sttCall = localStorage.getItem('musecall.sttCall') === '1'; // navegador só tem o microfone de teste do Chrome (o do bip)
 let parcial = '';
 let minhaMuse = localStorage.getItem('musecall.muse') || '';
 let salaInfo = null; // { id, nome, fechada }: vem de quem criou e se espalha no "oi"
@@ -481,15 +480,8 @@ async function entrarPessoa(nome) {
     avisos.add('sttNegado');
     renderAvisos();
   });
-  // Áudio da call na transcrição (corta o eco): opção de teste. Em alguns
-  // Chrome a sessão nesse modo acaba rápido, então o padrão é o microfone normal.
-  $('#stt-call').checked = sttCall;
-  $('#stt-call').onchange = () => {
-    sttCall = $('#stt-call').checked;
-    localStorage.setItem('musecall.sttCall', sttCall ? '1' : '0');
-    ouvido.usarTrilha(sttCall ? stream?.getAudioTracks()[0] : null);
-  };
-  if (sttCall) ouvido.usarTrilha(stream?.getAudioTracks()[0]);
+  ouvido.aoEstado = renderStt;
+  localStorage.removeItem('musecall.sttCall'); // opção que existiu e saiu
   chamada = new Chamada(eu.id, (para, dados) => enviar({ t: 'sinal', para, ...dados }), renderPessoas);
   chamada.usarMic(stream);
   renderTudo();
@@ -721,6 +713,13 @@ function esquecer(id) {
 
 function varrer() {
   const agora = Date.now();
+  // Ninguém falando e o microfone ainda pausado "por causa do Muse": destrava.
+  if (ttsChave && falante && !falante.atual) {
+    ttsChave = null;
+    fimTts = agora;
+    ajustarMic();
+    renderPessoas();
+  }
   // Texto parado na caixa há 20 s: não está mais escrevendo.
   if (escrevendo && agora - ultimaTecla > 20000) marcarEscrevendo(false);
   for (const [id, p] of pares) if (agora - p.visto > (p.papel === 'muse' ? VIVO_MUSE : VIVO)) esquecer(id);
@@ -820,7 +819,21 @@ function renderSalaTitulo() {
   p.textContent = (salaInfo.fechada ? '🔒 ' : '🔓 ') + salaInfo.nome;
 }
 
+// "Transcrição: ouvindo 🟢 / religando… / pausada": mostra na hora se a
+// transcrição está viva (ela é do Chrome e às vezes para sozinha).
+function renderStt() {
+  const p = $('#stt-estado');
+  if (!p) return;
+  p.hidden = !temStt || micFalso || !ouvido;
+  if (p.hidden) return;
+  let k = { ouvindo: 'sttOuvindo', religando: 'sttReligando', bloqueada: 'sttBloqueada' }[ouvido.estado] || 'sttPausada';
+  if (mudo) k = 'sttMudo';
+  else if (ouvido.estado === 'pausada' && ttsChave && !fone) k = 'sttPausadaMuse';
+  p.textContent = t(k);
+}
+
 function renderMic() {
+  renderStt();
   const b = $('#bt-mic');
   b.textContent = micFalso ? t('semMic') : mudo ? t('mudo') : t('micLigado');
   b.classList.toggle('desligado', mudo);

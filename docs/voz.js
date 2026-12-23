@@ -10,16 +10,28 @@ export class Ouvido {
     this.quer = false;
     this.rec = null;
     this.bloqueado = false;
-    this.trilha = null; // microfone da call (com cancelamento de eco)
-    this.semTrilha = false; // navegador não aceitou a trilha: microfone padrão
     this.curtas = 0; // sessões seguidas que caíram em menos de 2 s
+    this.falhasServico = 0; // "service-not-allowed" seguidos
+    this.estado = 'pausada'; // ouvindo, religando, pausada, bloqueada
+    this.aoEstado = () => {};
+    this.ultimoSinal = Date.now(); // último evento do reconhecimento
+    // Vigia: às vezes o Chrome para de mandar qualquer coisa sem encerrar a
+    // sessão, ou um religamento se perde. Sem isso a transcrição morria calada.
+    const v = setInterval(() => this.vigiar(), 5000);
+    v?.unref?.(); // no Node (testes) não segura o processo
   }
 
-  // Com trilha: transcreve o áudio da call. Sem: o microfone padrão do sistema.
-  usarTrilha(trilha) {
-    this.trilha = trilha || null;
-    this.semTrilha = false;
-    this.reiniciar();
+  mudarEstado(e) {
+    if (e === this.estado) return;
+    this.estado = e;
+    this.aoEstado(e);
+  }
+
+  vigiar() {
+    if (!this.quer || this.bloqueado) return;
+    const parado = Date.now() - this.ultimoSinal;
+    if (!this.rec && parado > 8000) this.comecar(); // religamento perdido
+    else if (this.rec && parado > 25000) this.reiniciar(); // sessão muda (travada)
   }
 
   // Recomeça a sessão (idioma ou microfone novo).
@@ -43,6 +55,7 @@ export class Ouvido {
     this.rec = null;
     try { r?.abort(); } catch {}
     this.aoParcial('');
+    this.mudarEstado('pausada');
   }
 
   // Trocou PT/EN/ES no topo: recomeça a transcrição no idioma novo.
@@ -60,9 +73,17 @@ export class Ouvido {
     rec.interimResults = true;
     rec.maxAlternatives = 1;
     const inicio = Date.now();
+    this.ultimoSinal = inicio;
+    this.mudarEstado('religando');
     let pendente = ''; // frase que o Chrome ainda não fechou
+    let esperaExtra = 0;
+    const sinal = () => { if (this.rec === rec) this.ultimoSinal = Date.now(); };
+    rec.onstart = rec.onaudiostart = () => { sinal(); if (this.rec === rec) this.mudarEstado('ouvindo'); };
+    rec.onsoundstart = rec.onspeechstart = sinal;
     rec.onresult = (e) => {
       if (this.rec !== rec) return;
+      sinal();
+      this.falhasServico = 0;
       let parcial = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
@@ -73,10 +94,14 @@ export class Ouvido {
       this.aoParcial(pendente);
     };
     rec.onerror = (e) => {
-      if (e.error === 'audio-capture' && usouTrilha) this.semTrilha = true;
+      sinal();
+      // "service-not-allowed" às vezes é passageiro (serviço de voz ocupado):
+      // tenta de novo com calma, e só desiste depois de 5 seguidos.
+      if (e.error === 'service-not-allowed' && ++this.falhasServico < 5) { esperaExtra = 5000; return; }
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         this.bloqueado = true;
         this.quer = false;
+        this.mudarEstado('bloqueada');
         this.aoErro(e.error);
       }
     };
@@ -87,23 +112,21 @@ export class Ouvido {
       // Às vezes o Chrome encerra sem fechar a frase: o pedaço já ouvido vale.
       if (pendente) this.aoFinal(pendente);
       this.aoParcial('');
-      if (!this.quer) return;
+      if (!this.quer) return this.mudarEstado(this.bloqueado ? 'bloqueada' : 'pausada');
+      this.mudarEstado('religando');
       // Religa na hora: cada instante parado é fala perdida. Só se cair logo
       // várias vezes seguidas (sem rede, erro) é que espera, pra não ficar em loop.
       this.curtas = Date.now() - inicio < 2000 ? this.curtas + 1 : 0;
-      setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, this.curtas >= 3 ? 1500 : 100);
+      setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, esperaExtra || (this.curtas >= 3 ? 1500 : 100));
     };
     this.rec = rec;
-    // Chrome/Edge 135+: transcreve a trilha da call, que já passou pelo
-    // cancelamento de eco e pela supressão de ruído. O microfone cru pega a voz
-    // dos outros saindo da caixa de som, e ela entrava como se fosse sua.
-    // Navegador antigo ignora o argumento e usa o microfone padrão.
-    const tentar = (comTrilha) => {
-      try { if (comTrilha) rec.start(this.trilha); else rec.start(); return true; } catch { return false; }
-    };
-    let usouTrilha = !this.semTrilha && this.trilha?.readyState === 'live';
-    if (tentar(usouTrilha)) return;
-    if (usouTrilha && tentar(false)) { this.semTrilha = true; usouTrilha = false; return; }
+    // Usa o microfone padrão do sistema. Passar a trilha da call (Chrome 135+,
+    // com cancelamento de eco) foi testado ao vivo em 23/12/2026: a transcrição
+    // não pegava ninguém. O eco é filtrado por texto (pareceEco).
+    try {
+      rec.start();
+      return;
+    } catch {}
     // Não começou (o anterior ainda fechando): tenta de novo, senão a
     // transcrição morria até recarregar a página.
     this.rec = null;
