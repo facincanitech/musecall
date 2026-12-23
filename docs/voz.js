@@ -1,5 +1,5 @@
 // Ouvido: transcreve a voz de quem está neste navegador (Web Speech API).
-// Falante: lê em voz alta as respostas das Muses, cada Muse com uma voz.
+// Falante: lê em voz alta as respostas dos Muses, cada Muse com uma voz.
 
 const Reconhecedor = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
 export const temStt = !!Reconhecedor;
@@ -13,7 +13,7 @@ export class Ouvido {
   }
 
   // Liga ou desliga. Desligar descarta a frase pela metade (é o que queremos
-  // quando uma Muse começa a falar sem fone: senão a voz dela entra no texto).
+  // quando um Muse começa a falar sem fone: senão a voz dele entra no texto).
   definir(ligado) {
     if (!Reconhecedor || this.bloqueado || ligado === this.quer) return;
     this.quer = ligado;
@@ -98,7 +98,7 @@ function picar(texto) {
 const TONS = [1, 1.3, 0.75, 1.5, 0.6];
 
 export class Falante {
-  // aoMudar(chave) quando uma Muse começa a falar; aoMudar(null) quando a fila acaba.
+  // aoMudar(chave) quando um Muse começa a falar; aoMudar(null) quando a fila acaba.
   constructor(lang, aoMudar) {
     this.lang = lang;
     this.aoMudar = aoMudar;

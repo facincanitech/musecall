@@ -18,12 +18,31 @@ async function sha(s) {
 }
 
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+const b64url = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 // 12 bytes aleatórios = 16 caracteres no link, impossível de chutar.
 export function novoSegredo() {
-  const b = crypto.getRandomValues(new Uint8Array(12));
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_');
+  return b64url(crypto.getRandomValues(new Uint8Array(12)));
 }
+
+// Sala fechada: o segredo sai da senha (PBKDF2, lento de propósito pra
+// dificultar chute). A senha nunca sai do navegador.
+export async function segredoDaSenha(senha, idSala) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: enc.encode('musecall/sala/' + idSala), iterations: 200000, hash: 'SHA-256' },
+    base, 128,
+  );
+  return b64url(new Uint8Array(bits));
+}
+
+// Vai pra lista de salas no lugar do segredo: deixa conferir a senha sem revelar a chave.
+export async function verificador(segredo) {
+  return hex(await sha('musecall/verifica/' + segredo)).slice(0, 16);
+}
+
+// A lista de salas é uma "sala" pública: a chave dela é conhecida de propósito.
+export const LOBBY = 'musecall/lobby/publico';
 
 export function novoId() {
   return hex(crypto.getRandomValues(new Uint8Array(8)));

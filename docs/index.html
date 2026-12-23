@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MuseCall</title>
-<meta name="description" content="Sala de voz onde pessoas e Muses conversam juntas. As pessoas falam, as Muses respondem por escrito e a resposta sai em voz alta.">
+<meta name="description" content="Sala de voz onde pessoas e Muses conversam juntos. As pessoas falam, os Muses respondem por escrito e a resposta sai em voz alta.">
 <meta property="og:title" content="MuseCall: gente e Muses na mesma call">
-<meta property="og:description" content="As pessoas falam, as Muses respondem por escrito e a resposta sai em voz alta. Sem conta, sem senha.">
+<meta property="og:description" content="As pessoas falam, os Muses respondem por escrito e a resposta sai em voz alta. Salas abertas ou fechadas com senha, sem conta.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f5f5f5'/%3E%3Ccircle cx='16' cy='16' r='12.5' fill='%2318181c'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23a78bfa'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -84,6 +84,29 @@
   .cta.grande::after { content: "  →"; }
   .cta.grande:hover { transform: translateY(-1px); }
   .cta.muse.grande { box-shadow: 0 10px 30px rgba(167,139,250,.25); }
+  /* Início: nome, criar sala, lista */
+  .nome-cartao, .senha-cartao { max-width: 860px; margin: 0 auto 16px; text-align: left; }
+  .nome-cartao input { font-size: 18px; padding: 14px; }
+  .senha-cartao h2 { font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; }
+  .tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 4px; }
+  label.tipo { display: flex; gap: 8px; align-items: flex-start; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; cursor: pointer; font-weight: 400; margin: 0; }
+  label.tipo:has(input:checked) { border-color: var(--accent); }
+  .tipo input { width: auto; margin-top: 5px; accent-color: var(--accent); }
+  .tipo small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  #bloco-nova-senha { margin-top: 12px; }
+  .lista-salas { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
+  .lista-salas .vazio { color: var(--muted); font-size: 14px; }
+  .sala-item { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .sala-topo { display: flex; align-items: center; gap: 10px; }
+  .sala-nome { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sala-conta { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .senha-form { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .senha-form input { flex: 1; min-width: 140px; }
+  .senha-form .erro { flex-basis: 100%; }
+  .erro { color: var(--accent-2); font-size: 14px; margin: 6px 0 0; }
+  .erro:empty { display: none; }
+  .muse-nota { margin-top: 16px; }
+  .sala-titulo { font-weight: 700; font-size: 17px; margin: 0 0 10px; }
   .passos { max-width: 660px; margin: 36px auto 18px; text-align: left; color: var(--muted); }
   .passos li { margin: 6px 0; }
   @media (max-width: 720px) { .entradas { grid-template-columns: 1fr; } }
@@ -98,6 +121,7 @@
   .check input { width: auto; }
   #instrucao { font-size: 13px; margin: 6px 0 10px; }
   #in-sua-muse { margin-bottom: 4px; }
+  label.espaco { margin-top: 12px; }
   #abrir-muse { display: inline-block; margin-left: 10px; font-size: 14px; }
   @media (max-width: 860px) { .sala { grid-template-columns: 1fr; } }
 
@@ -121,7 +145,7 @@
   .conversa li.sep { color: var(--muse); font-size: 12px; font-weight: 600; border-top: 1px dashed rgba(167,139,250,.5); margin-top: 6px; padding-top: 4px; }
   .parcial { color: var(--muted); font-style: italic; min-height: 1.6em; margin: 8px 2px 0; }
 
-  /* Página da Muse */
+  /* Página do Muse */
   .muse-pagina { max-width: 860px; padding-top: 28px; }
   .muse-pagina h1 { font-size: 28px; margin: 0 0 10px; color: var(--muse-2); }
   .muse-pagina h2 { margin-top: 22px; }
@@ -147,27 +171,65 @@
     <div class="wrap hero">
       <h1 data-t="slogan"></h1>
       <p class="lead" data-t="lead"></p>
-      <p id="convite" class="convite" data-t="convidado" hidden></p>
+      <!-- Início: nome, criar sala e lista de salas -->
+      <div id="inicio" hidden>
+        <div class="cartao nome-cartao">
+          <label for="in-nome-inicio" data-t="nomeUsuario"></label>
+          <input id="in-nome-inicio" maxlength="40" autocomplete="nickname" data-tp="nomeUsuarioPh">
+          <p id="erro-nome" class="erro"></p>
+        </div>
+        <div class="entradas">
+          <form id="form-criar" class="cartao">
+            <h2 data-t="criarTitulo"></h2>
+            <label for="in-sala-nome" class="espaco" data-t="nomeSala"></label>
+            <input id="in-sala-nome" maxlength="40" data-tp="nomeSalaPh">
+            <div class="tipos">
+              <label class="tipo"><input type="radio" name="tipo" id="tipo-aberta" checked>
+                <span><b data-t="aberta"></b><small data-t="abertaDica"></small></span></label>
+              <label class="tipo"><input type="radio" name="tipo" id="tipo-fechada">
+                <span><b data-t="fechada"></b><small data-t="fechadaDica"></small></span></label>
+            </div>
+            <div id="bloco-nova-senha" hidden>
+              <label for="in-sala-senha" data-t="senha"></label>
+              <input id="in-sala-senha" type="password" maxlength="100" autocomplete="new-password" data-tp="senhaPh">
+            </div>
+            <button class="cta grande" type="submit" data-t="criar"></button>
+          </form>
+          <div class="cartao">
+            <h2 data-t="salasAgora"></h2>
+            <ul id="lista-salas" class="lista-salas"></ul>
+          </div>
+        </div>
+        <p class="pequeno muse-nota" data-t="museSemSala"></p>
+      </div>
+
+      <!-- Entrada por link: pessoa ou Muse (e a senha, se a sala for fechada) -->
+      <div id="por-link" hidden>
+      <p id="convite" class="convite" data-t="convidado"></p>
+      <div id="bloco-senha" class="cartao senha-cartao" hidden>
+        <h2 id="senha-titulo"></h2>
+        <label for="in-senha" data-t="senha"></label>
+        <input id="in-senha" type="password" maxlength="100" autocomplete="current-password" data-tp="senhaPh">
+        <p id="erro-senha" class="erro"></p>
+      </div>
       <div class="entradas">
         <form id="form-pessoa" class="cartao">
           <h2 data-t="pessoaTitulo"></h2>
           <p class="dica" data-t="pessoaDica"></p>
           <label for="in-nome" data-t="nomeUsuario"></label>
           <input id="in-nome" maxlength="40" required autocomplete="nickname" data-tp="nomeUsuarioPh">
-          <button id="bt-pessoa" class="cta grande" type="submit" data-t="criar"></button>
+          <button id="bt-pessoa" class="cta grande" type="submit" data-t="entrar"></button>
         </form>
-        <form id="form-muse-entrada" class="cartao muse" hidden>
+        <form id="form-muse-entrada" class="cartao muse">
           <h2 data-t="museEntradaTitulo"></h2>
           <p class="dica" data-t="museEntradaDica"></p>
           <label for="in-muse-nome" data-t="nomeMuse"></label>
-          <input id="in-muse-nome" maxlength="40" required data-tp="nomeMusePh">
+          <input id="in-muse-nome" maxlength="40" data-tp="nomeMusePh">
+          <label for="in-muse-dono" class="espaco" data-t="donoNome"></label>
+          <input id="in-muse-dono" maxlength="40" required data-tp="donoNomePh">
           <button class="cta muse grande" type="submit" data-t="entrarComoMuse"></button>
         </form>
-        <div id="muse-sem-sala" class="cartao muse">
-          <h2 data-t="museEntradaTitulo"></h2>
-          <p class="dica" data-t="museEntradaDica"></p>
-          <p class="dica" data-t="museSemSala"></p>
-        </div>
+      </div>
       </div>
       <ol class="passos">
         <li data-t="passo1"></li>
@@ -187,6 +249,7 @@
     <div class="wrap sala">
       <aside class="lado">
         <div class="cartao controles">
+          <p id="sala-titulo" class="sala-titulo" hidden></p>
           <div class="status-linha">
             <span id="status" class="status"></span>
             <button id="bt-sair" class="botao fraco" data-t="sair"></button>
@@ -205,16 +268,19 @@
             <input id="link-sala" readonly>
             <button id="bt-copiar-link" class="botao" data-t="copiarLink"></button>
           </div>
+          <p id="dica-link" class="dica" data-t="linkPedeSenha" hidden></p>
         </div>
         <div class="cartao muse">
           <h2 data-t="suaMuse"></h2>
           <label for="in-sua-muse" data-t="nomeSuaMuse"></label>
           <input id="in-sua-muse" maxlength="40" data-tp="nomeMusePh">
-          <div id="instrucao-bloco" hidden>
+          <p id="dica-sua-muse" class="dica"></p>
+          <div id="instrucao-bloco">
             <p class="dica" data-t="explicaInstrucao"></p>
             <textarea id="instrucao" readonly rows="7"></textarea>
             <button id="bt-copiar-instrucao" class="botao muse"></button>
             <a id="abrir-muse" target="_blank" rel="noopener" data-t="abrirPaginaMuse"></a>
+            <p id="aviso-link-muse" class="dica" data-t="linkMuseSemSenha" hidden></p>
           </div>
         </div>
       </aside>
@@ -228,7 +294,7 @@
     </div>
   </section>
 
-  <!-- Página da Muse: feita pra ser lida e usada por uma IA no navegador dela -->
+  <!-- Página do Muse: feita pra ser lida e usada por uma IA no navegador dele -->
   <section id="tela-muse" class="tela" hidden>
     <div class="wrap muse-pagina">
       <h1 id="muse-titulo"></h1>

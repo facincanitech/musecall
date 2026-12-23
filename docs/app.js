@@ -1,13 +1,17 @@
 // MuseCall: sala onde pessoas falam pelo microfone e Muses respondem por escrito.
-// Pessoa: chamada de voz + transcrição do próprio microfone + voz das Muses.
-// Muse: lê a transcrição e escreve na caixa dela. O site etiqueta quem falou.
+// Pessoa: chamada de voz + transcrição do próprio microfone + voz dos Muses.
+// Muse: lê a transcrição e escreve na caixa dele. O site etiqueta quem falou.
+// Salas abertas aparecem numa lista pública; fechadas aparecem, mas pedem senha.
 import { t, mudarIdioma, aplicarTextos, langVoz, idioma } from './lang.js';
-import { Sala, novoSegredo, novoId } from './sala.js';
+import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, LOBBY } from './sala.js';
 import { Chamada } from './chamada.js';
 import { Ouvido, Falante, temStt } from './voz.js';
 
 const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
-const VIVO = 16000; // sem sinal de presença por 16 s = saiu
+const VIVO = 16000; // pessoa sem sinal de presença por 16 s = saiu
+// Muse tem mais folga: a aba do navegador dele pode ficar em segundo plano, e aí
+// o Chrome atrasa os timers.
+const VIVO_MUSE = 75000;
 
 const $ = (s) => document.querySelector(s);
 
@@ -24,6 +28,12 @@ let fone = localStorage.getItem('musecall.fone') === '1';
 let ttsChave = null; // Muse falando agora neste navegador
 let parcial = '';
 let minhaMuse = localStorage.getItem('musecall.muse') || '';
+let salaInfo = null; // { id, nome, fechada }: vem de quem criou e se espalha no "oi"
+let salaId = ''; // link de sala fechada (#sala=ID), antes da senha
+let lobbyP = null; // conexão com a lista de salas (promessa da Sala)
+let lobbyPronto = false;
+const salasLobby = new Map(); // id -> sala anunciada na lista
+const itensLobby = new Map(); // id -> elementos da lista na tela
 
 // Texto que vem da rede: só string, sem caractere de controle, com limite.
 function limpa(s, max) {
@@ -38,8 +48,18 @@ function el(tag, cls, txt) {
 }
 
 const hora = (ms) => new Date(ms).toLocaleTimeString(idioma, { hour: '2-digit', minute: '2-digit' });
-const chaveMuse = (nome, dono) => nome + '\n' + dono;
-const rotuloMuse = (nome, dono) => `${nome} (${dono ? t('museDe', { dono }) : 'Muse'})`;
+// Quase todo Muse se chama "Muse": quem diferencia um do outro é o dono.
+// Sem nome próprio, ele é "Muse de Pezza"; com nome, "André (Muse de Pezza)".
+const generico = (nome) => !nome || nome.toLowerCase() === 'muse';
+const chaveMuse = (nome, dono) => (generico(nome) ? 'muse' : nome) + '\n' + dono;
+
+function rotuloMuse(nome, dono) {
+  if (!dono) return generico(nome) ? 'Muse' : `${nome} (Muse)`;
+  return generico(nome) ? t('museDe', { dono }) : `${nome} (${t('museDe', { dono })})`;
+}
+
+// Nome curto pra botão: "André" ou "Muse de Pezza".
+const curtoMuse = (nome, dono) => (generico(nome) ? t('museDe', { dono }) : nome);
 
 function mostrar(id) {
   for (const s of document.querySelectorAll('.tela')) s.hidden = s.id !== id;
@@ -49,47 +69,150 @@ function mostrar(id) {
 
 function iniciar() {
   for (const b of document.querySelectorAll('.langs button')) {
-    b.onclick = () => { mudarIdioma(b.dataset.l); renderTudo(); };
+    b.onclick = () => { mudarIdioma(b.dataset.l); renderTudo(); renderLobby(); renderSenhaTitulo(); };
   }
   addEventListener('hashchange', () => location.reload());
   const p = new URLSearchParams(location.hash.slice(1));
   segredo = p.get('s') || '';
+  salaId = /^[0-9a-f]{16}$/.test(p.get('sala') || '') ? p.get('sala') : '';
   const muse = limpa(p.get('muse'), 40);
+  const dono = limpa(p.get('dono'), 40);
   aplicarTextos();
-  if (segredo && muse) return entrarMuse(muse, limpa(p.get('dono'), 40));
+  if (segredo && (muse || dono)) return entrarMuse(muse || 'Muse', dono);
   telaEntrada();
 }
 
+// Três jeitos de chegar: página inicial (criar sala ou escolher na lista),
+// link de sala (#s=, entra direto) ou link de sala fechada (#sala=, pede senha).
 function telaEntrada() {
   mostrar('tela-entrada');
-  $('#convite').hidden = !segredo;
-  $('#form-muse-entrada').hidden = !segredo;
-  $('#muse-sem-sala').hidden = !!segredo;
-  $('#bt-pessoa').dataset.t = segredo ? 'entrar' : 'criar';
+  const inicio = !segredo && !salaId;
+  $('#inicio').hidden = !inicio;
+  $('#por-link').hidden = inicio;
+  $('#bloco-senha').hidden = !salaId;
   aplicarTextos();
-  $('#in-nome').value = localStorage.getItem('musecall.nome') || '';
-  $('#in-nome').focus(); // digita o nome e Enter, sem caçar o campo
+  const nomeSalvo = localStorage.getItem('musecall.nome') || '';
+  if (inicio || salaId) abrirLobby();
 
-  $('#form-pessoa').onsubmit = (e) => {
+  if (inicio) {
+    $('#in-nome-inicio').value = nomeSalvo;
+    $('#in-nome-inicio').focus(); // digita o nome e Enter, sem caçar o campo
+    $('#in-nome-inicio').oninput = () => { $('#erro-nome').textContent = ''; };
+    configurarCriar();
+    renderLobby();
+    return;
+  }
+
+  $('#in-nome').value = nomeSalvo;
+  if (salaId) { renderSenhaTitulo(); $('#in-senha').focus(); } else $('#in-nome').focus();
+
+  $('#form-pessoa').onsubmit = async (e) => {
     e.preventDefault();
     const nome = limpa($('#in-nome').value, 40);
     if (!nome) return;
-    localStorage.setItem('musecall.nome', nome);
     destravarVoz();
-    if (!segredo) {
-      segredo = novoSegredo();
-      history.replaceState(null, '', '#s=' + segredo);
-    }
-    entrarPessoa(nome);
+    if (salaId && !(await desbloquear())) return;
+    entrarComSegredo(segredo, nome);
   };
 
-  $('#form-muse-entrada').onsubmit = (e) => {
+  $('#form-muse-entrada').onsubmit = async (e) => {
     e.preventDefault();
-    const muse = limpa($('#in-muse-nome').value, 40);
-    if (!muse) return;
-    history.replaceState(null, '', '#s=' + segredo + '&muse=' + encodeURIComponent(muse));
-    entrarMuse(muse, '');
+    const muse = limpa($('#in-muse-nome').value, 40) || 'Muse';
+    const dono = limpa($('#in-muse-dono').value, 40);
+    if (!dono) return;
+    if (salaId && !(await desbloquear())) return;
+    history.replaceState(null, '', '#s=' + segredo + '&muse=' + encodeURIComponent(muse) + '&dono=' + encodeURIComponent(dono));
+    entrarMuse(muse, dono);
   };
+}
+
+function entrarComSegredo(seg, nome) {
+  segredo = seg;
+  history.replaceState(null, '', '#s=' + seg);
+  localStorage.setItem('musecall.nome', nome);
+  destravarVoz();
+  entrarPessoa(nome);
+}
+
+// Nome da página inicial, que vale tanto pra criar quanto pra entrar pela lista.
+function nomeDoInicio() {
+  const nome = limpa($('#in-nome-inicio').value, 40);
+  if (!nome) {
+    $('#erro-nome').textContent = t('precisaNome');
+    $('#in-nome-inicio').focus();
+  }
+  return nome;
+}
+
+function configurarCriar() {
+  const trocarTipo = () => {
+    const fechada = $('#tipo-fechada').checked;
+    $('#bloco-nova-senha').hidden = !fechada;
+    $('#in-sala-senha').required = fechada;
+  };
+  $('#tipo-aberta').onchange = trocarTipo;
+  $('#tipo-fechada').onchange = trocarTipo;
+  trocarTipo();
+
+  $('#form-criar').onsubmit = async (e) => {
+    e.preventDefault();
+    const nome = nomeDoInicio();
+    if (!nome) return;
+    destravarVoz();
+    const id = novoId();
+    const fechada = $('#tipo-fechada').checked;
+    const nomeSala = limpa($('#in-sala-nome').value, 40) || t('salaDe', { nome });
+    // Aberta: segredo aleatório, publicado na lista. Fechada: sai da senha e nunca é publicado.
+    const seg = fechada ? await segredoDaSenha($('#in-sala-senha').value, id) : novoSegredo();
+    salaInfo = { id, nome: nomeSala, fechada };
+    entrarComSegredo(seg, nome);
+  };
+}
+
+// Confere a senha da sala fechada (link #sala=) contra o verificador da lista.
+async function desbloquear() {
+  const erro = $('#erro-senha');
+  const senha = $('#in-senha').value;
+  if (!senha) {
+    $('#in-senha').focus();
+    return false;
+  }
+  erro.textContent = t('conferindo');
+  const info = await esperarSala(salaId, 8000);
+  if (!info) {
+    erro.textContent = t('salaSumiu');
+    return false;
+  }
+  const seg = await segredoDaSenha(senha, salaId);
+  if ((await verificador(seg)) !== info.verif) {
+    erro.textContent = t('senhaErrada');
+    $('#in-senha').select();
+    return false;
+  }
+  erro.textContent = '';
+  segredo = seg;
+  salaInfo = { id: info.id, nome: info.nome, fechada: true };
+  return true;
+}
+
+// A sala só aparece na lista quando alguém lá dentro anuncia: espera um pouco.
+function esperarSala(id, ms) {
+  const fim = Date.now() + ms;
+  return new Promise((ok) => {
+    const ver = () => {
+      const s = salasLobby.get(id);
+      if (s && s.fechada) return ok(s);
+      if (Date.now() > fim) return ok(null);
+      setTimeout(ver, 300);
+    };
+    ver();
+  });
+}
+
+function renderSenhaTitulo() {
+  if (!salaId) return;
+  const info = salasLobby.get(salaId);
+  $('#senha-titulo').textContent = info ? t('salaFechadaNome', { nome: info.nome }) : t('salaFechada');
 }
 
 // O Chrome só deixa o site falar depois de um clique: fala "nada" dentro do clique.
@@ -98,6 +221,169 @@ function destravarVoz() {
   const u = new SpeechSynthesisUtterance(' ');
   u.volume = 0;
   speechSynthesis.speak(u);
+}
+
+// ---------- Lista de salas ----------
+// Quem está numa sala anuncia ela a cada 8 s num canal público. Aberta vai com
+// o segredo (qualquer um entra); fechada vai só com o verificador da senha.
+
+function abrirLobby() {
+  if (!lobbyP) {
+    lobbyP = Sala.abrir(canalLobby(), recebeLobby);
+    setTimeout(() => { lobbyPronto = true; renderLobby(); }, 4000);
+    setInterval(() => {
+      let mudou = false;
+      for (const [id, s] of salasLobby) {
+        if (Date.now() - s.visto > 25000) { salasLobby.delete(id); mudou = true; }
+      }
+      if (mudou) renderLobby();
+    }, 3000);
+  }
+  return lobbyP;
+}
+
+// ?lobby=nome cria uma lista separada (comunidade, ou testes que não poluem a pública).
+function canalLobby() {
+  const extra = limpa(new URLSearchParams(location.search).get('lobby'), 40);
+  return extra ? LOBBY + '/' + extra : LOBBY;
+}
+
+function recebeLobby(m) {
+  if (m && m.t === 'fim' && typeof m.sala === 'string') {
+    if (salasLobby.delete(m.sala)) renderLobby();
+    return;
+  }
+  const s = validarAnuncio(m);
+  if (!s) return;
+  salasLobby.set(s.id, s);
+  renderLobby();
+  renderSenhaTitulo();
+}
+
+function validarAnuncio(m) {
+  // O número da sala vai em "sala": o campo "id" é da mensagem (a Sala usa pra tirar repetidas).
+  if (!m || m.t !== 'sala' || typeof m.sala !== 'string' || !/^[0-9a-f]{16}$/.test(m.sala)) return null;
+  const fechada = !!m.fechada;
+  const segredo = typeof m.segredo === 'string' && /^[\w-]{8,40}$/.test(m.segredo) ? m.segredo : '';
+  const verif = typeof m.verif === 'string' && /^[0-9a-f]{16}$/.test(m.verif) ? m.verif : '';
+  if (fechada ? !verif : !segredo) return null;
+  const n = (x) => Math.min(99, Math.max(0, Number.isFinite(x) ? Math.floor(x) : 0));
+  return {
+    id: m.sala, nome: limpa(m.nome, 40) || '?', fechada, segredo, verif,
+    pessoas: n(m.pessoas), muses: n(m.muses), visto: Date.now(),
+  };
+}
+
+function contagem(p, m) {
+  const a = p === 1 ? t('pessoa1') : t('pessoaN', { n: p });
+  const b = m === 1 ? t('muse1') : t('museN', { n: m });
+  return a + ' · ' + b;
+}
+
+// Atualiza a lista sem recriar os itens: quem está digitando a senha não perde o campo.
+function renderLobby() {
+  const lista = $('#lista-salas');
+  if (!lista || $('#inicio').hidden) return;
+  const salas = [...salasLobby.values()].sort((a, b) => b.pessoas - a.pessoas || a.nome.localeCompare(b.nome));
+  for (const [id, it] of itensLobby) {
+    if (!salasLobby.has(id)) { it.li.remove(); itensLobby.delete(id); }
+  }
+  if (!salas.length) {
+    lista.replaceChildren(el('li', 'vazio', lobbyPronto ? t('semSalas') : t('procurandoSalas')));
+    itensLobby.clear();
+    return;
+  }
+  lista.querySelector('.vazio')?.remove();
+  salas.forEach((s, i) => {
+    let it = itensLobby.get(s.id);
+    if (!it) {
+      it = criarItemSala(s.id);
+      itensLobby.set(s.id, it);
+    }
+    it.cadeado.textContent = s.fechada ? '🔒' : '🔓';
+    it.nome.textContent = s.nome;
+    it.conta.textContent = contagem(s.pessoas, s.muses);
+    it.botao.textContent = t('entrarSala');
+    if (lista.children[i] !== it.li) lista.insertBefore(it.li, lista.children[i] || null);
+  });
+}
+
+function criarItemSala(id) {
+  const li = el('li', 'sala-item');
+  const topo = el('div', 'sala-topo');
+  const it = { li, cadeado: el('span'), nome: el('span', 'sala-nome'), conta: el('span', 'sala-conta'), botao: el('button', 'botao') };
+  it.botao.type = 'button';
+  it.botao.onclick = () => entrarDaLista(id, li);
+  topo.append(it.cadeado, it.nome, it.conta, it.botao);
+  li.append(topo);
+  return it;
+}
+
+async function entrarDaLista(id, li) {
+  const s = salasLobby.get(id);
+  if (!s) return;
+  const nome = nomeDoInicio();
+  if (!nome) return;
+  if (!s.fechada) {
+    salaInfo = { id: s.id, nome: s.nome, fechada: false };
+    return entrarComSegredo(s.segredo, nome);
+  }
+  // Fechada: abre o campo de senha ali mesmo, no item da lista.
+  let f = li.querySelector('form');
+  if (f) return f.querySelector('input').focus();
+  f = el('form', 'senha-form');
+  const campo = el('input');
+  campo.type = 'password';
+  campo.required = true;
+  campo.maxLength = 100;
+  campo.placeholder = t('senhaPh');
+  campo.setAttribute('aria-label', t('senha'));
+  const botao = el('button', 'cta', t('entrarSala'));
+  botao.type = 'submit';
+  const erro = el('p', 'erro');
+  f.append(campo, botao, erro);
+  li.append(f);
+  campo.focus();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const atual = salasLobby.get(id);
+    if (!atual) { erro.textContent = t('salaSumiu'); return; }
+    botao.disabled = true;
+    erro.textContent = t('conferindo');
+    const seg = await segredoDaSenha(campo.value, id);
+    if ((await verificador(seg)) !== atual.verif) {
+      erro.textContent = t('senhaErrada');
+      botao.disabled = false;
+      campo.select();
+      return;
+    }
+    const n = nomeDoInicio();
+    if (!n) { botao.disabled = false; return; }
+    salaInfo = { id, nome: atual.nome, fechada: true };
+    entrarComSegredo(seg, n);
+  };
+}
+
+// Dentro da sala: só pessoas anunciam (sala só de Muses não tem graça), e só
+// uma: a de menor id. Todos fazem a mesma conta, então ninguém anuncia em dobro.
+async function anunciarNoLobby() {
+  if (!salaInfo || eu.papel !== 'humano') return;
+  const humanos = [eu.id, ...[...pares].filter(([, p]) => p.papel === 'humano').map(([id]) => id)];
+  if (humanos.sort()[0] !== eu.id) return;
+  const lista = [eu, ...pares.values()];
+  const info = {
+    t: 'sala', sala: salaInfo.id, nome: salaInfo.nome, fechada: salaInfo.fechada,
+    pessoas: lista.filter((p) => p.papel === 'humano').length,
+    muses: lista.filter((p) => p.papel === 'muse').length,
+  };
+  if (salaInfo.fechada) info.verif = await verificador(segredo);
+  else info.segredo = segredo;
+  (await abrirLobby()).enviar(info);
+}
+
+function validarSalaInfo(x) {
+  if (!x || typeof x.id !== 'string' || !/^[0-9a-f]{16}$/.test(x.id)) return null;
+  return { id: x.id, nome: limpa(x.nome, 40) || '?', fechada: !!x.fechada };
 }
 
 // ---------- Pessoa ----------
@@ -122,7 +408,7 @@ async function entrarPessoa(nome) {
     renderPessoas();
   };
   copiador('#bt-copiar-link', '#link-sala', () => t('copiarLink'));
-  copiador('#bt-copiar-instrucao', '#instrucao', () => t('copiarInstrucao', { muse: minhaMuse }));
+  copiador('#bt-copiar-instrucao', '#instrucao', () => t('copiarInstrucao', { muse: curtoMuse(minhaMuse, eu.nome) }));
 
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -161,7 +447,7 @@ function aoFalarMuse(chave) {
   }, 400);
 }
 
-// Sem fone, a voz da Muse sai da caixa de som e entraria de novo pelo
+// Sem fone, a voz do Muse sai da caixa de som e entraria de novo pelo
 // microfone: na call (eco) e na transcrição (como se a pessoa tivesse falado).
 function ajustarMic() {
   const aberto = !mudo && !(ttsChave && !fone);
@@ -179,6 +465,9 @@ function falou(texto) {
 
 function sair() {
   enviar({ t: 'tchau' });
+  if (salaInfo && lobbyP && ![...pares.values()].some((p) => p.papel === 'humano')) {
+    lobbyP.then((l) => l.enviar({ t: 'fim', sala: salaInfo.id }));
+  }
   chamada?.fechar();
   stream?.getTracks().forEach((tr) => tr.stop());
   ouvido?.definir(false);
@@ -205,7 +494,7 @@ function copiador(botao, campo, rotulo) {
 async function entrarMuse(muse, dono) {
   Object.assign(eu, { papel: 'muse', nome: muse, dono });
   mostrar('tela-muse');
-  document.title = muse + ' · MuseCall';
+  document.title = rotuloMuse(muse, dono) + ' · MuseCall';
   $('#guia-muse').href = GUIA;
 
   $('#form-muse').onsubmit = (e) => {
@@ -245,6 +534,8 @@ async function abrirSala() {
   anunciar();
   setInterval(() => anunciar(), 5000);
   setInterval(varrer, 3000);
+  setTimeout(anunciarNoLobby, 1500);
+  setInterval(anunciarNoLobby, 8000);
   addEventListener('pagehide', () => enviar({ t: 'tchau' }));
 }
 
@@ -255,7 +546,7 @@ function enviar(obj) {
 
 // Sinal de presença, a cada 5 s. "r" = resposta a quem chegou (não responder de volta).
 function anunciar(resposta = false) {
-  enviar({ t: 'oi', papel: eu.papel, nome: eu.nome, dono: eu.dono, mudo, r: resposta ? 1 : 0 });
+  enviar({ t: 'oi', papel: eu.papel, nome: eu.nome, dono: eu.dono, mudo, sala: salaInfo, r: resposta ? 1 : 0 });
 }
 
 function receber(m) {
@@ -280,6 +571,11 @@ function conhecer(m) {
     mudo: !!m.mudo,
     visto: Date.now(),
   });
+  if (!salaInfo && m.sala) {
+    salaInfo = validarSalaInfo(m.sala);
+    renderConvites();
+    renderSalaTitulo();
+  }
   if (novo) {
     if (!m.r) anunciar(true); // pra quem chegou saber de mim já, sem esperar 5 s
     agendarHistorico(m.de);
@@ -322,7 +618,7 @@ function esquecer(id) {
 
 function varrer() {
   const agora = Date.now();
-  for (const [id, p] of pares) if (agora - p.visto > VIVO) esquecer(id);
+  for (const [id, p] of pares) if (agora - p.visto > (p.papel === 'muse' ? VIVO_MUSE : VIVO)) esquecer(id);
 }
 
 function validarItem(i) {
@@ -351,9 +647,10 @@ function novoItem(bruto, aoVivo) {
   if (aoVivo && item.tipo === 'muse' && eu.papel === 'humano') {
     // O computador tem poucas vozes e várias Muses acabam soando iguais:
     // a voz anuncia de quem é a fala antes de ler.
-    const anuncio = item.dono
-      ? t('anuncioMuse', { muse: item.quem, dono: item.dono })
-      : t('anuncioMuseSo', { muse: item.quem });
+    let anuncio;
+    if (!item.dono) anuncio = t('anuncioMuseSo', { muse: item.quem });
+    else if (generico(item.quem)) anuncio = t('anuncioMuseDe', { dono: item.dono });
+    else anuncio = t('anuncioMuse', { muse: item.quem, dono: item.dono });
     falante?.falar(chaveMuse(item.quem, item.dono), anuncio + ' ' + item.texto);
   }
 }
@@ -369,10 +666,13 @@ function renderTudo() {
   renderPessoas();
   renderConversa();
   renderParcial();
+  renderSalaTitulo();
   if (eu.papel === 'muse') {
-    $('#muse-titulo').textContent = eu.dono
-      ? t('museTitulo', { muse: eu.nome, dono: eu.dono })
-      : t('museTituloSo', { muse: eu.nome });
+    let titulo;
+    if (!eu.dono) titulo = t('museTituloSo', { muse: eu.nome });
+    else if (generico(eu.nome)) titulo = t('museTituloDe', { dono: eu.dono });
+    else titulo = t('museTitulo', { muse: eu.nome, dono: eu.dono });
+    $('#muse-titulo').textContent = titulo;
   }
 }
 
@@ -380,6 +680,13 @@ function renderStatus() {
   const s = eu.papel === 'muse' ? $('#muse-status') : $('#status');
   s.textContent = redeOk ? t('conectado') : t('conectando');
   s.classList.toggle('ok', !!redeOk);
+}
+
+function renderSalaTitulo() {
+  const p = $('#sala-titulo');
+  if (eu.papel !== 'humano' || !salaInfo) { p.hidden = true; return; }
+  p.hidden = false;
+  p.textContent = (salaInfo.fechada ? '🔒 ' : '🔓 ') + salaInfo.nome;
 }
 
 function renderMic() {
@@ -396,13 +703,22 @@ function renderAvisos() {
 
 function renderConvites() {
   if (eu.papel !== 'humano') return;
-  const linkSala = location.origin + location.pathname + '#s=' + segredo;
+  // Mantém o ?lobby= do endereço: quem usa uma lista separada continua nela.
+  const base = location.origin + location.pathname + location.search;
+  const fechada = !!salaInfo?.fechada;
+  const linkSala = base + (fechada ? '#sala=' + salaInfo.id : '#s=' + segredo);
+  $('#dica-link').hidden = !fechada;
+  $('#aviso-link-muse').hidden = !fechada;
   $('#link-sala').value = linkSala;
-  $('#instrucao-bloco').hidden = !minhaMuse;
-  if (!minhaMuse) return;
-  const linkMuse = linkSala + '&muse=' + encodeURIComponent(minhaMuse) + '&dono=' + encodeURIComponent(eu.nome);
-  $('#instrucao').value = t('instrucao', { link: linkMuse, muse: minhaMuse, nome: eu.nome, guia: GUIA });
-  $('#bt-copiar-instrucao').textContent = t('copiarInstrucao', { muse: minhaMuse });
+  // Nome do Muse é opcional: sem nome, ele vira "Muse de {você}".
+  const nomeMuse = minhaMuse || 'Muse';
+  const linkMuse = base + '#s=' + segredo + '&muse=' + encodeURIComponent(nomeMuse) + '&dono=' + encodeURIComponent(eu.nome);
+  const quem = generico(nomeMuse)
+    ? t('quemDe', { nome: eu.nome })
+    : t('quemNome', { muse: nomeMuse, nome: eu.nome });
+  $('#instrucao').value = t('instrucao', { link: linkMuse, quem, muse: nomeMuse, nome: eu.nome, guia: GUIA });
+  $('#bt-copiar-instrucao').textContent = t('copiarInstrucao', { muse: curtoMuse(nomeMuse, eu.nome) });
+  $('#dica-sua-muse').textContent = t('nomeMuseDica', { nome: eu.nome });
   $('#abrir-muse').href = linkMuse;
 }
 
@@ -410,10 +726,10 @@ function renderPessoas() {
   const lista = eu.papel === 'muse' ? $('#pessoas-muse') : $('#pessoas');
   if (!lista) return;
   const todos = [{ ...eu, mudo, euMesmo: true }, ...[...pares].map(([id, p]) => ({ id, ...p }))];
-  // Pessoa que ainda espera a própria Muse: mostra ela apagada até entrar.
-  if (eu.papel === 'humano' && minhaMuse
-    && !todos.some((p) => p.papel === 'muse' && p.nome === minhaMuse && p.dono === eu.nome)) {
-    todos.push({ papel: 'muse', nome: minhaMuse, dono: eu.nome, ausente: true });
+  // Pessoa que ainda espera o próprio Muse: mostra ele apagado até entrar.
+  // Qualquer Muse com o meu nome de dono conta (a pessoa pode não ter dado nome).
+  if (eu.papel === 'humano' && !todos.some((p) => p.papel === 'muse' && p.dono === eu.nome)) {
+    todos.push({ papel: 'muse', nome: minhaMuse || 'Muse', dono: eu.nome, ausente: true });
   }
   todos.sort((a, b) => (a.papel === b.papel ? a.nome.localeCompare(b.nome) : a.papel === 'humano' ? -1 : 1));
 
