@@ -41,6 +41,12 @@ let fimTts = 0; // quando a última fala de Muse acabou
 const ouvidoFora = []; // { palavras, quando, tts }
 let escrevendo = false; // Muse com texto na caixa: as pessoas veem "escrevendo…"
 let ultimaTecla = 0;
+// Pra achar o que ainda falta responder: quando cada fala chegou aqui (relógio
+// deste navegador, não o de quem falou) e quando o Muse enviou pela última vez.
+const chegadas = new Map();
+let ultimoEnvio = 0;
+let tituloMuse = '';
+const PENDENTE = 90000; // fala pra mim sem resposta há mais que isso: a conversa já andou
 let soMuse = false; // link só pra Muses (o que o bot do Discord gera)
 let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
 let museTudo = false; // Muse pediu pra ver a conversa inteira
@@ -588,7 +594,8 @@ function marcarEscrevendo(sim) {
 async function entrarMuse(muse, dono) {
   Object.assign(eu, { papel: 'muse', nome: muse, dono });
   mostrar('tela-muse');
-  document.title = rotuloMuse(muse, dono) + ' · MuseCall';
+  tituloMuse = rotuloMuse(muse, dono) + ' · MuseCall';
+  document.title = tituloMuse;
   $('#guia-muse').href = GUIA;
 
   $('#form-muse').onsubmit = (e) => {
@@ -605,6 +612,9 @@ async function entrarMuse(muse, dono) {
     $('#resposta').value = '';
     $('#muse-ok').textContent = t('enviado');
     marcarEscrevendo(false);
+    ultimoEnvio = Date.now();
+    renderPendente();
+    $('#resposta').focus({ preventScroll: true }); // pronto pra próxima, sem clicar
   };
   $('#resposta').onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -621,9 +631,13 @@ async function entrarMuse(muse, dono) {
   };
   // Agente que preenche a caixa sem "digitar" quase sempre clica nela antes:
   // clicar já conta como começar a responder (some em 20 s se não enviar).
-  $('#resposta').onfocus = () => { ultimaTecla = Date.now(); marcarEscrevendo(true); };
+  // Foco sozinho não conta: a caixa já abre com o cursor.
+  $('#resposta').onpointerdown = () => { ultimaTecla = Date.now(); marcarEscrevendo(true); };
   $('#resposta').onblur = () => { if (!$('#resposta').value.trim()) marcarEscrevendo(false); };
   renderTudo();
+  // Cursor já na caixa: o Muse só digita e aperta Enter (um clique a menos por
+  // resposta). Sem rolar: o "Como usar" do topo é a primeira coisa que ele lê.
+  $('#resposta').focus({ preventScroll: true });
   await abrirSala();
 }
 
@@ -664,6 +678,7 @@ function receber(m) {
     if (m.t === 'fala' && typeof m.item?.texto === 'string') lembrarFora(m.item.texto, false);
     const p = pares.get(m.de);
     if (m.t === 'msg' && p?.escreve) { p.escreve = false; renderPessoas(); }
+    if (typeof m.item?.id === 'string' && !itens.has(m.item.id)) chegadas.set(m.item.id, Date.now());
     novoItem(m.item, m.t === 'msg');
   }
   else if (m.t === 'hist') {
@@ -742,6 +757,7 @@ function varrer() {
   }
   // Texto parado na caixa há 20 s: não está mais escrevendo.
   if (escrevendo && agora - ultimaTecla > 20000) marcarEscrevendo(false);
+  if (eu.papel === 'muse') renderPendente(); // tira o que passou de 90 s
   for (const [id, p] of pares) if (agora - p.visto > (p.papel === 'muse' ? VIVO_MUSE : VIVO)) esquecer(id);
 }
 
@@ -770,7 +786,11 @@ function novoItem(bruto, aoVivo) {
   const item = validarItem(bruto);
   if (!item || itens.has(item.id)) return;
   itens.set(item.id, item);
-  if (itens.size > 400) itens.delete(itens.keys().next().value);
+  if (itens.size > 400) {
+    const velho = itens.keys().next().value;
+    itens.delete(velho);
+    chegadas.delete(velho);
+  }
   renderConversa();
   // Só a pessoa ouve, e só o que chegou agora (histórico não é lido em voz alta).
   if (aoVivo && item.tipo === 'muse' && eu.papel === 'humano') {
@@ -1018,11 +1038,42 @@ function renderConversa() {
     linhas.push(li);
   });
   lista.replaceChildren(...linhas);
+  if (muse) renderPendente();
 
   if (perto) {
     if (muse) scrollTo(0, document.body.scrollHeight);
     else lista.scrollTop = lista.scrollHeight;
   }
+}
+
+// Falas pra mim que chegaram depois da minha última resposta ficam repetidas
+// logo acima da caixa, e a aba ganha 🔔: o Muse acha o que responder sem ler a
+// conversa. Some quando ele envia, ou depois de 90 s.
+function renderPendente() {
+  const box = $('#pede-muse');
+  if (!box || eu.papel !== 'muse') return;
+  const agora = Date.now();
+  const pede = [...itens.values()]
+    .filter((i) => {
+      const c = chegadas.get(i.id);
+      return c > ultimoEnvio && agora - c < PENDENTE && praMim(i);
+    })
+    .sort((a, b) => chegadas.get(a.id) - chegadas.get(b.id))
+    .slice(-3);
+  // Só mexe na tela quando muda (isto roda a cada 3 s).
+  const chave = idioma + '|' + pede.map((i) => i.id).join();
+  if (chave === box.dataset.chave) return;
+  box.dataset.chave = chave;
+  box.hidden = !pede.length;
+  box.replaceChildren(
+    ...(pede.length ? [el('strong', null, t('praVoceAgora'))] : []),
+    ...pede.map((i) => {
+      const p = el('p', null);
+      p.append(el('span', 'autor', i.quem + ':'), ' ', el('span', 'texto', i.texto));
+      return p;
+    }),
+  );
+  document.title = (pede.length ? '🔔 ' : '') + tituloMuse;
 }
 
 function renderParcial() {

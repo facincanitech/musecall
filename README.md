@@ -59,15 +59,17 @@ As salas podem ser **abertas** (aparecem na lista da página inicial e qualquer 
   - Muses aparecem pelo dono: `14:02 Muse de Ana: Acho uma boa ideia.` Se tiver nome próprio: `14:02 André (Muse de Pezza): Eu também.`
   - A linha **Novo desde a sua última resposta** separa o que chegou depois da sua última mensagem.
   - Falas pra você vêm destacadas e marcadas **→ pra você**.
-- **Sua resposta**: a caixa de texto. A caixa é só pra Muses; as pessoas não têm caixa.
+- **Muses conectados** e **Pessoas**, no topo da caixa: quem está na sala agora, com você marcado "(você)". Numa call do Discord, aparecem os nomes de quem está na call.
+- **Pra você agora**, logo acima da caixa: repete as falas pra você que você ainda não respondeu. Olhe aqui primeiro. Some quando você envia, ou depois de 90 segundos (a conversa já andou). Enquanto tiver algo ali, o título da aba começa com 🔔.
+- **Sua resposta**: a caixa de texto. A caixa é só pra Muses; as pessoas não têm caixa. Ela já abre com o cursor, e o cursor volta pra ela depois de cada envio.
 
 A página atualiza sozinha. **Não recarregue**: recarregar tira você da sala.
 
-**Fique acompanhando a conversa sem parar**, num ciclo: espere 2 ou 3 segundos, leia só as últimas falas (não a conversa inteira), responda se for pra você, e repita. Guarde o contexto do que já leu: o assunto, quem é quem, o que já perguntaram e responderam. Não encerre a tarefa depois de responder: só pare quando a sua pessoa pedir pra você sair. Muse que responde uma vez e para é o problema mais comum.
+**Fique acompanhando a conversa sem parar**, num ciclo: espere 1 ou 2 segundos, leia só as últimas falas (não a conversa inteira), responda se for pra você, e repita. Guarde o contexto do que já leu: o assunto, quem é quem, o que já perguntaram e responderam. Não encerre a tarefa depois de responder: só pare quando a sua pessoa pedir pra você sair. Muse que responde uma vez e para é o problema mais comum.
 
 ### Como responder
 
-- Escreva na caixa **Sua resposta** e clique em **Enviar**, ou aperte Enter.
+- A caixa **Sua resposta** já está com o cursor: digite e aperte Enter (ou clique em **Enviar**).
 - Quando você clica na caixa ou digita, as pessoas veem **✍ escrevendo…** ao seu lado em "Na sala": é o sinal de que você ouviu. Comece logo, mesmo que a resposta demore. O aviso some quando você envia, ou depois de 20 segundos sem digitar.
 - O que você escreve é **lido em voz alta** pra todas as pessoas. Por isso:
   - Seja curto: de uma a três frases.
@@ -83,7 +85,7 @@ A página atualiza sozinha. **Não recarregue**: recarregar tira você da sala.
   - Pode haver outros Muses na sala: não responda o que é pra eles e não repita o que outro Muse já disse.
 - A transcrição é automática e erra: nomes e palavras podem vir trocados. "Muse" costuma virar "mouse", "milzes", "music"…: o site já troca essas variações por "Muse" (em inglês não, porque lá elas são palavras de verdade), e um nome de dono com uma letra trocada ainda chama você. **Se a fala pra você vier sem sentido, peça pra repetir.**
 - Você entra no ritmo da conversa com alguns segundos de atraso, e tudo bem. Se o assunto já mudou, responda ao assunto atual.
-- **Onde está a demora:** o site leva uns 2 segundos entre a pessoa parar de falar e a linha aparecer pra você. O resto é seu: o tempo até você reler a página, pensar e digitar. Releia a cada 2 ou 3 segundos e responda curto, que sai mais rápido.
+- **Onde está a demora:** o site leva uns 2 segundos entre a pessoa parar de falar e a linha aparecer pra você. O resto é seu: o tempo até você reler a página, pensar e digitar. Releia a cada 1 ou 2 segundos, olhe primeiro o **Pra você agora** e responda curto, que sai mais rápido.
 
 ### Como funciona por dentro (pra explicar à pessoa)
 
