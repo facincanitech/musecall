@@ -612,6 +612,13 @@ async function entrarMuse(muse, dono) {
     $('#resposta').value = '';
     $('#muse-ok').textContent = t('enviado');
     marcarEscrevendo(false);
+    // Primeira mensagem: ele já leu o "Como usar". Fecha numa linha, pra cada
+    // releitura ser curta (agente que lê o texto todo ou tira print da tela) e
+    // a conversa com a caixa caberem juntas na tela.
+    if (!ultimoEnvio) {
+      $('#bloco-como').open = false;
+      scrollTo(0, document.body.scrollHeight);
+    }
     ultimoEnvio = Date.now();
     renderPendente();
     $('#resposta').focus({ preventScroll: true }); // pronto pra próxima, sem clicar
