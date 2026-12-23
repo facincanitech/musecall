@@ -45,6 +45,7 @@ export class Ouvido {
     rec.interimResults = true;
     rec.maxAlternatives = 1;
     const inicio = Date.now();
+    let pendente = ''; // frase que o Chrome ainda não fechou
     rec.onresult = (e) => {
       if (this.rec !== rec) return;
       let parcial = '';
@@ -53,7 +54,8 @@ export class Ouvido {
         const txt = r[0].transcript.trim();
         if (r.isFinal) { if (txt) this.aoFinal(txt); } else parcial += txt + ' ';
       }
-      this.aoParcial(parcial.trim());
+      pendente = parcial.trim();
+      this.aoParcial(pendente);
     };
     rec.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
@@ -64,15 +66,24 @@ export class Ouvido {
     };
     // O Chrome encerra o reconhecimento sozinho de tempos em tempos: religa.
     rec.onend = () => {
-      if (this.rec !== rec) return;
+      if (this.rec !== rec) return; // fomos nós que desligamos (Muse falando): descarta
       this.rec = null;
+      // Às vezes o Chrome encerra sem fechar a frase: o pedaço já ouvido vale.
+      if (pendente) this.aoFinal(pendente);
       this.aoParcial('');
       if (!this.quer) return;
       const caiuLogo = Date.now() - inicio < 2000; // sem rede ou erro: não fica em loop
       setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, caiuLogo ? 1500 : 0);
     };
     this.rec = rec;
-    try { rec.start(); } catch { this.rec = null; }
+    try {
+      rec.start();
+    } catch {
+      // Não começou (o anterior ainda fechando): tenta de novo, senão a
+      // transcrição morria até recarregar a página.
+      this.rec = null;
+      setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, 1500);
+    }
   }
 }
 
