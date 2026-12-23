@@ -68,6 +68,7 @@ function telaEntrada() {
   $('#bt-pessoa').dataset.t = segredo ? 'entrar' : 'criar';
   aplicarTextos();
   $('#in-nome').value = localStorage.getItem('musecall.nome') || '';
+  $('#in-nome').focus(); // digita o nome e Enter, sem caçar o campo
 
   $('#form-pessoa').onsubmit = (e) => {
     e.preventDefault();
@@ -348,7 +349,12 @@ function novoItem(bruto, aoVivo) {
   renderConversa();
   // Só a pessoa ouve, e só o que chegou agora (histórico não é lido em voz alta).
   if (aoVivo && item.tipo === 'muse' && eu.papel === 'humano') {
-    falante?.falar(chaveMuse(item.quem, item.dono), item.texto);
+    // O computador tem poucas vozes e várias Muses acabam soando iguais:
+    // a voz anuncia de quem é a fala antes de ler.
+    const anuncio = item.dono
+      ? t('anuncioMuse', { muse: item.quem, dono: item.dono })
+      : t('anuncioMuseSo', { muse: item.quem });
+    falante?.falar(chaveMuse(item.quem, item.dono), anuncio + ' ' + item.texto);
   }
 }
 

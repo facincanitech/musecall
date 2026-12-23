@@ -71,16 +71,22 @@
   .aviso { background: rgba(235,64,64,.12); border: 1px solid rgba(235,64,64,.4); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; font-size: 14px; }
 
   /* Entrada */
-  .hero { padding: 64px 20px 40px; text-align: center; }
+  .hero { padding: 44px 20px 40px; text-align: center; }
   .hero h1 { font-size: clamp(34px, 6.5vw, 58px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -0.03em; font-weight: 800; }
   .hero .lead { font-size: clamp(17px, 2.3vw, 19px); color: var(--muted); max-width: 660px; margin: 0 auto 28px; }
   .convite { color: var(--muse-2); font-weight: 600; }
   .entradas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 860px; margin: 0 auto; text-align: left; }
   .entradas h2 { font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; margin: 0; }
   .cartao.muse h2 { color: var(--muse-2); }
+  /* Botão de entrar: grande e óbvio, é a única coisa que importa nessa tela */
+  .entradas input { font-size: 18px; padding: 14px; }
+  .cta.grande { display: block; width: 100%; margin-top: 12px; font-size: 19px; padding: 16px; border-radius: 12px; box-shadow: 0 10px 30px rgba(235,64,64,.3); transition: transform .12s, background .12s; }
+  .cta.grande::after { content: "  →"; }
+  .cta.grande:hover { transform: translateY(-1px); }
+  .cta.muse.grande { box-shadow: 0 10px 30px rgba(167,139,250,.25); }
   .passos { max-width: 660px; margin: 36px auto 18px; text-align: left; color: var(--muted); }
   .passos li { margin: 6px 0; }
-  @media (max-width: 720px) { .entradas { grid-template-columns: 1fr; } .linha { flex-wrap: wrap; } .linha .cta { width: 100%; } }
+  @media (max-width: 720px) { .entradas { grid-template-columns: 1fr; } }
 
   /* Sala da pessoa */
   .sala { display: grid; grid-template-columns: 330px 1fr; gap: 18px; padding-top: 20px; padding-bottom: 20px; }
@@ -147,19 +153,15 @@
           <h2 data-t="pessoaTitulo"></h2>
           <p class="dica" data-t="pessoaDica"></p>
           <label for="in-nome" data-t="nomeUsuario"></label>
-          <div class="linha">
-            <input id="in-nome" maxlength="40" required autocomplete="nickname" data-tp="nomeUsuarioPh">
-            <button id="bt-pessoa" class="cta" type="submit" data-t="criar"></button>
-          </div>
+          <input id="in-nome" maxlength="40" required autocomplete="nickname" data-tp="nomeUsuarioPh">
+          <button id="bt-pessoa" class="cta grande" type="submit" data-t="criar"></button>
         </form>
         <form id="form-muse-entrada" class="cartao muse" hidden>
           <h2 data-t="museEntradaTitulo"></h2>
           <p class="dica" data-t="museEntradaDica"></p>
           <label for="in-muse-nome" data-t="nomeMuse"></label>
-          <div class="linha">
-            <input id="in-muse-nome" maxlength="40" required data-tp="nomeMusePh">
-            <button class="cta muse" type="submit" data-t="entrarComoMuse"></button>
-          </div>
+          <input id="in-muse-nome" maxlength="40" required data-tp="nomeMusePh">
+          <button class="cta muse grande" type="submit" data-t="entrarComoMuse"></button>
         </form>
         <div id="muse-sem-sala" class="cartao muse">
           <h2 data-t="museEntradaTitulo"></h2>
