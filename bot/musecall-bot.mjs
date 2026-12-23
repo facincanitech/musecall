@@ -3,11 +3,13 @@
 // O Muse lê as mensagens do canal na página do MuseCall e responde por lá; o
 // bot posta a resposta no canal como "Muse de Fulano" (webhook com o nome dele).
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ActivityType, Client, Events, GatewayIntentBits, InteractionContextType, MessageFlags, PermissionFlagsBits, WebhookClient } from 'discord.js';
 import { novoSegredo } from '../docs/sala.js';
 import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
+import { abrirArmazem } from './armazem.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -28,9 +30,27 @@ if (!TOKEN) {
   process.exit(1);
 }
 
-let canais = {};
-try { canais = JSON.parse(fs.readFileSync(ARQ_CANAIS, 'utf8')); } catch {}
-const salvar = () => fs.writeFileSync(ARQ_CANAIS, JSON.stringify(canais, null, 2));
+// O mesmo bot ligado em dois lugares responde tudo em dobro. No PC, se o do
+// Render estiver no ar, nem liga.
+const NUVEM = (process.env.BOT_NA_NUVEM || '').trim().replace(/\/+$/, '');
+if (NUVEM && !process.env.RENDER) {
+  const r = await fetch(NUVEM + '/saude', { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null);
+  if (r?.pronto) {
+    console.log(`O MuseCall Bot já está no ar no Render (${NUVEM}).\nNão ligue ele no PC junto: as respostas sairiam em dobro.`);
+    process.exit(1);
+  }
+}
+
+const armazem = abrirArmazem({ arqLocal: ARQ_CANAIS, log });
+let canais;
+try {
+  canais = await armazem.carregar();
+} catch (e) {
+  log('não deu pra ler os canais:', e.message);
+  process.exit(1);
+}
+log('canais ligados:', Object.keys(canais).length, '(' + armazem.onde + ')');
+const salvar = () => armazem.salvar(canais);
 
 const pontes = new Map(); // id do canal -> { ponte, canal, webhook, lang, digitando }
 
@@ -273,9 +293,32 @@ client.on(Events.MessageCreate, (m) => {
 
 client.on(Events.Error, (e) => log('erro do Discord', e.message));
 
+// ---------- Render ----------
+// O Render grátis só aceita serviço web: o bot abre uma porta que responde se
+// está conectado (o Render confere e o PC também, pra não ligar em dobro).
+// E o grátis dorme com 15 min sem visita (a conexão com o Discord não conta),
+// então o bot visita a própria página a cada 10 min.
+if (process.env.PORT) {
+  http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, pronto: client.isReady() }));
+  // No PC só local (senão o firewall do Windows pergunta); no Render, aberta.
+  }).listen(Number(process.env.PORT), process.env.RENDER ? '0.0.0.0' : '127.0.0.1', () => log('porta', process.env.PORT, 'aberta'));
+}
+const PROPRIA = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
+if (PROPRIA) {
+  setInterval(() => {
+    fetch(PROPRIA + '/saude', { signal: AbortSignal.timeout(20000) }).catch((e) => log('visita a si mesmo falhou', e.message));
+  }, 10 * 60 * 1000);
+}
+
+let saindo = false;
 async function sair() {
+  if (saindo) return;
+  saindo = true;
   log('saindo');
   await Promise.allSettled([...pontes.keys()].map(fecharPonte));
+  await armazem.esperar();
   client.destroy();
   process.exit(0);
 }
