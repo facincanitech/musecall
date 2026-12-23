@@ -70,6 +70,22 @@ async function falaGoogle(texto, lang) {
   return Buffer.concat(partes); // quadros de MP3 emendam sem problema
 }
 
+// Quem está falando agora: o Edge ou, se ele caiu, o Google.
+export const motorDaVoz = () => (Date.now() > edgeForaAte ? 'Edge' : 'Google');
+
+// Confere ao ligar se o FFmpeg está lá e se a voz sai (vai pro diário).
+export async function autoteste(log) {
+  const { spawnSync } = await import('node:child_process');
+  const v = spawnSync(ffmpeg, ['-hide_banner', '-version']);
+  log('ffmpeg:', v.status === 0 ? String(v.stdout).split('\n')[0].slice(0, 60) : 'FALTANDO (' + (v.error?.message || v.status) + ')');
+  try {
+    const mp3 = await sintetizar('MuseCall.', 'pt', log);
+    log('voz ok:', motorDaVoz(), mp3.length, 'bytes');
+  } catch (e) {
+    log('voz FALHOU:', e.message);
+  }
+}
+
 // Texto -> MP3. Tenta o Edge; se falhar, o Google (e o Edge descansa 10 min).
 export async function sintetizar(texto, lang, log = () => {}) {
   if (Date.now() > edgeForaAte) {

@@ -21,7 +21,7 @@ import { novoSegredo } from '../docs/sala.js';
 import { corrigirMuse } from '../docs/voz.js';
 import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 import { abrirArmazem } from './armazem.mjs';
-import { criarOuvido, sintetizar, textoPraVoz } from './voz-discord.mjs';
+import { autoteste, criarOuvido, sintetizar, textoPraVoz } from './voz-discord.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -539,6 +539,7 @@ const client = new Client({
 
 client.once(Events.ClientReady, async (c) => {
   log('conectado como', c.user.tag, 'em', c.guilds.cache.size, 'servidor(es)');
+  autoteste(log);
   try { await c.application.commands.set(comandos()); } catch (e) { log('registrar comandos falhou', e.message); }
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
