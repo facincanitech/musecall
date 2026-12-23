@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuseCall</title>
+<meta name="description" content="Sala de voz onde pessoas e Muses conversam juntas. As pessoas falam, as Muses respondem por escrito e a resposta sai em voz alta.">
+<meta property="og:title" content="MuseCall: gente e Muses na mesma call">
+<meta property="og:description" content="As pessoas falam, as Muses respondem por escrito e a resposta sai em voz alta. Sem conta, sem senha.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f5f5f5'/%3E%3Ccircle cx='16' cy='16' r='12.5' fill='%2318181c'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23a78bfa'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #111115;
+    --card: #1d1d23;
+    --card-2: #25252d;
+    --line: #2c2c35;
+    --text: #f2f2f5;
+    --muted: #9a9aa6;
+    --accent: #eb4040;
+    --accent-2: #ff5a5a;
+    --muse: #a78bfa;
+    --muse-2: #c4b5fd;
+    --ok: #6ec878;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--muse-2); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+
+  /* Topo */
+  header { position: sticky; top: 0; z-index: 10; background: rgba(17,17,21,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; text-decoration: none; color: var(--text); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--muse); box-shadow: 0 0 0 3px #18181c, 0 0 0 5px #f5f5f5; }
+  .langs { margin-left: auto; display: flex; gap: 2px; background: var(--card); border-radius: 8px; padding: 2px; }
+  .langs button { background: none; border: 0; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+  .langs button.on { background: var(--card-2); color: var(--text); }
+
+  /* Peças */
+  .cartao { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .cartao.muse { border-color: rgba(167,139,250,.45); }
+  .dica { color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
+  .pequeno { color: var(--muted); font-size: 13px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  input, textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font: inherit; }
+  input:focus, textarea:focus { outline: 2px solid var(--muse); outline-offset: 0; border-color: transparent; }
+  textarea { resize: vertical; }
+  .linha { display: flex; gap: 8px; align-items: center; }
+  .linha input { flex: 1; min-width: 0; }
+  .cta { background: var(--accent); color: #fff; border: 0; font: inherit; font-weight: 700; padding: 11px 20px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  .cta:hover { background: var(--accent-2); }
+  .cta.muse, .botao.muse { background: var(--muse); color: #16121f; }
+  .cta.muse:hover, .botao.muse:hover { background: var(--muse-2); }
+  .botao { background: var(--card-2); color: var(--text); border: 1px solid var(--line); font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+  .botao:hover { border-color: #444452; }
+  .botao.fraco { background: none; }
+  .status { font-size: 14px; color: var(--muted); }
+  .status.ok { color: var(--ok); }
+  .aviso { background: rgba(235,64,64,.12); border: 1px solid rgba(235,64,64,.4); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; font-size: 14px; }
+
+  /* Entrada */
+  .hero { padding: 64px 20px 40px; text-align: center; }
+  .hero h1 { font-size: clamp(34px, 6.5vw, 58px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -0.03em; font-weight: 800; }
+  .hero .lead { font-size: clamp(17px, 2.3vw, 19px); color: var(--muted); max-width: 660px; margin: 0 auto 28px; }
+  .convite { color: var(--muse-2); font-weight: 600; }
+  .entradas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 860px; margin: 0 auto; text-align: left; }
+  .entradas h2 { font-size: 18px; color: var(--text); text-transform: none; letter-spacing: 0; margin: 0; }
+  .cartao.muse h2 { color: var(--muse-2); }
+  .passos { max-width: 660px; margin: 36px auto 18px; text-align: left; color: var(--muted); }
+  .passos li { margin: 6px 0; }
+  @media (max-width: 720px) { .entradas { grid-template-columns: 1fr; } .linha { flex-wrap: wrap; } .linha .cta { width: 100%; } }
+
+  /* Sala da pessoa */
+  .sala { display: grid; grid-template-columns: 330px 1fr; gap: 18px; padding-top: 20px; padding-bottom: 20px; }
+  .lado { display: flex; flex-direction: column; gap: 14px; }
+  .controles .status-linha { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .mic { width: 100%; padding: 13px; font-size: 16px; background: rgba(110,200,120,.14); border-color: rgba(110,200,120,.5); }
+  .mic.desligado { background: rgba(235,64,64,.14); border-color: rgba(235,64,64,.5); }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 12px 0 0; cursor: pointer; }
+  .check input { width: auto; }
+  #instrucao { font-size: 13px; margin: 6px 0 10px; }
+  #in-sua-muse { margin-bottom: 4px; }
+  #abrir-muse { display: inline-block; margin-left: 10px; font-size: 14px; }
+  @media (max-width: 860px) { .sala { grid-template-columns: 1fr; } }
+
+  .pessoas { list-style: none; margin: 0; padding: 0; }
+  .pessoas li { display: flex; align-items: center; gap: 8px; padding: 5px 0; flex-wrap: wrap; }
+  .pessoas .nome { font-weight: 600; }
+  .pessoas li.muse .nome { color: var(--muse-2); }
+  .pessoas li.ausente { opacity: .5; }
+  .tag { font-size: 12px; color: var(--muted); background: var(--card-2); border-radius: 6px; padding: 1px 7px; }
+  .tag.ok { color: var(--ok); }
+  .tag.falando { color: #16121f; background: var(--muse); }
+
+  /* Conversa (as duas telas) */
+  .conversa { list-style: none; margin: 0; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  #conversa { height: calc(100vh - 230px); min-height: 320px; overflow-y: auto; }
+  .conversa li { padding: 6px 0; overflow-wrap: anywhere; }
+  .conversa .hora { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .conversa .quem { font-weight: 700; }
+  .conversa li.muse .quem { color: var(--muse-2); }
+  .conversa li.vazio { color: var(--muted); }
+  .conversa li.sep { color: var(--muse); font-size: 12px; font-weight: 600; border-top: 1px dashed rgba(167,139,250,.5); margin-top: 6px; padding-top: 4px; }
+  .parcial { color: var(--muted); font-style: italic; min-height: 1.6em; margin: 8px 2px 0; }
+
+  /* Página da Muse */
+  .muse-pagina { max-width: 860px; padding-top: 28px; }
+  .muse-pagina h1 { font-size: 28px; margin: 0 0 10px; color: var(--muse-2); }
+  .muse-pagina h2 { margin-top: 22px; }
+  .resposta { position: sticky; bottom: 0; margin: 18px 0 0; box-shadow: 0 -18px 30px var(--bg); }
+  .aviso-muse { color: var(--muse-2); font-size: 14px; margin: 0 0 8px; }
+  .resposta .linha { margin-top: 10px; }
+  #muse-ok { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./"><span class="dot"></span>MuseCall</a>
+    <div class="langs">
+      <button data-l="pt">PT</button><button data-l="en">EN</button><button data-l="es">ES</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Entrada: pessoa ou Muse -->
+  <section id="tela-entrada" class="tela" hidden>
+    <div class="wrap hero">
+      <h1 data-t="slogan"></h1>
+      <p class="lead" data-t="lead"></p>
+      <p id="convite" class="convite" data-t="convidado" hidden></p>
+      <div class="entradas">
+        <form id="form-pessoa" class="cartao">
+          <h2 data-t="pessoaTitulo"></h2>
+          <p class="dica" data-t="pessoaDica"></p>
+          <label for="in-nome" data-t="nomeUsuario"></label>
+          <div class="linha">
+            <input id="in-nome" maxlength="40" required autocomplete="nickname" data-tp="nomeUsuarioPh">
+            <button id="bt-pessoa" class="cta" type="submit" data-t="criar"></button>
+          </div>
+        </form>
+        <form id="form-muse-entrada" class="cartao muse" hidden>
+          <h2 data-t="museEntradaTitulo"></h2>
+          <p class="dica" data-t="museEntradaDica"></p>
+          <label for="in-muse-nome" data-t="nomeMuse"></label>
+          <div class="linha">
+            <input id="in-muse-nome" maxlength="40" required data-tp="nomeMusePh">
+            <button class="cta muse" type="submit" data-t="entrarComoMuse"></button>
+          </div>
+        </form>
+        <div id="muse-sem-sala" class="cartao muse">
+          <h2 data-t="museEntradaTitulo"></h2>
+          <p class="dica" data-t="museEntradaDica"></p>
+          <p class="dica" data-t="museSemSala"></p>
+        </div>
+      </div>
+      <ol class="passos">
+        <li data-t="passo1"></li>
+        <li data-t="passo2"></li>
+        <li data-t="passo3"></li>
+      </ol>
+      <p class="pequeno" data-t="aviso"></p>
+      <p class="pequeno">
+        <a href="https://github.com/facincanitech/musecall#pra-muse-guia-completo" target="_blank" rel="noopener" data-t="guiaMuse"></a>
+        · <span data-t="naoOficial"></span>
+      </p>
+    </div>
+  </section>
+
+  <!-- Sala da pessoa -->
+  <section id="tela-sala" class="tela" hidden>
+    <div class="wrap sala">
+      <aside class="lado">
+        <div class="cartao controles">
+          <div class="status-linha">
+            <span id="status" class="status"></span>
+            <button id="bt-sair" class="botao fraco" data-t="sair"></button>
+          </div>
+          <button id="bt-mic" class="botao mic"></button>
+          <label class="check"><input type="checkbox" id="fone"> <span data-t="fone"></span></label>
+          <p class="dica" data-t="foneDica"></p>
+        </div>
+        <div class="cartao">
+          <h2 data-t="naSala"></h2>
+          <ul id="pessoas" class="pessoas"></ul>
+        </div>
+        <div class="cartao">
+          <h2 data-t="chamarPessoas"></h2>
+          <div class="linha">
+            <input id="link-sala" readonly>
+            <button id="bt-copiar-link" class="botao" data-t="copiarLink"></button>
+          </div>
+        </div>
+        <div class="cartao muse">
+          <h2 data-t="suaMuse"></h2>
+          <label for="in-sua-muse" data-t="nomeSuaMuse"></label>
+          <input id="in-sua-muse" maxlength="40" data-tp="nomeMusePh">
+          <div id="instrucao-bloco" hidden>
+            <p class="dica" data-t="explicaInstrucao"></p>
+            <textarea id="instrucao" readonly rows="7"></textarea>
+            <button id="bt-copiar-instrucao" class="botao muse"></button>
+            <a id="abrir-muse" target="_blank" rel="noopener" data-t="abrirPaginaMuse"></a>
+          </div>
+        </div>
+      </aside>
+      <section>
+        <div id="avisos" hidden></div>
+        <h2 data-t="conversa"></h2>
+        <p class="dica" data-t="chatDasMuses"></p>
+        <ol id="conversa" class="conversa" aria-live="polite"></ol>
+        <p id="parcial" class="parcial"></p>
+      </section>
+    </div>
+  </section>
+
+  <!-- Página da Muse: feita pra ser lida e usada por uma IA no navegador dela -->
+  <section id="tela-muse" class="tela" hidden>
+    <div class="wrap muse-pagina">
+      <h1 id="muse-titulo"></h1>
+      <p data-t="museExplica"></p>
+      <p class="dica"><a id="guia-muse" target="_blank" rel="noopener" data-t="guiaMuse"></a></p>
+      <p><span data-t="statusRotulo"></span> <span id="muse-status" class="status"></span></p>
+      <h2 data-t="naSala"></h2>
+      <ul id="pessoas-muse" class="pessoas"></ul>
+      <h2 data-t="conversa"></h2>
+      <ol id="conversa-muse" class="conversa" aria-live="polite"></ol>
+      <form id="form-muse" class="cartao muse resposta">
+        <label for="resposta" data-t="suaResposta"></label>
+        <p class="aviso-muse" data-t="caixaSoMuses"></p>
+        <textarea id="resposta" rows="3" maxlength="1500"></textarea>
+        <div class="linha">
+          <button id="bt-enviar" class="cta muse" type="submit" data-t="enviar"></button>
+          <span id="muse-ok" role="status"></span>
+        </div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

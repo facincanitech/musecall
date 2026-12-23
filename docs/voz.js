@@ -1,0 +1,152 @@
+// Ouvido: transcreve a voz de quem está neste navegador (Web Speech API).
+// Falante: lê em voz alta as respostas das Muses, cada Muse com uma voz.
+
+const Reconhecedor = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+export const temStt = !!Reconhecedor;
+
+export class Ouvido {
+  constructor(lang, aoFinal, aoParcial, aoErro) {
+    Object.assign(this, { lang, aoFinal, aoParcial, aoErro });
+    this.quer = false;
+    this.rec = null;
+    this.bloqueado = false;
+  }
+
+  // Liga ou desliga. Desligar descarta a frase pela metade (é o que queremos
+  // quando uma Muse começa a falar sem fone: senão a voz dela entra no texto).
+  definir(ligado) {
+    if (!Reconhecedor || this.bloqueado || ligado === this.quer) return;
+    this.quer = ligado;
+    if (ligado) return this.comecar();
+    const r = this.rec;
+    this.rec = null;
+    try { r?.abort(); } catch {}
+    this.aoParcial('');
+  }
+
+  comecar() {
+    if (this.rec) return;
+    const rec = new Reconhecedor();
+    rec.lang = this.lang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    const inicio = Date.now();
+    rec.onresult = (e) => {
+      if (this.rec !== rec) return;
+      let parcial = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        const txt = r[0].transcript.trim();
+        if (r.isFinal) { if (txt) this.aoFinal(txt); } else parcial += txt + ' ';
+      }
+      this.aoParcial(parcial.trim());
+    };
+    rec.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        this.bloqueado = true;
+        this.quer = false;
+        this.aoErro(e.error);
+      }
+    };
+    // O Chrome encerra o reconhecimento sozinho de tempos em tempos: religa.
+    rec.onend = () => {
+      if (this.rec !== rec) return;
+      this.rec = null;
+      this.aoParcial('');
+      if (!this.quer) return;
+      const caiuLogo = Date.now() - inicio < 2000; // sem rede ou erro: não fica em loop
+      setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, caiuLogo ? 1500 : 0);
+    };
+    this.rec = rec;
+    try { rec.start(); } catch { this.rec = null; }
+  }
+}
+
+// Vozes boas primeiro: mesma região da língua, depois as "naturais" (Edge) e do Google.
+function escolherVozes(lang) {
+  if (!globalThis.speechSynthesis) return [];
+  const todas = speechSynthesis.getVoices();
+  const norm = (l) => l.replace('_', '-').toLowerCase();
+  const alvo = lang.toLowerCase();
+  let lista = todas.filter((v) => norm(v.lang).startsWith(alvo.slice(0, 2)));
+  if (!lista.length) lista = todas;
+  const nota = (v) => (norm(v.lang) === alvo ? 2 : 0) + (/natural|online|neural|google/i.test(v.name) ? 1 : 0);
+  return lista.map((v, i) => [v, i]).sort((a, b) => nota(b[0]) - nota(a[0]) || a[1] - b[1]).map(([v]) => v);
+}
+
+// Pedaços de até ~200 letras: o Chrome corta falas longas no meio.
+function picar(texto) {
+  const limpo = texto.replace(/[*_#`>~|]/g, ' ').replace(/\s+/g, ' ').trim();
+  const frases = limpo.match(/[^.!?…]+[.!?…]*\s*/g) || [limpo];
+  const out = [];
+  let atual = '';
+  for (const f of frases) {
+    if (atual && (atual + f).length > 200) { out.push(atual.trim()); atual = ''; }
+    atual += f;
+    while (atual.length > 240) {
+      let i = atual.lastIndexOf(' ', 200);
+      if (i < 60) i = 200;
+      out.push(atual.slice(0, i).trim());
+      atual = atual.slice(i);
+    }
+  }
+  if (atual.trim()) out.push(atual.trim());
+  return out;
+}
+
+const TONS = [1, 1.3, 0.75, 1.5, 0.6];
+
+export class Falante {
+  // aoMudar(chave) quando uma Muse começa a falar; aoMudar(null) quando a fila acaba.
+  constructor(lang, aoMudar) {
+    this.lang = lang;
+    this.aoMudar = aoMudar;
+    this.fila = [];
+    this.atual = null; // segura a fala viva: o Chrome perde o onend se ela for coletada
+    this.indice = new Map();
+    this.vozes = escolherVozes(lang);
+    globalThis.speechSynthesis?.addEventListener('voiceschanged', () => { this.vozes = escolherVozes(lang); });
+  }
+
+  // Cada Muse ganha a próxima voz livre, na ordem em que falou pela primeira vez.
+  // Acabaram as vozes? Repete com outro tom.
+  voz(chave) {
+    if (!this.indice.has(chave)) this.indice.set(chave, this.indice.size);
+    const i = this.indice.get(chave);
+    const n = this.vozes.length;
+    if (!n) return { voz: null, tom: TONS[i % TONS.length] };
+    return { voz: this.vozes[i % n], tom: TONS[Math.floor(i / n) % TONS.length] };
+  }
+
+  falar(chave, texto) {
+    if (!globalThis.speechSynthesis) return;
+    for (const pedaco of picar(texto)) this.fila.push({ chave, pedaco });
+    if (!this.atual) this.proximo();
+  }
+
+  proximo() {
+    clearTimeout(this.vigia);
+    const item = this.fila.shift();
+    if (!item) {
+      this.atual = null;
+      this.aoMudar(null);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(item.pedaco);
+    const { voz, tom } = this.voz(item.chave);
+    u.lang = voz ? voz.lang : this.lang;
+    if (voz) u.voice = voz;
+    u.pitch = tom;
+    u.rate = 1.05;
+    let feito = false;
+    const fim = () => { if (!feito) { feito = true; this.proximo(); } };
+    u.onend = fim;
+    u.onerror = fim;
+    this.atual = u;
+    this.aoMudar(item.chave);
+    speechSynthesis.speak(u);
+    // Às vezes o navegador nunca avisa que terminou: não deixa a fila travar.
+    this.vigia = setTimeout(() => { speechSynthesis.cancel(); fim(); }, 8000 + item.pedaco.length * 120);
+  }
+}
