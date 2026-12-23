@@ -21,7 +21,7 @@ import { novoSegredo } from '../docs/sala.js';
 import { corrigirMuse } from '../docs/voz.js';
 import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 import { abrirArmazem } from './armazem.mjs';
-import { autoteste, criarOuvido, sintetizar, textoPraVoz } from './voz-discord.mjs';
+import { autoteste, criarOuvido, motorDaVoz, sintetizar, textoPraVoz } from './voz-discord.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -321,6 +321,7 @@ async function entrarNaCall(est) {
   salvar();
   log('entrei na call', voz.id, '| pessoas:', humanosNa(voz));
   vigiarVazia(est);
+  tocarProxima(est); // o que os Muses disseram enquanto conectava
 }
 
 async function sairDaCall(id, motivo) {
@@ -330,29 +331,41 @@ async function sairDaCall(id, motivo) {
   await fechar(id);
 }
 
-// Fala em fila: uma resposta de cada vez, na ordem em que chegaram.
+// Fala em fila: uma resposta de cada vez, na ordem em que chegaram. O que chega
+// enquanto o bot ainda conecta na call espera (o Muse costuma dizer "Entrei"
+// nessa hora); fala com mais de 30 s de espera já perdeu a graça e cai.
+const FALA_VELHA = 30000;
 function falar(est, texto) {
-  if (!est.conexao || !texto.trim()) return;
-  est.fila.push(texto);
+  if (!texto.trim()) return;
+  est.fila.push({ texto, hora: Date.now() });
   if (est.fila.length > 6) est.fila.shift(); // não acumula atraso sem fim
   tocarProxima(est);
 }
 
 async function tocarProxima(est) {
-  if (est.tocando || !est.fila.length || !est.conexao) return;
+  if (est.tocando || !est.conexao || !est.player) return;
+  while (est.fila.length && Date.now() - est.fila[0].hora > FALA_VELHA) { est.fila.shift(); log('fala velha descartada', est.voz.id); }
+  if (!est.fila.length) return;
   est.tocando = true;
-  const texto = est.fila.shift();
+  const { texto, hora } = est.fila.shift();
   try {
+    const t0 = Date.now();
     const mp3 = await sintetizar(texto, est.lang, log);
+    const tts = Date.now() - t0;
     if (est.conexao) {
       const recurso = createAudioResource(Readable.from([mp3]), { inputType: StreamType.Arbitrary });
+      let tocou = false;
       await new Promise((ok) => {
         const fim = setTimeout(acabou, 120000);
         function acabou() { clearTimeout(fim); est.player.off('stateChange', mudou); ok(); }
-        function mudou(_, novo) { if (novo.status === AudioPlayerStatus.Idle) acabou(); }
+        function mudou(_, novo) {
+          if (novo.status === AudioPlayerStatus.Playing) tocou = true;
+          if (novo.status === AudioPlayerStatus.Idle) acabou();
+        }
         est.player.on('stateChange', mudou);
         est.player.play(recurso);
       });
+      log('falei na call', est.voz.id, '|', motorDaVoz(), mp3.length, 'bytes | voz em', tts, 'ms | esperou', t0 - hora, 'ms |', tocou ? 'tocou' : 'NÃO TOCOU', '| conexão', est.conexao?.state.status);
     }
   } catch (e) {
     log('falar na call falhou', est.voz.id, e.message);
