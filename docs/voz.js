@@ -76,6 +76,22 @@ export class Ouvido {
   }
 }
 
+// Palavras sem acento nem pontuação, pra comparar o que a transcrição ouviu
+// com o que o TTS leu.
+export function palavras(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+// A transcrição é a voz do Muse voltando pelo microfone? 3 palavras ou mais
+// (das de 3 letras pra cima: "a", "é", "de" não contam), e 3/4 delas no que o
+// TTS acabou de ler. Frase curta passa: "Brasília, é?" logo depois do Muse
+// falar "é Brasília" é a pessoa respondendo, não eco.
+export function pareceEco(texto, lidas) {
+  const p = palavras(texto).filter((w) => w.length >= 3);
+  if (p.length < 3) return false;
+  return p.filter((w) => lidas.has(w)).length / p.length >= 0.75;
+}
+
 // Vozes boas primeiro: mesma região da língua, depois as "naturais" (Edge) e do Google.
 function escolherVozes(lang) {
   if (!globalThis.speechSynthesis) return [];

@@ -5,7 +5,7 @@
 import { t, mudarIdioma, aplicarTextos, langVoz, idioma } from './lang.js';
 import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, LOBBY } from './sala.js';
 import { Chamada } from './chamada.js';
-import { Ouvido, Falante, temStt } from './voz.js';
+import { Ouvido, Falante, temStt, palavras, pareceEco } from './voz.js';
 
 const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
 // Presença a cada 8 s (não a cada 5: o Supabase grátis conta cada mensagem).
@@ -28,6 +28,9 @@ let redeOk = 0;
 let mudo = false;
 let fone = localStorage.getItem('musecall.fone') === '1';
 let ttsChave = null; // Muse falando agora neste navegador
+let fimTts = 0; // quando a última fala de Muse acabou
+const lidoTts = []; // { palavras, quando }: o que o TTS leu no último minuto
+let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
 let parcial = '';
 let minhaMuse = localStorage.getItem('musecall.muse') || '';
 let salaInfo = null; // { id, nome, fechada }: vem de quem criou e se espalha no "oi"
@@ -411,13 +414,28 @@ function validarSalaInfo(x) {
 
 // ---------- Pessoa ----------
 
+// Nome e tipo da sala ficam guardados na aba: quem recarrega (ou volta pelo
+// link #s=) continua sabendo e a sala não some da lista.
+function guardarSala() {
+  if (salaInfo && segredo) sessionStorage.setItem('musecall.sala', JSON.stringify({ s: segredo, info: salaInfo }));
+}
+
+function lembrarSala() {
+  try {
+    const g = JSON.parse(sessionStorage.getItem('musecall.sala') || 'null');
+    if (!salaInfo && g && g.s === segredo) salaInfo = validarSalaInfo(g.info);
+  } catch {}
+}
+
 async function entrarPessoa(nome) {
   Object.assign(eu, { papel: 'humano', nome });
+  lembrarSala();
+  guardarSala();
   mostrar('tela-sala');
   $('#fone').checked = fone;
   $('#in-sua-muse').value = minhaMuse;
 
-  $('#bt-mic').onclick = () => { mudo = !mudo; ajustarMic(); anunciar(); renderPessoas(); };
+  $('#bt-mic').onclick = () => { if (micFalso) return; mudo = !mudo; ajustarMic(); anunciar(); renderPessoas(); };
   $('#fone').onchange = () => {
     fone = $('#fone').checked;
     localStorage.setItem('musecall.fone', fone ? '1' : '0');
@@ -437,6 +455,15 @@ async function entrarPessoa(nome) {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
+    // Navegador de nuvem ou de automação (como o de um Muse) costuma ter só o
+    // microfone de teste do Chrome, que toca um bip sem parar: fica fora da call.
+    if (stream.getAudioTracks().some((tr) => /^fake\b/i.test(tr.label))) {
+      stream.getTracks().forEach((tr) => tr.stop());
+      stream = null;
+      micFalso = true;
+      mudo = true;
+      avisos.add('micFalso');
+    }
   } catch {
     avisos.add('micNegado');
   }
@@ -465,6 +492,7 @@ function aoFalarMuse(chave) {
   setTimeout(() => {
     if (falante.atual) return;
     ttsChave = null;
+    fimTts = Date.now();
     ajustarMic();
     renderPessoas();
   }, 400);
@@ -475,12 +503,18 @@ function aoFalarMuse(chave) {
 function ajustarMic() {
   const aberto = !mudo && !(ttsChave && !fone);
   stream?.getAudioTracks().forEach((tr) => { tr.enabled = aberto; });
-  if (sala) ouvido?.definir(aberto);
+  if (sala) ouvido?.definir(aberto && !micFalso);
   renderMic();
 }
 
 function falou(texto) {
   if (mudo || (ttsChave && !fone)) return;
+  // Com fone que vaza (ou "Estou de fone" marcado sem fone), a voz do Muse
+  // volta pelo microfone: descarta o que repete o que o TTS acabou de ler.
+  if (ttsChave || Date.now() - fimTts < 6000) {
+    const lidas = new Set(lidoTts.filter((l) => Date.now() - l.quando < 60000).flatMap((l) => l.palavras));
+    if (pareceEco(texto, lidas)) return;
+  }
   const item = { id: novoId(), tipo: 'humano', quem: eu.nome, texto: limpa(texto, 2000), hora: Date.now() };
   novoItem(item, false);
   enviar({ t: 'fala', item });
@@ -597,6 +631,7 @@ function conhecer(m) {
   });
   if (!salaInfo && m.sala) {
     salaInfo = validarSalaInfo(m.sala);
+    guardarSala();
     renderConvites();
     renderSalaTitulo();
   }
@@ -676,6 +711,8 @@ function novoItem(bruto, aoVivo) {
     else if (generico(item.quem)) anuncio = t('anuncioMuseDe', { dono: item.dono });
     else anuncio = t('anuncioMuse', { muse: item.quem, dono: item.dono });
     falante?.falar(chaveMuse(item.quem, item.dono), anuncio + ' ' + item.texto);
+    lidoTts.push({ palavras: palavras(anuncio + ' ' + item.texto), quando: Date.now() });
+    while (lidoTts.length > 20) lidoTts.shift();
   }
 }
 
@@ -725,8 +762,9 @@ function renderSalaTitulo() {
 
 function renderMic() {
   const b = $('#bt-mic');
-  b.textContent = mudo ? t('mudo') : t('micLigado');
+  b.textContent = micFalso ? t('semMic') : mudo ? t('mudo') : t('micLigado');
   b.classList.toggle('desligado', mudo);
+  b.disabled = micFalso;
 }
 
 function renderAvisos() {
