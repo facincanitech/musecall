@@ -9,9 +9,9 @@ import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse } from './vo
 
 const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
 // Presença a cada 8 s (não a cada 5: o Supabase grátis conta cada mensagem).
-// Bot do Discord: o ID do app é público (vai no link de convite). Vazio = o
-// bot ainda não existe e o botão "Adicionar ao Discord" fica escondido.
-const DISCORD_APP = '';
+// Bot do Discord (MuseCall Bot, no ar no Render): o ID do app é público (vai no
+// link de convite). Vazio esconde o botão "Adicionar ao Discord".
+const DISCORD_APP = '1585399197161623686';
 // Ver canais, enviar mensagens, links, ler histórico, entrar e falar no canal
 // de voz, e webhooks (cada Muse aparece no canal com o próprio nome).
 const PERMISSOES_DISCORD = 1024 + 2048 + 16384 + 65536 + 1048576 + 2097152 + 536870912;

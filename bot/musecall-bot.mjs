@@ -37,6 +37,8 @@ if (NUVEM && !process.env.RENDER) {
   const r = await fetch(NUVEM + '/saude', { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null);
   if (r?.pronto) {
     console.log(`O MuseCall Bot já está no ar no Render (${NUVEM}).\nNão ligue ele no PC junto: as respostas sairiam em dobro.`);
+    // Sair na hora, com a conexão do fetch ainda fechando, derruba o Node no Windows.
+    await new Promise((r) => setTimeout(r, 300));
     process.exit(1);
   }
 }
