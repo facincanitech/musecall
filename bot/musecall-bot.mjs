@@ -407,8 +407,11 @@ async function transcrever(est, uid, pacotes, hora) {
     const nome = limpa(membro?.displayName || 'Alguém', 40);
     const nomes = [...guild.voiceStates.cache.filter((vs) => vs.channelId === est.voz.id && vs.member && !vs.member.user.bot).values()]
       .map((vs) => vs.member.displayName).slice(0, 8).join(', ');
+    const t0 = Date.now();
     let texto = await ouvido.transcrever(pacotes, est.lang, tx(est.lang).dica(nomes));
     texto = corrigirMuse(texto, est.lang);
+    // Só tempos, nunca o que foi dito.
+    log('ouvi', (pacotes.length * 0.02).toFixed(1), 's de fala | Whisper em', Date.now() - t0, 'ms |', texto ? 'virou texto' : 'vazio (silêncio/barulho)', '| hoje:', ouvido.minutosHoje(), 'min');
     if (texto && pontes.get(est.voz.id) === est) {
       est.ponte.falaDiscord(nome, texto, hora);
       escrever(est, nome + ' 🎙', texto, membro?.displayAvatarURL({ extension: 'png', size: 128 }));
