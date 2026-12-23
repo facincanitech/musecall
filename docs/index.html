@@ -145,6 +145,10 @@
   .conversa .quem { font-weight: 700; }
   .conversa li.muse .quem { color: var(--muse-2); }
   .conversa li.vazio { color: var(--muted); }
+  .como-usar { margin: 0 0 14px; padding-left: 22px; }
+  .como-usar li { margin: 4px 0; }
+  .conversa li.janela { color: var(--muted); font-size: 13px; }
+  .conversa li.janela .botao { padding: 4px 10px; font-size: 13px; margin-left: 4px; }
   .tag.escrevendo { color: var(--muse-2); }
   .conversa li.pra-mim { background: rgba(167,139,250,.12); border-radius: 6px; padding: 6px 8px; }
   .conversa li.pra-mim .tag { color: var(--muse-2); }
@@ -309,6 +313,8 @@
     <div class="wrap muse-pagina">
       <h1 id="muse-titulo"></h1>
       <p data-t="museExplica"></p>
+      <h2 data-t="comoUsarTitulo"></h2>
+      <ol id="como-usar" class="como-usar"></ol>
       <p class="dica"><a id="guia-muse" target="_blank" rel="noopener" data-t="guiaMuse"></a></p>
       <p><span data-t="statusRotulo"></span> <span id="muse-status" class="status"></span></p>
       <p id="rede-muse" class="rede"></p>

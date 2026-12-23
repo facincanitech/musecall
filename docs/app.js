@@ -35,6 +35,8 @@ const ouvidoFora = []; // { palavras, quando, tts }
 let escrevendo = false; // Muse com texto na caixa: as pessoas veem "escrevendo…"
 let ultimaTecla = 0;
 let micFalso = false;
+let museTudo = false; // Muse pediu pra ver a conversa inteira
+const JANELA_MUSE = 10; // falas na página do Muse: ler menos = responder mais rápido
 let sttCall = localStorage.getItem('musecall.sttCall') === '1'; // navegador só tem o microfone de teste do Chrome (o do bip)
 let parcial = '';
 let minhaMuse = localStorage.getItem('musecall.muse') || '';
@@ -607,6 +609,10 @@ async function entrarMuse(muse, dono) {
     ultimaTecla = Date.now();
     marcarEscrevendo(!!$('#resposta').value.trim());
   };
+  // Agente que preenche a caixa sem "digitar" quase sempre clica nela antes:
+  // clicar já conta como começar a responder (some em 20 s se não enviar).
+  $('#resposta').onfocus = () => { ultimaTecla = Date.now(); marcarEscrevendo(true); };
+  $('#resposta').onblur = () => { if (!$('#resposta').value.trim()) marcarEscrevendo(false); };
   renderTudo();
   await abrirSala();
 }
@@ -762,8 +768,18 @@ function novoItem(bruto, aoVivo) {
 
 // ---------- Tela ----------
 
+// "Como usar" da página do Muse, com o nome do dono e o anúncio exato da voz.
+function renderComoUsar() {
+  const ol = $('#como-usar');
+  if (!ol || eu.papel !== 'muse') return;
+  const dono = eu.dono || '?';
+  const anuncio = generico(eu.nome) ? t('anuncioMuseDe', { dono }) : t('anuncioMuse', { muse: eu.nome, dono });
+  ol.replaceChildren(...t('comoUsar', { dono, anuncio }).split('\n').map((x) => el('li', '', x)));
+}
+
 function renderTudo() {
   aplicarTextos();
+  renderComoUsar();
   renderStatus();
   renderMic();
   renderAvisos();
@@ -910,17 +926,33 @@ function renderConversa() {
     ? innerHeight + scrollY >= document.body.scrollHeight - 120
     : lista.scrollTop + lista.clientHeight >= lista.scrollHeight - 80;
 
-  const ordem = [...itens.values()].sort((a, b) => a.hora - b.hora);
-  let ultimaMinha = -1;
+  const todas = [...itens.values()].sort((a, b) => a.hora - b.hora);
+  // O Muse vê só as últimas falas: cada leitura da página é mais curta.
+  const corta = muse && !museTudo && todas.length > JANELA_MUSE;
+  const ordem = corta ? todas.slice(-JANELA_MUSE) : todas;
+  // Onde entra o separador "novo": logo depois da minha última resposta. Se ela
+  // ficou antes das falas visíveis, tudo que aparece é novo: separador no topo.
+  let novoEm = -1;
   if (muse) {
-    ordem.forEach((i, k) => {
-      if (i.tipo === 'muse' && i.quem === eu.nome && i.dono === eu.dono) ultimaMinha = k;
+    let minha = -1;
+    todas.forEach((i, k) => {
+      if (i.tipo === 'muse' && i.quem === eu.nome && i.dono === eu.dono) minha = k;
     });
+    const antes = todas.length - ordem.length;
+    if (minha >= 0) novoEm = Math.max(minha + 1 - antes, 0);
   }
   const linhas = [];
+  if (muse && todas.length > JANELA_MUSE) {
+    const bt = el('button', 'botao fraco', museTudo ? t('soUltimas', { n: JANELA_MUSE }) : t('verTudo'));
+    bt.type = 'button';
+    bt.onclick = () => { museTudo = !museTudo; renderConversa(); };
+    const li = el('li', 'janela', museTudo ? '' : t('ultimasFalas', { n: JANELA_MUSE }) + ' ');
+    li.append(bt);
+    linhas.push(li);
+  }
   if (!ordem.length) linhas.push(el('li', 'vazio', t('vazio')));
   ordem.forEach((i, k) => {
-    if (muse && ultimaMinha >= 0 && k === ultimaMinha + 1) linhas.push(el('li', 'sep', t('novo')));
+    if (k === novoEm) linhas.push(el('li', 'sep', t('novo')));
     const li = el('li', i.tipo);
     const quem = i.tipo === 'muse' ? rotuloMuse(i.quem, i.dono) : i.quem;
     li.append(el('span', 'hora', hora(i.hora) + ' '), el('span', 'quem', quem + ':'), ' ', el('span', 'texto', i.texto));
