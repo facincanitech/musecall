@@ -1,14 +1,19 @@
-// A sala é um tópico MQTT em brokers públicos. Publicamos em todos ao mesmo
-// tempo e descartamos as cópias repetidas: se um broker cair, os outros seguram.
+// A sala é um tópico em vários canais ao mesmo tempo: 3 brokers MQTT públicos
+// e o Supabase Realtime (porta 443, passa em rede que bloqueia o MQTT).
+// Publicamos em todos e descartamos as cópias repetidas: se um cair (ou o
+// Supabase estourar a cota grátis), os outros seguram.
 // Tudo vai cifrado (AES-GCM) com uma chave tirada do segredo do link; o broker
 // só vê bytes embaralhados e um tópico que não revela o segredo.
 import { Mqtt } from './mqtt.js';
+import { Supa } from './supa.js';
 
 const BROKERS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
   'wss://test.mosquitto.org:8081/mqtt',
 ];
+
+const ROTULOS = { 'broker.emqx.io': 'EMQX', 'broker.hivemq.com': 'HiveMQ', 'test.mosquitto.org': 'Mosquitto' };
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -49,8 +54,9 @@ export function novoId() {
 }
 
 export class Sala {
-  // aoMsg(objeto) a cada mensagem nova; aoRede(n) com quantos brokers estão de pé.
-  static async abrir(segredo, aoMsg, aoRede = () => {}, brokers = BROKERS) {
+  // aoMsg(objeto) a cada mensagem nova; aoRede(n) com quantos canais estão de pé.
+  // canais: quais usar (os testes desligam um pra simular rede bloqueada).
+  static async abrir(segredo, aoMsg, aoRede = () => {}, canais = { mqtt: BROKERS, supa: true }) {
     const s = new Sala();
     s.aoMsg = aoMsg;
     s.vistos = new Set();
@@ -58,9 +64,25 @@ export class Sala {
     s.chave = await crypto.subtle.importKey(
       'raw', await sha('musecall/chave/' + segredo), 'AES-GCM', false, ['encrypt', 'decrypt'],
     );
-    const topico = 'musecall/v1/' + hex((await sha('musecall/topico/' + segredo)).slice(0, 16));
-    s.conexoes = brokers.map((url) => new Mqtt(url, topico, (b) => s.chegou(b), () => aoRede(s.ligados())));
+    const nome = hex((await sha('musecall/topico/' + segredo)).slice(0, 16));
+    const chegou = (b) => s.chegou(b);
+    const mudou = () => aoRede(s.ligados());
+    s.conexoes = (canais.mqtt || []).map((url) => {
+      const c = new Mqtt(url, 'musecall/v1/' + nome, chegou, mudou);
+      c.rotulo = ROTULOS[new URL(url).hostname] || new URL(url).hostname;
+      return c;
+    });
+    if (canais.supa) {
+      const c = new Supa('musecall-v1-' + nome, chegou, mudou);
+      c.rotulo = 'Supabase';
+      s.conexoes.push(c);
+    }
     return s;
+  }
+
+  // Pra linha de diagnóstico: [{ rotulo: 'EMQX', ok: true }, ...]
+  caminhos() {
+    return this.conexoes.map((c) => ({ rotulo: c.rotulo, ok: c.ok }));
   }
 
   ligados() {

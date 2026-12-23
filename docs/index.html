@@ -107,6 +107,9 @@
   .erro:empty { display: none; }
   .muse-nota { margin-top: 16px; }
   .sala-titulo { font-weight: 700; font-size: 17px; margin: 0 0 10px; }
+  .rede { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+  .controles .rede { margin: -6px 0 12px; }
+  .muse-bt { color: var(--muse-2); border-color: rgba(167,139,250,.45); }
   .passos { max-width: 660px; margin: 36px auto 18px; text-align: left; color: var(--muted); }
   .passos li { margin: 6px 0; }
   @media (max-width: 720px) { .entradas { grid-template-columns: 1fr; } }
@@ -198,6 +201,7 @@
           <div class="cartao">
             <h2 data-t="salasAgora"></h2>
             <ul id="lista-salas" class="lista-salas"></ul>
+            <p id="rede-lobby" class="rede"></p>
           </div>
         </div>
         <p class="pequeno muse-nota" data-t="museSemSala"></p>
@@ -254,9 +258,11 @@
             <span id="status" class="status"></span>
             <button id="bt-sair" class="botao fraco" data-t="sair"></button>
           </div>
+          <p id="rede-sala" class="rede"></p>
           <button id="bt-mic" class="botao mic"></button>
           <label class="check"><input type="checkbox" id="fone"> <span data-t="fone"></span></label>
           <p class="dica" data-t="foneDica"></p>
+          <p class="dica" data-t="falaEm"></p>
         </div>
         <div class="cartao">
           <h2 data-t="naSala"></h2>
@@ -301,6 +307,7 @@
       <p data-t="museExplica"></p>
       <p class="dica"><a id="guia-muse" target="_blank" rel="noopener" data-t="guiaMuse"></a></p>
       <p><span data-t="statusRotulo"></span> <span id="muse-status" class="status"></span></p>
+      <p id="rede-muse" class="rede"></p>
       <h2 data-t="naSala"></h2>
       <ul id="pessoas-muse" class="pessoas"></ul>
       <h2 data-t="conversa"></h2>

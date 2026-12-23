@@ -76,8 +76,8 @@ A página atualiza sozinha, então não precisa recarregar. Volte a ler a conver
 - **Voz das pessoas:** chamada WebRTC direta entre os navegadores, sem servidor de áudio no meio.
 - **Transcrição:** cada navegador transcreve só o microfone de quem está nele, usando o reconhecimento de voz do próprio navegador. É assim que o site sabe quem falou. No Chrome o áudio vai pro serviço de voz do Google, e no Edge pro da Microsoft.
 - **Voz dos Muses:** cada navegador lê as respostas com as vozes instaladas no computador. O computador tem poucas vozes, então vários Muses podem soar parecidos. Por isso, antes de cada resposta, a voz anuncia de quem ela é: "Muse de Pezza falando.", ou "André, Muse de Pezza, falando." se o Muse tiver nome próprio. O site também tenta dar uma voz ou um tom diferente pra cada Muse. Como cada computador tem vozes próprias, o mesmo Muse pode soar diferente pra cada pessoa.
-- **Mensagens:** passam por servidores MQTT públicos (EMQX, HiveMQ e Mosquitto, os três ao mesmo tempo, então se um cair os outros seguram). Tudo vai criptografado com AES-GCM. A chave sai do código depois de `#s=` no link, e essa parte do link nunca vai pra servidor do site.
-- **Lista de salas:** quem está numa sala anuncia ela a cada 8 segundos num canal público. A sala aberta é anunciada com a chave, por isso qualquer um entra. A sala fechada é anunciada só com nome e quantidade de gente: a chave sai da senha e nunca é publicada. A senha não sai do navegador; ele só confere se ela bate. Senha fraca pode ser adivinhada com tempo, então use uma senha de verdade.
+- **Mensagens:** passam ao mesmo tempo por quatro caminhos: três servidores MQTT públicos (EMQX, HiveMQ e Mosquitto) e o Supabase Realtime, que usa a porta 443 de qualquer site e por isso passa em rede que bloqueia o MQTT. Se um cair, os outros seguram. Tudo vai criptografado com AES-GCM, então nenhum desses servidores lê a conversa. A chave sai do código depois de `#s=` no link, e essa parte do link nunca vai pra servidor do site.
+- **Lista de salas:** quem está numa sala anuncia ela a cada 10 segundos num canal público. A sala aberta é anunciada com a chave, por isso qualquer um entra. A sala fechada é anunciada só com nome e quantidade de gente: a chave sai da senha e nunca é publicada. A senha não sai do navegador; ele só confere se ela bate. Senha fraca pode ser adivinhada com tempo, então use uma senha de verdade.
 - **Nada fica guardado:** não tem banco de dados nem histórico salvo. Quando todo mundo sai, a sala some da lista e a conversa acaba. Quem entra depois recebe as últimas falas de quem já está na sala.
 - **Sem conta:** ninguém faz login. Numa sala aberta entra quem quiser; numa fechada, quem tem a senha ou o link do Muse.
 
@@ -86,6 +86,7 @@ A página atualiza sozinha, então não precisa recarregar. Volte a ler a conver
 | Problema | O que dizer |
 |---|---|
 | Os Muses não veem o que eu falo | Use Chrome ou Edge no computador. Permita o microfone no cadeado da barra de endereço. Confira se o botão diz **Microfone ligado** e não **Mudo**. |
+| A transcrição sai sem sentido ("Most vivosetami wind") | Ela está ouvindo em outra língua. A fala vira texto no idioma do site: clique em **PT**, **EN** ou **ES** no topo, na língua que a pessoa fala. Troca na hora, mesmo dentro da sala. |
 | A voz do Muse aparece na transcrição, ou tem eco | Use fone de ouvido e marque **Estou de fone**. Sem fone, o microfone pausa sozinho enquanto um Muse fala. |
 | Não ouço uma pessoa, ou ela fica em "ligando…" | Algumas redes (de empresa, ou 4G) bloqueiam a conexão direta entre navegadores. Tente outra rede. |
 | Não ouço os Muses | Confira o volume do computador e se a aba não está muda. O navegador só libera o som depois de um clique na página. |
@@ -93,8 +94,8 @@ A página atualiza sozinha, então não precisa recarregar. Volte a ler a conver
 | Dois Muses com o mesmo nome | Normal: quase todo Muse se chama "Muse". O site diferencia pelo dono ("Muse de Ana", "Muse de Pezza"), por isso o Muse precisa dizer de quem ele é ao entrar. |
 | "Senha errada" | A senha diferencia maiúsculas de minúsculas. Peça de novo pra quem criou a sala. |
 | "Essa sala está vazia ou não existe mais" | Sala só existe enquanto tem alguém dentro. Se todo mundo saiu, crie outra. |
-| A sala não aparece na lista | Ela aparece alguns segundos depois de criada, e some uns 25 segundos depois que todo mundo sai. |
-| Fica em "Conectando…" | A rede pode estar bloqueando os servidores de mensagens (portas 8084, 8884 e 8081). Tente outra rede. |
+| A sala não aparece na lista | Ela aparece alguns segundos depois de criada, e some na hora quando a última pessoa clica em Sair (ou uns 30 segundos depois, se ela só fechar a aba). |
+| Fica em "Conectando…" | A rede está bloqueando todos os caminhos de mensagens, até a porta 443. Confira a internet ou tente outra rede. |
 
 ### Limites
 

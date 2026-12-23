@@ -8,7 +8,9 @@ import { Chamada } from './chamada.js';
 import { Ouvido, Falante, temStt } from './voz.js';
 
 const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
-const VIVO = 16000; // pessoa sem sinal de presença por 16 s = saiu
+// Presença a cada 8 s (não a cada 5: o Supabase grátis conta cada mensagem).
+const PRESENCA = 8000;
+const VIVO = 25000; // pessoa sem sinal de presença por 25 s = saiu
 // Muse tem mais folga: a aba do navegador dele pode ficar em segundo plano, e aí
 // o Chrome atrasa os timers.
 const VIVO_MUSE = 75000;
@@ -32,6 +34,7 @@ let salaInfo = null; // { id, nome, fechada }: vem de quem criou e se espalha no
 let salaId = ''; // link de sala fechada (#sala=ID), antes da senha
 let lobbyP = null; // conexão com a lista de salas (promessa da Sala)
 let lobbyPronto = false;
+let lobbySala = null; // a Sala da lista, quando já abriu
 const salasLobby = new Map(); // id -> sala anunciada na lista
 const itensLobby = new Map(); // id -> elementos da lista na tela
 
@@ -69,7 +72,13 @@ function mostrar(id) {
 
 function iniciar() {
   for (const b of document.querySelectorAll('.langs button')) {
-    b.onclick = () => { mudarIdioma(b.dataset.l); renderTudo(); renderLobby(); renderSenhaTitulo(); };
+    b.onclick = () => {
+      mudarIdioma(b.dataset.l);
+      // A transcrição e as vozes seguem o idioma do site, mesmo já dentro da sala.
+      ouvido?.trocarLang(langVoz());
+      falante?.trocarLang(langVoz());
+      renderTudo(); renderLobby(); renderSenhaTitulo();
+    };
   }
   addEventListener('hashchange', () => location.reload());
   const p = new URLSearchParams(location.hash.slice(1));
@@ -224,17 +233,18 @@ function destravarVoz() {
 }
 
 // ---------- Lista de salas ----------
-// Quem está numa sala anuncia ela a cada 8 s num canal público. Aberta vai com
+// Quem está numa sala anuncia ela a cada 10 s num canal público. Aberta vai com
 // o segredo (qualquer um entra); fechada vai só com o verificador da senha.
 
 function abrirLobby() {
   if (!lobbyP) {
-    lobbyP = Sala.abrir(canalLobby(), recebeLobby);
+    lobbyP = Sala.abrir(canalLobby(), recebeLobby, renderRede);
+    lobbyP.then((l) => { lobbySala = l; renderRede(); });
     setTimeout(() => { lobbyPronto = true; renderLobby(); }, 4000);
     setInterval(() => {
       let mudou = false;
       for (const [id, s] of salasLobby) {
-        if (Date.now() - s.visto > 25000) { salasLobby.delete(id); mudou = true; }
+        if (Date.now() - s.visto > 30000) { salasLobby.delete(id); mudou = true; }
       }
       if (mudou) renderLobby();
     }, 3000);
@@ -304,6 +314,7 @@ function renderLobby() {
     it.nome.textContent = s.nome;
     it.conta.textContent = contagem(s.pessoas, s.muses);
     it.botao.textContent = t('entrarSala');
+    it.muse.textContent = t('souMuse');
     if (lista.children[i] !== it.li) lista.insertBefore(it.li, lista.children[i] || null);
   });
 }
@@ -311,10 +322,19 @@ function renderLobby() {
 function criarItemSala(id) {
   const li = el('li', 'sala-item');
   const topo = el('div', 'sala-topo');
-  const it = { li, cadeado: el('span'), nome: el('span', 'sala-nome'), conta: el('span', 'sala-conta'), botao: el('button', 'botao') };
+  const it = {
+    li, cadeado: el('span'), nome: el('span', 'sala-nome'), conta: el('span', 'sala-conta'),
+    botao: el('button', 'botao'), muse: el('button', 'botao muse-bt'),
+  };
   it.botao.type = 'button';
   it.botao.onclick = () => entrarDaLista(id, li);
-  topo.append(it.cadeado, it.nome, it.conta, it.botao);
+  // Muse vai pra página de entrada da sala (com o cartão "Entrar como Muse").
+  it.muse.type = 'button';
+  it.muse.onclick = () => {
+    const s = salasLobby.get(id);
+    if (s) location.hash = s.fechada ? 'sala=' + s.id : 's=' + s.segredo;
+  };
+  topo.append(it.cadeado, it.nome, it.conta, it.muse, it.botao);
   li.append(topo);
   return it;
 }
@@ -368,7 +388,10 @@ async function entrarDaLista(id, li) {
 // uma: a de menor id. Todos fazem a mesma conta, então ninguém anuncia em dobro.
 async function anunciarNoLobby() {
   if (!salaInfo || eu.papel !== 'humano') return;
-  const humanos = [eu.id, ...[...pares].filter(([, p]) => p.papel === 'humano').map(([id]) => id)];
+  // Só concorre quem deu sinal nos últimos 13 s: alguém travado ou que fechou a aba
+  // ainda fica na lista de presença até 25 s, mas não segura o anúncio.
+  const recente = (p) => Date.now() - p.visto < PRESENCA * 1.5 + 1000;
+  const humanos = [eu.id, ...[...pares].filter(([, p]) => p.papel === 'humano' && recente(p)).map(([id]) => id)];
   if (humanos.sort()[0] !== eu.id) return;
   const lista = [eu, ...pares.values()];
   const info = {
@@ -529,13 +552,14 @@ async function abrirSala() {
     const antes = redeOk;
     redeOk = n;
     renderStatus();
+    renderRede();
     if (n > antes) anunciar();
   });
   anunciar();
-  setInterval(() => anunciar(), 5000);
+  setInterval(() => anunciar(), PRESENCA);
   setInterval(varrer, 3000);
   setTimeout(anunciarNoLobby, 1500);
-  setInterval(anunciarNoLobby, 8000);
+  setInterval(anunciarNoLobby, 10000);
   addEventListener('pagehide', () => enviar({ t: 'tchau' }));
 }
 
@@ -544,7 +568,7 @@ function enviar(obj) {
   return sala ? sala.enviar(obj) : Promise.resolve(false);
 }
 
-// Sinal de presença, a cada 5 s. "r" = resposta a quem chegou (não responder de volta).
+// Sinal de presença, a cada 8 s. "r" = resposta a quem chegou (não responder de volta).
 function anunciar(resposta = false) {
   enviar({ t: 'oi', papel: eu.papel, nome: eu.nome, dono: eu.dono, mudo, sala: salaInfo, r: resposta ? 1 : 0 });
 }
@@ -577,7 +601,7 @@ function conhecer(m) {
     renderSalaTitulo();
   }
   if (novo) {
-    if (!m.r) anunciar(true); // pra quem chegou saber de mim já, sem esperar 5 s
+    if (!m.r) anunciar(true); // pra quem chegou saber de mim já, sem esperar 8 s
     agendarHistorico(m.de);
   }
   if (papel === 'humano' && eu.papel === 'humano') chamada?.conectar(m.de);
@@ -674,6 +698,16 @@ function renderTudo() {
     else titulo = t('museTitulo', { muse: eu.nome, dono: eu.dono });
     $('#muse-titulo').textContent = titulo;
   }
+}
+
+// "EMQX ✓ · HiveMQ ✓ · Mosquitto ✗ · Supabase ✓": mostra o que a rede deste
+// navegador deixa passar (rede de empresa ou da nuvem costuma bloquear o MQTT).
+function renderRede() {
+  const alvo = eu.papel === 'muse' ? '#rede-muse' : eu.papel === 'humano' ? '#rede-sala' : '#rede-lobby';
+  const fonte = eu.papel ? sala : lobbySala;
+  const p = $(alvo);
+  if (!p || !fonte) return;
+  p.textContent = t('caminhos') + ' ' + fonte.caminhos().map((c) => c.rotulo + (c.ok ? ' ✓' : ' ✗')).join(' · ');
 }
 
 function renderStatus() {

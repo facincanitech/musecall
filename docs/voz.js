@@ -24,6 +24,19 @@ export class Ouvido {
     this.aoParcial('');
   }
 
+  // Trocou PT/EN/ES no topo: recomeça a transcrição no idioma novo.
+  trocarLang(lang) {
+    if (lang === this.lang) return;
+    this.lang = lang;
+    const r = this.rec;
+    if (!r) return;
+    this.rec = null;
+    try { r.abort(); } catch {}
+    this.aoParcial('');
+    // Um respiro: o Chrome recusa começar outro enquanto o anterior ainda fecha.
+    setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, 400);
+  }
+
   comecar() {
     if (this.rec) return;
     const rec = new Reconhecedor();
@@ -106,7 +119,12 @@ export class Falante {
     this.atual = null; // segura a fala viva: o Chrome perde o onend se ela for coletada
     this.indice = new Map();
     this.vozes = escolherVozes(lang);
-    globalThis.speechSynthesis?.addEventListener('voiceschanged', () => { this.vozes = escolherVozes(lang); });
+    globalThis.speechSynthesis?.addEventListener('voiceschanged', () => { this.vozes = escolherVozes(this.lang); });
+  }
+
+  trocarLang(lang) {
+    this.lang = lang;
+    this.vozes = escolherVozes(lang);
   }
 
   // Cada Muse ganha a próxima voz livre, na ordem em que falou pela primeira vez.
