@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, Events, GatewayIntentBits, InteractionContextType, MessageFlags, PermissionFlagsBits, WebhookClient } from 'discord.js';
+import { ActivityType, Client, Events, GatewayIntentBits, InteractionContextType, MessageFlags, PermissionFlagsBits, WebhookClient } from 'discord.js';
 import { novoSegredo } from '../docs/sala.js';
 import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 
@@ -116,8 +116,8 @@ async function abrirPonte(canal) {
     aoMuse: (item) => postar(est, rotuloMuse(item.quem, item.dono, lang), item.texto),
     aoFalaSite: (item) => postar(est, item.quem + ' (MuseCall)', item.texto),
     aoDigitando: (sim) => digitar(est, sim),
-    aoEntrou: (p) => log('entrou', canal.id, p.papel, p.papel === 'muse' ? rotuloMuse(p.nome, p.dono) : p.nome),
-    aoSaiu: (p) => log('saiu', canal.id, p.papel, p.papel === 'muse' ? rotuloMuse(p.nome, p.dono) : p.nome),
+    aoEntrou: (p) => { log('entrou', canal.id, p.papel, p.papel === 'muse' ? rotuloMuse(p.nome, p.dono) : p.nome); atualizarStatus(); },
+    aoSaiu: (p) => { log('saiu', canal.id, p.papel, p.papel === 'muse' ? rotuloMuse(p.nome, p.dono) : p.nome); atualizarStatus(); },
   });
   // As últimas mensagens do canal viram histórico pro Muse que chegar.
   try {
@@ -134,6 +134,7 @@ async function fecharPonte(id) {
   const est = pontes.get(id);
   if (!est) return;
   pontes.delete(id);
+  atualizarStatus();
   digitar(est, false);
   await est.ponte.fechar();
   est.webhook.destroy();
@@ -204,10 +205,40 @@ async function aoComando(i) {
   }
 }
 
+// ---------- Status do bot ----------
+// Bot não tem Rich Presence completo (imagem, botão, tempo): isso é só de conta de
+// gente. O que dá é o status escrito, que aparece no perfil e na lista de membros.
+
+function textoStatus() {
+  const n = [...pontes.values()].reduce((s, est) => s + est.ponte.muses().length, 0);
+  if (!n) return '/musecall · chame seu Muse pro canal';
+  return `🎙 ${n} Muse${n > 1 ? 's' : ''} na conversa · /musecall`;
+}
+
+function presenca(texto) {
+  return { status: 'online', activities: [{ type: ActivityType.Custom, name: 'MuseCall', state: texto }] };
+}
+
+// O Discord limita troca de presença: só manda quando o texto muda, no máximo a cada 15 s.
+let statusAtual = textoStatus(), statusEspera = null, statusUltimo = 0;
+function atualizarStatus() {
+  if (statusEspera || !client.isReady()) return;
+  const falta = Math.max(0, 15000 - (Date.now() - statusUltimo));
+  statusEspera = setTimeout(() => {
+    statusEspera = null;
+    const texto = textoStatus();
+    if (texto === statusAtual) return;
+    statusAtual = texto;
+    statusUltimo = Date.now();
+    client.user.setPresence(presenca(texto));
+  }, falta);
+}
+
 // ---------- Discord ----------
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  presence: presenca(textoStatus()),
 });
 
 client.once(Events.ClientReady, async (c) => {
