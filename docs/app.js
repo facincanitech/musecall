@@ -5,7 +5,7 @@
 import { t, mudarIdioma, aplicarTextos, langVoz, idioma } from './lang.js';
 import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, LOBBY } from './sala.js';
 import { Chamada } from './chamada.js';
-import { Ouvido, Falante, temStt, palavras, pareceEco } from './voz.js';
+import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse } from './voz.js';
 
 const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
 // Presença a cada 8 s (não a cada 5: o Supabase grátis conta cada mensagem).
@@ -29,7 +29,9 @@ let mudo = false;
 let fone = localStorage.getItem('musecall.fone') === '1';
 let ttsChave = null; // Muse falando agora neste navegador
 let fimTts = 0; // quando a última fala de Muse acabou
-const lidoTts = []; // { palavras, quando }: o que o TTS leu no último minuto
+// O que saiu da caixa de som há pouco: falas de Muse lidas pelo TTS e falas das
+// outras pessoas na call. Serve pra reconhecer eco na transcrição.
+const ouvidoFora = []; // { palavras, quando, tts }
 let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
 let parcial = '';
 let minhaMuse = localStorage.getItem('musecall.muse') || '';
@@ -474,6 +476,7 @@ async function entrarPessoa(nome) {
     avisos.add('sttNegado');
     renderAvisos();
   });
+  ouvido.usarTrilha(stream?.getAudioTracks()[0]);
   chamada = new Chamada(eu.id, (para, dados) => enviar({ t: 'sinal', para, ...dados }), renderPessoas);
   chamada.usarMic(stream);
   renderTudo();
@@ -511,10 +514,14 @@ function falou(texto) {
   if (mudo || (ttsChave && !fone)) return;
   // Com fone que vaza (ou "Estou de fone" marcado sem fone), a voz do Muse
   // volta pelo microfone: descarta o que repete o que o TTS acabou de ler.
-  if (ttsChave || Date.now() - fimTts < 6000) {
-    const lidas = new Set(lidoTts.filter((l) => Date.now() - l.quando < 60000).flatMap((l) => l.palavras));
-    if (pareceEco(texto, lidas)) return;
-  }
+  // A voz de outra pessoa da call também volta pela caixa de som.
+  texto = corrigirMuse(texto);
+  const agora = Date.now();
+  const ttsPerto = ttsChave || agora - fimTts < 6000;
+  const lidas = new Set(ouvidoFora
+    .filter((o) => (o.tts ? ttsPerto && agora - o.quando < 60000 : agora - o.quando < 12000))
+    .flatMap((o) => o.palavras));
+  if (pareceEco(texto, lidas)) return;
   const item = { id: novoId(), tipo: 'humano', quem: eu.nome, texto: limpa(texto, 2000), hora: Date.now() };
   novoItem(item, false);
   enviar({ t: 'fala', item });
@@ -612,7 +619,10 @@ function receber(m) {
   if (m.t === 'oi') conhecer(m);
   else if (m.t === 'tchau') esquecer(m.de);
   else if (m.t === 'sinal') { if (m.para === eu.id) chamada?.sinal(m.de, m).catch(() => {}); }
-  else if (m.t === 'fala' || m.t === 'msg') novoItem(m.item, m.t === 'msg');
+  else if (m.t === 'fala' || m.t === 'msg') {
+    if (m.t === 'fala' && typeof m.item?.texto === 'string') lembrarFora(m.item.texto, false);
+    novoItem(m.item, m.t === 'msg');
+  }
   else if (m.t === 'hist') {
     historicoEnviado.add(m.para); // alguém já mandou: os outros não precisam
     if (m.para === eu.id && Array.isArray(m.itens)) for (const i of m.itens.slice(-100)) novoItem(i, false);
@@ -696,6 +706,11 @@ function validarItem(i) {
   };
 }
 
+function lembrarFora(texto, tts) {
+  ouvidoFora.push({ palavras: palavras(texto.slice(0, 2000)), quando: Date.now(), tts });
+  while (ouvidoFora.length > 30) ouvidoFora.shift();
+}
+
 function novoItem(bruto, aoVivo) {
   const item = validarItem(bruto);
   if (!item || itens.has(item.id)) return;
@@ -711,8 +726,7 @@ function novoItem(bruto, aoVivo) {
     else if (generico(item.quem)) anuncio = t('anuncioMuseDe', { dono: item.dono });
     else anuncio = t('anuncioMuse', { muse: item.quem, dono: item.dono });
     falante?.falar(chaveMuse(item.quem, item.dono), anuncio + ' ' + item.texto);
-    lidoTts.push({ palavras: palavras(anuncio + ' ' + item.texto), quando: Date.now() });
-    while (lidoTts.length > 20) lidoTts.shift();
+    lembrarFora(anuncio + ' ' + item.texto, true);
   }
 }
 
@@ -825,6 +839,21 @@ function renderPessoas() {
   }));
 }
 
+// Fala de pessoa que chama este Muse. "Muse" sozinho é o Muse de quem falou;
+// "Muse do André" é o do André, dito por qualquer um; "Muses" são todos.
+function praMim(i) {
+  if (eu.papel !== 'muse' || i.tipo !== 'humano') return false;
+  const p = palavras(corrigirMuse(i.texto));
+  const tem = (nome) => { const w = palavras(nome); return w.length > 0 && w.every((x) => p.includes(x)); };
+  if (!generico(eu.nome) && tem(eu.nome)) return true;
+  if (p.includes('muses')) return true;
+  if (!p.includes('muse')) return false;
+  if (eu.dono && tem(eu.dono)) return true;
+  const outros = [...pares.values()].filter((x) => x.papel === 'muse' && x.dono && x.dono !== eu.dono);
+  if (outros.some((x) => tem(x.dono))) return false;
+  return i.quem === eu.dono;
+}
+
 function renderConversa() {
   const muse = eu.papel === 'muse';
   const lista = muse ? $('#conversa-muse') : $('#conversa');
@@ -847,6 +876,10 @@ function renderConversa() {
     const li = el('li', i.tipo);
     const quem = i.tipo === 'muse' ? rotuloMuse(i.quem, i.dono) : i.quem;
     li.append(el('span', 'hora', hora(i.hora) + ' '), el('span', 'quem', quem + ':'), ' ', el('span', 'texto', i.texto));
+    if (praMim(i)) {
+      li.classList.add('pra-mim');
+      li.append(' ', el('span', 'tag', t('praVoce')));
+    }
     linhas.push(li);
   });
   lista.replaceChildren(...linhas);

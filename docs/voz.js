@@ -10,6 +10,12 @@ export class Ouvido {
     this.quer = false;
     this.rec = null;
     this.bloqueado = false;
+    this.trilha = null; // microfone da call (com cancelamento de eco)
+    this.semTrilha = false; // navegador não aceitou a trilha: microfone padrão
+  }
+
+  usarTrilha(trilha) {
+    this.trilha = trilha || null;
   }
 
   // Liga ou desliga. Desligar descarta a frase pela metade (é o que queremos
@@ -58,6 +64,7 @@ export class Ouvido {
       this.aoParcial(pendente);
     };
     rec.onerror = (e) => {
+      if (e.error === 'audio-capture' && usouTrilha) this.semTrilha = true;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         this.bloqueado = true;
         this.quer = false;
@@ -76,14 +83,20 @@ export class Ouvido {
       setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, caiuLogo ? 1500 : 0);
     };
     this.rec = rec;
-    try {
-      rec.start();
-    } catch {
-      // Não começou (o anterior ainda fechando): tenta de novo, senão a
-      // transcrição morria até recarregar a página.
-      this.rec = null;
-      setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, 1500);
-    }
+    // Chrome/Edge 135+: transcreve a trilha da call, que já passou pelo
+    // cancelamento de eco e pela supressão de ruído. O microfone cru pega a voz
+    // dos outros saindo da caixa de som, e ela entrava como se fosse sua.
+    // Navegador antigo ignora o argumento e usa o microfone padrão.
+    const tentar = (comTrilha) => {
+      try { if (comTrilha) rec.start(this.trilha); else rec.start(); return true; } catch { return false; }
+    };
+    let usouTrilha = !this.semTrilha && this.trilha?.readyState === 'live';
+    if (tentar(usouTrilha)) return;
+    if (usouTrilha && tentar(false)) { this.semTrilha = true; usouTrilha = false; return; }
+    // Não começou (o anterior ainda fechando): tenta de novo, senão a
+    // transcrição morria até recarregar a página.
+    this.rec = null;
+    setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, 1500);
   }
 }
 
@@ -101,6 +114,12 @@ export function pareceEco(texto, lidas) {
   const p = palavras(texto).filter((w) => w.length >= 3);
   if (p.length < 3) return false;
   return p.filter((w) => lidas.has(w)).length / p.length >= 0.75;
+}
+
+// "Muse" não é palavra do português: a transcrição escreve "mouse", "miuse",
+// "muse"... e aí o Muse não vê que chamaram ele.
+export function corrigirMuse(texto) {
+  return texto.replace(/(?<![\p{L}\p{N}])m(?:ou|oo|iu|iú|ú|u)[sz]e?(s?)(?![\p{L}\p{N}])/giu, (_, s) => 'Muse' + s);
 }
 
 // Vozes boas primeiro: mesma região da língua, depois as "naturais" (Edge) e do Google.
