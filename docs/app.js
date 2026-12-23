@@ -32,7 +32,10 @@ let fimTts = 0; // quando a última fala de Muse acabou
 // O que saiu da caixa de som há pouco: falas de Muse lidas pelo TTS e falas das
 // outras pessoas na call. Serve pra reconhecer eco na transcrição.
 const ouvidoFora = []; // { palavras, quando, tts }
-let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
+let escrevendo = false; // Muse com texto na caixa: as pessoas veem "escrevendo…"
+let ultimaTecla = 0;
+let micFalso = false;
+let sttCall = localStorage.getItem('musecall.sttCall') === '1'; // navegador só tem o microfone de teste do Chrome (o do bip)
 let parcial = '';
 let minhaMuse = localStorage.getItem('musecall.muse') || '';
 let salaInfo = null; // { id, nome, fechada }: vem de quem criou e se espalha no "oi"
@@ -476,7 +479,15 @@ async function entrarPessoa(nome) {
     avisos.add('sttNegado');
     renderAvisos();
   });
-  ouvido.usarTrilha(stream?.getAudioTracks()[0]);
+  // Áudio da call na transcrição (corta o eco): opção de teste. Em alguns
+  // Chrome a sessão nesse modo acaba rápido, então o padrão é o microfone normal.
+  $('#stt-call').checked = sttCall;
+  $('#stt-call').onchange = () => {
+    sttCall = $('#stt-call').checked;
+    localStorage.setItem('musecall.sttCall', sttCall ? '1' : '0');
+    ouvido.usarTrilha(sttCall ? stream?.getAudioTracks()[0] : null);
+  };
+  if (sttCall) ouvido.usarTrilha(stream?.getAudioTracks()[0]);
   chamada = new Chamada(eu.id, (para, dados) => enviar({ t: 'sinal', para, ...dados }), renderPessoas);
   chamada.usarMic(stream);
   renderTudo();
@@ -515,13 +526,14 @@ function falou(texto) {
   // Com fone que vaza (ou "Estou de fone" marcado sem fone), a voz do Muse
   // volta pelo microfone: descarta o que repete o que o TTS acabou de ler.
   // A voz de outra pessoa da call também volta pela caixa de som.
-  texto = corrigirMuse(texto);
+  texto = corrigirMuse(texto, langVoz());
   const agora = Date.now();
   const ttsPerto = ttsChave || agora - fimTts < 6000;
-  const lidas = new Set(ouvidoFora
-    .filter((o) => (o.tts ? ttsPerto && agora - o.quando < 60000 : agora - o.quando < 12000))
-    .flatMap((o) => o.palavras));
-  if (pareceEco(texto, lidas)) return;
+  const doTts = ouvidoFora.filter((o) => o.tts && ttsPerto && agora - o.quando < 60000).flatMap((o) => o.palavras);
+  const dosOutros = ouvidoFora.filter((o) => !o.tts && agora - o.quando < 12000).flatMap((o) => o.palavras);
+  // Enquanto a voz lê (ou logo depois), até frase curta que só repete o que ela leu é eco.
+  const lendo = !!ttsChave || agora - fimTts < 3000;
+  if (pareceEco(texto, new Set(doTts), lendo) || pareceEco(texto, new Set([...doTts, ...dosOutros]))) return;
   const item = { id: novoId(), tipo: 'humano', quem: eu.nome, texto: limpa(texto, 2000), hora: Date.now() };
   novoItem(item, false);
   enviar({ t: 'fala', item });
@@ -555,6 +567,12 @@ function copiador(botao, campo, rotulo) {
 
 // ---------- Muse ----------
 
+function marcarEscrevendo(sim) {
+  if (sim === escrevendo) return;
+  escrevendo = sim;
+  anunciar();
+}
+
 async function entrarMuse(muse, dono) {
   Object.assign(eu, { papel: 'muse', nome: muse, dono });
   mostrar('tela-muse');
@@ -574,6 +592,7 @@ async function entrarMuse(muse, dono) {
     enviar({ t: 'msg', item });
     $('#resposta').value = '';
     $('#muse-ok').textContent = t('enviado');
+    marcarEscrevendo(false);
   };
   $('#resposta').onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -581,7 +600,13 @@ async function entrarMuse(muse, dono) {
       $('#form-muse').requestSubmit();
     }
   };
-  $('#resposta').oninput = () => { $('#muse-ok').textContent = ''; };
+  // Avisa a sala que o Muse ouviu e está respondendo. Só pega digitação de
+  // verdade: agente que preenche a caixa por código não gera esse evento.
+  $('#resposta').oninput = () => {
+    $('#muse-ok').textContent = '';
+    ultimaTecla = Date.now();
+    marcarEscrevendo(!!$('#resposta').value.trim());
+  };
   renderTudo();
   await abrirSala();
 }
@@ -611,7 +636,7 @@ function enviar(obj) {
 
 // Sinal de presença, a cada 8 s. "r" = resposta a quem chegou (não responder de volta).
 function anunciar(resposta = false) {
-  enviar({ t: 'oi', papel: eu.papel, nome: eu.nome, dono: eu.dono, mudo, sala: salaInfo, r: resposta ? 1 : 0 });
+  enviar({ t: 'oi', papel: eu.papel, nome: eu.nome, dono: eu.dono, mudo, sala: salaInfo, r: resposta ? 1 : 0, escreve: escrevendo ? 1 : 0 });
 }
 
 function receber(m) {
@@ -621,6 +646,8 @@ function receber(m) {
   else if (m.t === 'sinal') { if (m.para === eu.id) chamada?.sinal(m.de, m).catch(() => {}); }
   else if (m.t === 'fala' || m.t === 'msg') {
     if (m.t === 'fala' && typeof m.item?.texto === 'string') lembrarFora(m.item.texto, false);
+    const p = pares.get(m.de);
+    if (m.t === 'msg' && p?.escreve) { p.escreve = false; renderPessoas(); }
     novoItem(m.item, m.t === 'msg');
   }
   else if (m.t === 'hist') {
@@ -637,6 +664,7 @@ function conhecer(m) {
     nome: limpa(m.nome, 40) || '?',
     dono: papel === 'muse' ? limpa(m.dono, 40) : '',
     mudo: !!m.mudo,
+    escreve: papel === 'muse' && !!m.escreve,
     visto: Date.now(),
   });
   if (!salaInfo && m.sala) {
@@ -687,6 +715,8 @@ function esquecer(id) {
 
 function varrer() {
   const agora = Date.now();
+  // Texto parado na caixa há 20 s: não está mais escrevendo.
+  if (escrevendo && agora - ultimaTecla > 20000) marcarEscrevendo(false);
   for (const [id, p] of pares) if (agora - p.visto > (p.papel === 'muse' ? VIVO_MUSE : VIVO)) esquecer(id);
 }
 
@@ -834,17 +864,35 @@ function renderPessoas() {
       }
     } else if (ttsChave === chaveMuse(p.nome, p.dono)) {
       li.append(el('span', 'tag falando', '🔊 ' + t('falando')));
+    } else if (p.escreve) {
+      li.append(el('span', 'tag escrevendo', '✍ ' + t('escrevendo')));
     }
     return li;
   }));
+}
+
+// Mesma palavra, ou (de 4 letras pra cima) uma letra trocada, a mais ou a menos.
+function quase(a, b) {
+  if (a === b) return true;
+  if (a.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  return Math.max(a.length, b.length) - i - j <= 1;
 }
 
 // Fala de pessoa que chama este Muse. "Muse" sozinho é o Muse de quem falou;
 // "Muse do André" é o do André, dito por qualquer um; "Muses" são todos.
 function praMim(i) {
   if (eu.papel !== 'muse' || i.tipo !== 'humano') return false;
-  const p = palavras(corrigirMuse(i.texto));
-  const tem = (nome) => { const w = palavras(nome); return w.length > 0 && w.every((x) => p.includes(x)); };
+  const p = palavras(corrigirMuse(i.texto, langVoz()));
+  // Nome com uma letra trocada ainda vale ("Andrei" por "André"): a transcrição
+  // erra nomes. Número no nome não conta: "adcc1998" é chamado de "adcc".
+  const tem = (nome) => {
+    const w = palavras(nome).flatMap((x) => x.match(/\p{L}+/gu) || []);
+    return w.length > 0 && w.every((x) => p.some((y) => quase(x, y)));
+  };
   if (!generico(eu.nome) && tem(eu.nome)) return true;
   if (p.includes('muses')) return true;
   if (!p.includes('muse')) return false;

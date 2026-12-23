@@ -12,10 +12,25 @@ export class Ouvido {
     this.bloqueado = false;
     this.trilha = null; // microfone da call (com cancelamento de eco)
     this.semTrilha = false; // navegador não aceitou a trilha: microfone padrão
+    this.curtas = 0; // sessões seguidas que caíram em menos de 2 s
   }
 
+  // Com trilha: transcreve o áudio da call. Sem: o microfone padrão do sistema.
   usarTrilha(trilha) {
     this.trilha = trilha || null;
+    this.semTrilha = false;
+    this.reiniciar();
+  }
+
+  // Recomeça a sessão (idioma ou microfone novo).
+  reiniciar() {
+    const r = this.rec;
+    if (!r) return;
+    this.rec = null;
+    try { r.abort(); } catch {}
+    this.aoParcial('');
+    // Um respiro: o Chrome recusa começar outro enquanto o anterior ainda fecha.
+    setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, 400);
   }
 
   // Liga ou desliga. Desligar descarta a frase pela metade (é o que queremos
@@ -34,13 +49,7 @@ export class Ouvido {
   trocarLang(lang) {
     if (lang === this.lang) return;
     this.lang = lang;
-    const r = this.rec;
-    if (!r) return;
-    this.rec = null;
-    try { r.abort(); } catch {}
-    this.aoParcial('');
-    // Um respiro: o Chrome recusa começar outro enquanto o anterior ainda fecha.
-    setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, 400);
+    this.reiniciar();
   }
 
   comecar() {
@@ -79,8 +88,10 @@ export class Ouvido {
       if (pendente) this.aoFinal(pendente);
       this.aoParcial('');
       if (!this.quer) return;
-      const caiuLogo = Date.now() - inicio < 2000; // sem rede ou erro: não fica em loop
-      setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, caiuLogo ? 1500 : 0);
+      // Religa na hora: cada instante parado é fala perdida. Só se cair logo
+      // várias vezes seguidas (sem rede, erro) é que espera, pra não ficar em loop.
+      this.curtas = Date.now() - inicio < 2000 ? this.curtas + 1 : 0;
+      setTimeout(() => { if (this.quer && !this.rec) this.comecar(); }, this.curtas >= 3 ? 1500 : 100);
     };
     this.rec = rec;
     // Chrome/Edge 135+: transcreve a trilha da call, que já passou pelo
@@ -106,20 +117,30 @@ export function palavras(s) {
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[\p{L}\p{N}]+/gu) || [];
 }
 
-// A transcrição é a voz do Muse voltando pelo microfone? 3 palavras ou mais
-// (das de 3 letras pra cima: "a", "é", "de" não contam), e 3/4 delas no que o
-// TTS acabou de ler. Frase curta passa: "Brasília, é?" logo depois do Muse
-// falar "é Brasília" é a pessoa respondendo, não eco.
-export function pareceEco(texto, lidas) {
+// A transcrição é voz que saiu da caixa de som e voltou pelo microfone?
+// Contam só palavras de 3 letras pra cima ("a", "é", "de" não). Frase de 3 ou
+// mais: eco se 3/4 delas estão no que acabou de sair. Frase curta só vale com
+// `curto` (a voz está lendo agora) e se todas estão lá: "Brasília, é?" logo
+// depois do Muse falar "é Brasília" é a pessoa respondendo, não eco.
+export function pareceEco(texto, lidas, curto = false) {
   const p = palavras(texto).filter((w) => w.length >= 3);
-  if (p.length < 3) return false;
-  return p.filter((w) => lidas.has(w)).length / p.length >= 0.75;
+  if (!p.length) return false;
+  const iguais = p.filter((w) => lidas.has(w)).length;
+  if (p.length < 3) return curto && iguais === p.length;
+  return iguais / p.length >= 0.75;
 }
 
 // "Muse" não é palavra do português: a transcrição escreve "mouse", "miuse",
 // "muse"... e aí o Muse não vê que chamaram ele.
-export function corrigirMuse(texto) {
-  return texto.replace(/(?<![\p{L}\p{N}])m(?:ou|oo|iu|iú|ú|u)[sz]e?(s?)(?![\p{L}\p{N}])/giu, (_, s) => 'Muse' + s);
+// Em inglês "muse" é palavra e a transcrição acerta; "mouse" e "music" lá são
+// palavras de verdade, então só arruma a maiúscula.
+export function corrigirMuse(texto, lang = 'pt') {
+  const fora = '(?<![\\p{L}\\p{N}])';
+  const ate = '(?![\\p{L}\\p{N}])';
+  if (/^en/i.test(lang)) return texto.replace(new RegExp(fora + 'muse(s?)' + ate, 'giu'), (_, s) => 'Muse' + s);
+  return texto
+    .replace(new RegExp(fora + 'm(?:ou|oo|au|iu|iú|ú|u)[sz]e?(s?)' + ate, 'giu'), (_, s) => 'Muse' + s)
+    .replace(new RegExp(fora + '(?:milz(?:e?s)?|music)' + ate, 'giu'), 'Muse');
 }
 
 // Vozes boas primeiro: mesma região da língua, depois as "naturais" (Edge) e do Google.
