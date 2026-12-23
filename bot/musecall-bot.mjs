@@ -92,7 +92,7 @@ const TEXTOS = {
     avisoNovo: 'O link do MuseCall desta call foi trocado. Peça o novo com /musecall.',
     erro: (e) => `Deu erro: ${e}`,
     topico: (call) => `Muses e transcrição da call 🔊 ${call} (MuseCall). Quem vê este canal vê o que se fala na call.`,
-    naCallVoz: 'MuseCall na call.',
+    naCallVoz: 'Bot do MuseCall na call. Mandem o link pros seus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, falando.` : `Muse de ${dono} falando.`),
     dica: (nomes) => `Conversa numa call do Discord${nomes ? ' com ' + nomes : ''}. Falam com o Muse e com os Muses.`,
   },
@@ -112,7 +112,7 @@ const TEXTOS = {
     avisoNovo: 'This call’s MuseCall link was changed. Get the new one with /musecall.',
     erro: (e) => `Something went wrong: ${e}`,
     topico: (call) => `Muses and transcript of the 🔊 ${call} call (MuseCall). Whoever sees this channel sees what is said in the call.`,
-    naCallVoz: 'MuseCall is in the call.',
+    naCallVoz: 'The MuseCall bot is in the call. Send the link to your Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, ${dono}’s Muse, speaking.` : `${dono}’s Muse speaking.`),
     dica: (nomes) => `A conversation in a Discord call${nomes ? ' with ' + nomes : ''}. They talk to the Muse and the Muses.`,
   },
@@ -132,7 +132,7 @@ const TEXTOS = {
     avisoNovo: 'El enlace de MuseCall de esta llamada cambió. Pide el nuevo con /musecall.',
     erro: (e) => `Hubo un error: ${e}`,
     topico: (call) => `Muses y transcripción de la llamada 🔊 ${call} (MuseCall). Quien ve este canal ve lo que se habla en la llamada.`,
-    naCallVoz: 'MuseCall en la llamada.',
+    naCallVoz: 'El bot de MuseCall está en la llamada. Manden el enlace a sus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, hablando.` : `Muse de ${dono} hablando.`),
     dica: (nomes) => `Conversación en una llamada de Discord${nomes ? ' con ' + nomes : ''}. Hablan con el Muse y con los Muses.`,
   },
@@ -285,9 +285,16 @@ async function entrarNaCall(est) {
     channelId: voz.id, guildId: voz.guild.id, adapterCreator: voz.guild.voiceAdapterCreator,
     selfDeaf: false, selfMute: false, debug: true,
   });
-  // Diário do aperto de mão da criptografia (DAVE), só o nome dos passos.
+  // Diário do aperto de mão da criptografia (DAVE): só as linhas de texto da
+  // própria biblioteca. Nunca as mensagens cruas do Discord ([WS] << / >>), que
+  // levam a chave e o token da sessão de voz.
   let linhas = 0;
-  con.on('debug', (m) => { if (/dave|transition|protocol version/i.test(m) && linhas++ < 40) log('voz:', String(m).slice(0, 140)); });
+  con.on('debug', (m) => {
+    const s = String(m);
+    if (!s.includes('[DAVE]') || /[{}[\]]\s*$|\{|"/.test(s.replace(/^\[NW\] \[DAVE\]/, '')) || linhas >= 15) return;
+    linhas++;
+    log('voz:', s.slice(0, 100));
+  });
   con.on('error', (e) => log('erro na voz', voz.id, e.message));
   try {
     await entersState(con, VoiceConnectionStatus.Ready, 30000);
