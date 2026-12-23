@@ -1,0 +1,170 @@
+// Ponte entre um canal do Discord e uma sala do MuseCall. Não sabe nada de
+// Discord: recebe as falas do canal (quem, texto, hora) e avisa quando um Muse
+// responde. Assim dá pra testar sem bot nem token. Fala o mesmo protocolo da
+// página (docs/app.js): "oi" de presença, "hist" pra quem chega, "fala" e "msg".
+import { createHash } from 'node:crypto';
+import { Sala, novoId } from '../docs/sala.js';
+
+const PRESENCA = 8000; // igual ao site
+const VIVO = 25000; // pessoa sem "oi" por 25 s = saiu
+const VIVO_MUSE = 75000;
+const MAX_ITENS = 100; // histórico que o Muse recebe ao chegar
+
+export function limpa(s, max) {
+  return typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
+const generico = (nome) => !nome || nome.toLowerCase() === 'muse';
+
+// Idioma do Discord ("pt-BR", "es-419", "en-US"...) pra um dos três do site.
+export function idiomaDe(locale) {
+  const l = String(locale || '').toLowerCase();
+  return l.startsWith('pt') ? 'pt' : l.startsWith('es') ? 'es' : 'en';
+}
+
+// Como o Muse aparece no canal: "Muse de André" ou "Bia (Muse de André)".
+export function rotuloMuse(nome, dono, lang = 'pt') {
+  const de = lang === 'en' ? `${dono}’s Muse` : `Muse de ${dono}`;
+  if (!dono) return generico(nome) ? 'Muse' : `${nome} (Muse)`;
+  return generico(nome) ? de : `${nome} (${de})`;
+}
+
+function validarItem(i) {
+  if (!i || typeof i.id !== 'string' || i.id.length > 40) return null;
+  const tipo = i.tipo === 'muse' ? 'muse' : 'humano';
+  const texto = limpa(i.texto, 2000);
+  const quem = limpa(i.quem, 40);
+  if (!texto || !quem) return null;
+  return { id: i.id, tipo, quem, dono: tipo === 'muse' ? limpa(i.dono, 40) : '', texto, hora: Number.isFinite(i.hora) ? i.hora : Date.now() };
+}
+
+export class Ponte {
+  // nomeSala: "#geral (Discord)". cb: aoMuse(item) quando um Muse responde,
+  // aoFalaSite(item) quando alguém fala pela página como pessoa, aoDigitando(sim)
+  // quando algum Muse começa/para de escrever, aoEntrou(p)/aoSaiu(p), aoRede(n).
+  static async abrir(segredo, nomeSala, cb = {}, canais) {
+    const p = new Ponte();
+    p.nomeSala = limpa(nomeSala, 40) || 'Discord';
+    p.cb = cb;
+    p.eu = novoId();
+    p.itens = new Map(); // id -> item
+    p.pares = new Map(); // id -> { papel, nome, dono, escreve, visto }
+    p.digitando = false;
+    // id da sala no formato do site (16 hex), sempre o mesmo pro mesmo link.
+    p.info = {
+      id: createHash('sha256').update('musecall/discord/' + segredo).digest('hex').slice(0, 16),
+      nome: p.nomeSala,
+      fechada: true,
+      privada: true, // o site nunca anuncia na lista pública
+    };
+    p.sala = await Sala.abrir(segredo, (m) => p.receber(m), (n) => cb.aoRede?.(n), canais);
+    p.anunciar();
+    p.timer = setInterval(() => { p.anunciar(); p.varrer(); }, PRESENCA);
+    p.timer.unref?.();
+    return p;
+  }
+
+  enviar(obj) {
+    obj.de = this.eu;
+    return this.sala.enviar(obj);
+  }
+
+  // O bot aparece na sala como uma "pessoa" só: o canal do Discord.
+  anunciar(resposta = false) {
+    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, sala: this.info, r: resposta ? 1 : 0 });
+  }
+
+  guardar(item) {
+    this.itens.set(item.id, item);
+    if (this.itens.size > MAX_ITENS * 2) this.itens.delete(this.itens.keys().next().value);
+  }
+
+  historico() {
+    return [...this.itens.values()].sort((a, b) => a.hora - b.hora).slice(-MAX_ITENS);
+  }
+
+  // Mensagens antigas do canal (ao ligar o bot): viram histórico, sem reenviar.
+  semear(falas) {
+    for (const f of falas) {
+      const item = validarItem({ id: f.id || novoId(), tipo: 'humano', quem: f.quem, texto: f.texto, hora: f.hora });
+      if (item) this.guardar(item);
+    }
+  }
+
+  // Alguém escreveu no canal do Discord.
+  falaDiscord(quem, texto, hora = Date.now()) {
+    const item = validarItem({ id: novoId(), tipo: 'humano', quem, texto, hora });
+    if (!item) return null;
+    this.guardar(item);
+    this.enviar({ t: 'fala', item });
+    return item;
+  }
+
+  receber(m) {
+    if (!m || typeof m.de !== 'string' || m.de === this.eu) return;
+    if (m.t === 'oi') return this.conhecer(m);
+    if (m.t === 'tchau') return this.esquecer(m.de);
+    if (m.t === 'fala' || m.t === 'msg') {
+      const item = validarItem(m.item);
+      if (!item || this.itens.has(item.id)) return;
+      this.guardar(item);
+      const p = this.pares.get(m.de);
+      if (m.t === 'msg' && p?.escreve) { p.escreve = false; this.verDigitando(); }
+      if (item.tipo === 'muse') this.cb.aoMuse?.(item);
+      else this.cb.aoFalaSite?.(item);
+      return;
+    }
+    // Bot reiniciado: quem ficou na sala devolve a conversa pra ele.
+    if (m.t === 'hist' && m.para === this.eu && Array.isArray(m.itens)) {
+      for (const i of m.itens.slice(-MAX_ITENS)) {
+        const item = validarItem(i);
+        if (item && !this.itens.has(item.id)) this.guardar(item);
+      }
+    }
+  }
+
+  conhecer(m) {
+    const novo = !this.pares.has(m.de);
+    const papel = m.papel === 'muse' ? 'muse' : 'humano';
+    const par = { papel, nome: limpa(m.nome, 40) || '?', dono: papel === 'muse' ? limpa(m.dono, 40) : '', escreve: papel === 'muse' && !!m.escreve, visto: Date.now() };
+    this.pares.set(m.de, par);
+    if (novo) {
+      if (!m.r) this.anunciar(true); // pra quem chegou saber do canal já
+      // O bot é quem tem a conversa do canal: manda o histórico na hora.
+      if (this.itens.size) this.enviar({ t: 'hist', para: m.de, itens: this.historico() });
+      this.cb.aoEntrou?.(par);
+    }
+    this.verDigitando();
+  }
+
+  esquecer(id) {
+    const par = this.pares.get(id);
+    if (!par) return;
+    this.pares.delete(id);
+    this.cb.aoSaiu?.(par);
+    this.verDigitando();
+  }
+
+  varrer() {
+    const agora = Date.now();
+    for (const [id, p] of this.pares) if (agora - p.visto > (p.papel === 'muse' ? VIVO_MUSE : VIVO)) this.esquecer(id);
+  }
+
+  verDigitando() {
+    const sim = [...this.pares.values()].some((p) => p.escreve);
+    if (sim === this.digitando) return;
+    this.digitando = sim;
+    this.cb.aoDigitando?.(sim);
+  }
+
+  muses() {
+    return [...this.pares.values()].filter((p) => p.papel === 'muse');
+  }
+
+  async fechar() {
+    clearInterval(this.timer);
+    try { await this.enviar({ t: 'tchau' }); } catch {}
+    await new Promise((r) => setTimeout(r, 300)); // dá tempo do "tchau" sair
+    this.sala.fechar();
+  }
+}

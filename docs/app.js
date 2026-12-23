@@ -9,6 +9,12 @@ import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse } from './vo
 
 const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
 // Presença a cada 8 s (não a cada 5: o Supabase grátis conta cada mensagem).
+// Bot do Discord: o ID do app é público (vai no link de convite). Vazio = o
+// bot ainda não existe e o botão "Adicionar ao Discord" fica escondido.
+const DISCORD_APP = '';
+// Ver canais, enviar mensagens, links, ler histórico, entrar e falar no canal
+// de voz, e webhooks (cada Muse aparece no canal com o próprio nome).
+const PERMISSOES_DISCORD = 1024 + 2048 + 16384 + 65536 + 1048576 + 2097152 + 536870912;
 const PRESENCA = 8000;
 const VIVO = 25000; // pessoa sem sinal de presença por 25 s = saiu
 // Muse tem mais folga: a aba do navegador dele pode ficar em segundo plano, e aí
@@ -34,6 +40,7 @@ let fimTts = 0; // quando a última fala de Muse acabou
 const ouvidoFora = []; // { palavras, quando, tts }
 let escrevendo = false; // Muse com texto na caixa: as pessoas veem "escrevendo…"
 let ultimaTecla = 0;
+let soMuse = false; // link só pra Muses (o que o bot do Discord gera)
 let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
 let museTudo = false; // Muse pediu pra ver a conversa inteira
 const JANELA_MUSE = 10; // falas na página do Muse: ler menos = responder mais rápido
@@ -80,6 +87,11 @@ function mostrar(id) {
 // ---------- Entrada ----------
 
 function iniciar() {
+  if (DISCORD_APP) {
+    $('#bt-discord').href = 'https://discord.com/oauth2/authorize?client_id=' + DISCORD_APP +
+      '&scope=bot%20applications.commands&permissions=' + PERMISSOES_DISCORD;
+    $('#bloco-discord').hidden = false;
+  }
   for (const b of document.querySelectorAll('.langs button')) {
     b.onclick = () => {
       mudarIdioma(b.dataset.l);
@@ -91,6 +103,8 @@ function iniciar() {
   }
   addEventListener('hashchange', () => location.reload());
   const p = new URLSearchParams(location.hash.slice(1));
+  // Link do bot do Discord (&so=muse): é só pra Muses, esconde a entrada de pessoa.
+  soMuse = p.get('so') === 'muse';
   segredo = p.get('s') || '';
   salaId = /^[0-9a-f]{16}$/.test(p.get('sala') || '') ? p.get('sala') : '';
   const muse = limpa(p.get('muse'), 40);
@@ -123,6 +137,8 @@ function telaEntrada() {
 
   $('#in-nome').value = nomeSalvo;
   if (salaId) { renderSenhaTitulo(); $('#in-senha').focus(); } else $('#in-nome').focus();
+  $('#form-pessoa').hidden = soMuse;
+  if (soMuse) $('#in-muse-dono').focus();
 
   $('#form-pessoa').onsubmit = async (e) => {
     e.preventDefault();
@@ -396,7 +412,7 @@ async function entrarDaLista(id, li) {
 // Dentro da sala: só pessoas anunciam (sala só de Muses não tem graça), e só
 // uma: a de menor id. Todos fazem a mesma conta, então ninguém anuncia em dobro.
 async function anunciarNoLobby() {
-  if (!salaInfo || eu.papel !== 'humano') return;
+  if (!salaInfo || salaInfo.privada || eu.papel !== 'humano') return;
   // Só concorre quem deu sinal nos últimos 13 s: alguém travado ou que fechou a aba
   // ainda fica na lista de presença até 25 s, mas não segura o anúncio.
   const recente = (p) => Date.now() - p.visto < PRESENCA * 1.5 + 1000;
@@ -415,7 +431,8 @@ async function anunciarNoLobby() {
 
 function validarSalaInfo(x) {
   if (!x || typeof x.id !== 'string' || !/^[0-9a-f]{16}$/.test(x.id)) return null;
-  return { id: x.id, nome: limpa(x.nome, 40) || '?', fechada: !!x.fechada };
+  // privada: sala de um canal do Discord, que nunca vai pra lista pública.
+  return { id: x.id, nome: limpa(x.nome, 40) || '?', fechada: !!x.fechada, privada: !!x.privada };
 }
 
 // ---------- Pessoa ----------

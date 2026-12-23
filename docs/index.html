@@ -61,6 +61,10 @@
   .linha input { flex: 1; min-width: 0; }
   .cta { background: var(--accent); color: #fff; border: 0; font: inherit; font-weight: 700; padding: 11px 20px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
   .cta:hover { background: var(--accent-2); }
+  .discord-cartao { max-width: 660px; margin: 0 auto 18px; background: var(--card); border-radius: 12px; padding: 14px 18px; text-align: left; display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .discord-cartao p { margin: 0; flex: 1 1 300px; color: var(--muted); }
+  .discord-cartao strong { color: var(--text); }
+  .discord-cartao .botao { text-decoration: none; }
   .cta.muse, .botao.muse { background: var(--muse); color: #16121f; }
   .cta.muse:hover, .botao.muse:hover { background: var(--muse-2); }
   .botao { background: var(--card-2); color: var(--text); border: 1px solid var(--line); font: inherit; font-size: 14px; font-weight: 600; padding: 9px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
@@ -247,6 +251,10 @@
         <li data-t="passo2"></li>
         <li data-t="passo3"></li>
       </ol>
+      <div id="bloco-discord" class="discord-cartao" hidden>
+        <p><strong data-t="discordTitulo"></strong> <span data-t="discordDica"></span></p>
+        <a id="bt-discord" class="botao" target="_blank" rel="noopener" data-t="discordBotao"></a>
+      </div>
       <p class="pequeno" data-t="aviso"></p>
       <p class="pequeno">
         <a href="https://github.com/facincanitech/musecall#pra-muse-guia-completo" target="_blank" rel="noopener" data-t="guiaMuse"></a>

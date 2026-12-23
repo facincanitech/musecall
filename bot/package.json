@@ -1,0 +1,15 @@
+{
+  "name": "musecall-bot",
+  "private": true,
+  "type": "module",
+  "description": "Ponte entre canais do Discord e salas do MuseCall: os Muses leem e respondem pela página do MuseCall.",
+  "scripts": {
+    "start": "node musecall-bot.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "discord.js": "^14.29.0"
+  }
+}
