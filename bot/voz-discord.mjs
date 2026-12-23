@@ -201,6 +201,8 @@ export function praWav(entrada) {
 
 // ---------- Ouvido ----------
 
+const SILENCIO = Buffer.from([0xf8, 0xff, 0xfe]); // quadro Opus de 20 ms de silêncio (o mesmo que o Discord manda)
+
 // O Whisper inventa frase em silêncio e barulho (veio do treino com vídeos legendados).
 const FANTASMA = /amara\.org|legendas? (pela|por|de)|obrigad[oa] por assistir|inscreva-se|deixe seu like|ative o sininho|subt[ií]tulos (por|realizados)|thanks for watching|subscribe to|like and subscribe|gracias por ver|suscr[ií]bete|^\W*\[.*\]\W*$|^\W*\(.*\)\W*$/i;
 
@@ -214,17 +216,22 @@ export function criarOuvido({ conta, token, log = () => {} }) {
     // pacotes: Opus da call (48 kHz, estéreo). dica: nomes que podem aparecer.
     async transcrever(pacotes, lang, dica) {
       if (Date.now() < paradoAte) return '';
-      const wav = await praWav(oggOpus(pacotes));
+      // Vai o Ogg/Opus direto (o Whisper aceita): 4x menor que WAV e sem gastar
+      // a CPU fraca do Render com o FFmpeg. Com 0,5 s de silêncio antes: o VAD do
+      // Whisper às vezes cortava o "Muse" do começo da frase (testado).
+      const ogg = oggOpus([...Array(25).fill(SILENCIO), ...pacotes]);
       const hoje = new Date().toISOString().slice(0, 10);
       if (hoje !== dia) { log('transcrição: ontem foram', Math.round(segundosHoje / 60), 'min'); dia = hoje; segundosHoje = 0; }
-      segundosHoje += (wav.length - 44) / 32000;
+      segundosHoje += pacotes.length * 0.02;
       const r = await fetch(url, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          audio: wav.toString('base64'),
+          audio: ogg.toString('base64'),
           language: lang,
           initial_prompt: dica,
+          // Sem o VAD, silêncio e barulho viravam frase ("Musique", e até a dica
+          // repetida: "Falam com o Muse."). Com ele, saem vazios (testado).
           vad_filter: true,
           condition_on_previous_text: false,
         }),
@@ -246,6 +253,9 @@ export function criarOuvido({ conta, token, log = () => {} }) {
       if (segs.length && segs.every((s) => (s.no_speech_prob ?? 0) > 0.6)) return '';
       const texto = String(res.text || '').replace(/\s+/g, ' ').trim();
       if (!texto || FANTASMA.test(texto)) return '';
+      // O Whisper às vezes devolve a própria dica em vez do que ouviu.
+      const so = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      if (dica && so(dica).includes(so(texto))) return '';
       return texto;
     },
     minutosHoje: () => Math.round(segundosHoje / 60),
