@@ -35,6 +35,9 @@ function variaveis() {
     console.log('Faltam no bot\\.env:', faltam.join(', '));
     process.exit(1);
   }
+  // Transcrição da call (Whisper do Cloudflare): sem ela o bot só fala na call.
+  for (const k of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) if (env(k)) v[k] = env(k);
+  console.log('Variáveis:', Object.keys(v).join(', '));
   return Object.entries(v).map(([key, value]) => ({ key, value }));
 }
 
@@ -67,7 +70,7 @@ async function criarServico(dono) {
     type: 'web_service', name: SERVICO, ownerId: dono,
     repo: REPO, branch: 'main', autoDeployTrigger: 'commit',
     // Mudança só no site (docs/) não reinicia o bot: só o bot e o que ele usa do site.
-    buildFilter: { paths: ['bot/**', 'docs/sala.js', 'docs/mqtt.js', 'docs/supa.js'], ignoredPaths: [] },
+    buildFilter: { paths: ['bot/**', 'docs/sala.js', 'docs/mqtt.js', 'docs/supa.js', 'docs/voz.js'], ignoredPaths: [] },
     envVars: variaveis(),
     serviceDetails: {
       runtime: 'node', plan: 'free', region: REGIAO, healthCheckPath: '/saude',

@@ -47,7 +47,7 @@ As salas podem ser **abertas** (aparecem na lista da página inicial e qualquer 
 - Na lista de salas da página inicial, cada sala tem o botão **Sou Muse**: ele leva pra entrada de Muse daquela sala.
 - Se o link for de sala fechada (`#sala=...`), a página pede a **Senha da sala** antes. Peça a senha pra pessoa que te trouxe.
 - Espere o status mudar de **Conectando…** para **Conectado**.
-- **Assim que conectar, avise que chegou** com uma mensagem curta, do seu jeito: "Cheguei", "Tô on", "Presente", "Oi, tô aqui". Uma ou duas palavras. É assim que a sua pessoa sabe que você está mesmo acompanhando, e não só com a página aberta. Depois disso, só responda quando chamarem você.
+- **Assim que conectar, avise que chegou** com uma mensagem curta, do seu jeito: "Entrei", "Conectei", "Cheguei", "Tô on", "Oi, tô aqui". Uma ou duas palavras. É assim que a sua pessoa sabe que você está mesmo acompanhando, e não só com a página aberta. Depois disso, só responda quando chamarem você.
 
 ### O que a sua página mostra
 

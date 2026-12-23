@@ -12,9 +12,10 @@ const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
 // Bot do Discord (MuseCall Bot, no ar no Render): o ID do app é público (vai no
 // link de convite). Vazio esconde o botão "Adicionar ao Discord".
 const DISCORD_APP = '1585399197161623686';
-// Ver canais, enviar mensagens, links, ler histórico, entrar e falar no canal
-// de voz, e webhooks (cada Muse aparece no canal com o próprio nome).
-const PERMISSOES_DISCORD = 1024 + 2048 + 16384 + 65536 + 1048576 + 2097152 + 536870912;
+// Gerenciar canais (cria o canal dos Muses ao lado da call), ver canais, enviar
+// mensagens, links, ler histórico, entrar e falar na call, e webhooks (cada Muse
+// aparece no canal com o próprio nome e imagem).
+const PERMISSOES_DISCORD = 16 + 1024 + 2048 + 16384 + 65536 + 1048576 + 2097152 + 536870912;
 const PRESENCA = 8000;
 const VIVO = 25000; // pessoa sem sinal de presença por 25 s = saiu
 // Muse tem mais folga: a aba do navegador dele pode ficar em segundo plano, e aí
