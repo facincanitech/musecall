@@ -413,7 +413,6 @@ async function abrir(voz, cfg) {
     webhook: await webhookDe(texto, cfg),
     ponte: null, conexao: null, player: null, fila: [], tocando: false,
     ouvindo: new Map(), vazia: null, digitando: null,
-    anunciados: new Set(), // Muses que já se apresentaram ("Faísca, Muse de André")
     vozDe: new Map(), // Muse -> id da voz nesta call
     museDe: new Map(), // id do Discord do dono -> nome do Muse dele (pro teste de voz)
   };
@@ -428,7 +427,6 @@ async function abrir(voz, cfg) {
     aoEntrou: (p) => { log('entrou na sala', voz.id, p.papel, p.papel === 'muse' ? `| ${p.nome} de ${p.dono}` : ''); atualizarStatus(); },
     aoSaiu: (p) => {
       log('saiu da sala', voz.id, p.papel, p.papel === 'muse' ? `| ${p.nome} de ${p.dono}` : '');
-      if (p.papel === 'muse') est.anunciados.delete(chaveMuse(p.nome, p.dono)); // voltando, se apresenta de novo
       atualizarStatus();
     },
   });
@@ -473,14 +471,13 @@ function aoMuse(est, item) {
   });
 }
 
-// A voz anuncia só o nome ("Faísca falando"). De quem ele é, só na primeira
-// fala depois de entrar na call, quando dois Muses têm o mesmo nome ou quando o
-// nome é só "Muse".
+// A voz anuncia só o nome ("Faísca falando"). De quem ele é, só quando dois
+// Muses têm o mesmo nome ou quando o nome é só "Muse".
 const chaveMuse = (quem, dono) => normNome(quem) + '|' + normNome(dono);
 function anuncioDoMuse(est, item, proprio) {
   const t = tx(est.lang);
   const xara = est.ponte.muses().filter((p) => normNome(p.nome) === normNome(item.quem)).length > 1;
-  const tipo = tipoDeAnuncio(est.anunciados, chaveMuse(item.quem, item.dono), !!proprio, xara);
+  const tipo = tipoDeAnuncio(!!proprio, xara);
   return tipo === 'nome' ? t.anuncioSo(proprio) : t.anuncio(tipo === 'dono' ? '' : proprio, item.dono || '?');
 }
 

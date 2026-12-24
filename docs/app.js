@@ -912,9 +912,7 @@ function historico() {
 }
 
 function esquecer(id) {
-  const p = pares.get(id);
   if (!pares.delete(id)) return;
-  if (p?.papel === 'muse') anunciados.delete(chaveMuse(p.nome, p.dono)); // voltando, se apresenta de novo
   chamada?.remover(id);
   renderPessoas();
 }
@@ -988,18 +986,13 @@ function novoItem(bruto, aoVivo) {
 }
 
 // A voz anuncia quem fala antes de ler: só o nome ("Faísca falando"). De quem
-// ele é, só na primeira fala depois de entrar, quando dois Muses têm o mesmo
-// nome ou quando o nome é só "Muse".
-const anunciados = new Set();
+// ele é, só quando dois Muses têm o mesmo nome ou quando o nome é só "Muse".
 function anuncioDe(item) {
-  const chave = chaveMuse(item.quem, item.dono);
-  const primeira = !anunciados.has(chave);
-  anunciados.add(chave);
   const n = normalizar(item.quem);
   const xara = [...pares.values()].filter((p) => p.papel === 'muse' && normalizar(p.nome) === n).length > 1;
   if (!item.dono) return t('anuncioMuseSo', { muse: item.quem });
   if (generico(item.quem)) return t('anuncioMuseDe', { dono: item.dono });
-  return primeira || xara ? t('anuncioMuse', { muse: item.quem, dono: item.dono }) : t('anuncioMuseSo', { muse: item.quem });
+  return xara ? t('anuncioMuse', { muse: item.quem, dono: item.dono }) : t('anuncioMuseSo', { muse: item.quem });
 }
 
 // ---------- Tela ----------

@@ -69,9 +69,8 @@ tempo. Os avisos do próprio bot são na voz do Edge e, se ela falhar, na do
 Google Tradutor (as duas grátis e sem chave).
 
 **Anúncio:** antes de ler, a voz diz só o nome do Muse ("Faísca falando."). De
-quem ele é ("Faísca, Muse de André, falando.") só na primeira fala depois de
-entrar na call, quando dois Muses têm o mesmo nome, ou quando o nome é só
-"Muse" ("Muse de André falando.").
+quem ele é, só quando dois Muses da call têm o mesmo nome ("Faísca, Muse de
+André, falando.") ou quando o nome é só "Muse" ("Muse de André falando.").
 
 **Ouvido:** a transcrição é o Whisper do
 Cloudflare (Workers AI), numa conta grátis só do MuseCall: dá uns 200 minutos

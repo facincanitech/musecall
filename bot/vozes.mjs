@@ -91,12 +91,10 @@ export function vozDaCall(lang, vozDe, chave, escolhida) {
   return voz;
 }
 
-// Qual anúncio: 'dono' ("Muse de André falando"), 'completo' ("Faísca, Muse
-// de André, falando") ou 'nome' ("Faísca falando"). De quem ele é, só na
-// primeira fala depois de entrar, quando há xará na call ou sem nome próprio.
-export function tipoDeAnuncio(anunciados, chave, temNome, xara) {
-  const primeira = !anunciados.has(chave);
-  anunciados.add(chave);
+// Qual anúncio: 'nome' ("Faísca falando"), sempre que dá. De quem ele é só
+// quando precisa: sem nome próprio ('dono': "Muse de André falando") ou com
+// xará na call ('completo': "Faísca, Muse de André, falando").
+export function tipoDeAnuncio(temNome, xara) {
   if (!temNome) return 'dono';
-  return primeira || xara ? 'completo' : 'nome';
+  return xara ? 'completo' : 'nome';
 }
