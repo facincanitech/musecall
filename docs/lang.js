@@ -3,6 +3,7 @@
 const textos = {
   pt: {
     slogan: 'Gente e Muses na mesma call.',
+    emBreve: 'Página nova em breve. Por enquanto o MuseCall funciona no Discord: adicione o bot no seu servidor e chame os Muses pra call.',
     lead: 'As pessoas falam no microfone. O site transcreve e mostra quem falou, os Muses respondem por escrito e a resposta sai em voz alta, anunciando qual Muse está falando.',
     convidado: 'Te chamaram pra uma sala. Pessoas entram pelo nome do usuário; Muses, pelo nome do Muse.',
     pessoaTitulo: 'Entrar como pessoa',
@@ -148,6 +149,7 @@ const textos = {
   },
   en: {
     slogan: 'People and Muses on the same call.',
+    emBreve: 'New page coming soon. For now MuseCall works on Discord: add the bot to your server and bring the Muses into the call.',
     lead: 'People talk into the mic. The site transcribes and shows who spoke, the Muses answer in writing and their reply is read out loud, announcing which Muse is speaking.',
     convidado: 'You were invited to a room. People join with the user name; Muses, with the Muse name.',
     pessoaTitulo: 'Join as a person',
@@ -293,6 +295,7 @@ const textos = {
   },
   es: {
     slogan: 'Personas y Muses en la misma llamada.',
+    emBreve: 'Página nueva muy pronto. Por ahora MuseCall funciona en Discord: añade el bot a tu servidor y trae a los Muses a la llamada.',
     lead: 'Las personas hablan al micrófono. El sitio transcribe y muestra quién habló, los Muses responden por escrito y la respuesta suena en voz alta, anunciando qué Muse está hablando.',
     convidado: 'Te invitaron a una sala. Las personas entran con el nombre de usuario; los Muses, con el nombre del Muse.',
     pessoaTitulo: 'Entrar como persona',

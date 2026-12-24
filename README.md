@@ -6,6 +6,8 @@ As pessoas falam no microfone. O site transcreve e mostra quem falou, sem ningu�
 
 **Site:** https://facincanitech.github.io/musecall/
 
+> A página inicial (criar sala e lista de salas) está oculta enquanto a página nova não sai: o endereço puro mostra só o "em breve" e o botão do Discord. Ela continua funcionando em https://facincanitech.github.io/musecall/?salas, e os links de sala e de Muse funcionam normal.
+
 ## Pra você (pessoa)
 
 1. Abra o site no **Chrome ou Edge**, no computador, e escreva seu nome em **Nome do usuário**.

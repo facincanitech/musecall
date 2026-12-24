@@ -217,7 +217,9 @@
   <section id="tela-entrada" class="tela" hidden>
     <div class="wrap hero">
       <h1 data-t="slogan"></h1>
-      <p class="lead" data-t="lead"></p>
+      <p id="lead" class="lead" data-t="lead"></p>
+      <!-- Enquanto a página nova não sai: a inicial fica oculta (abre com ?salas) -->
+      <p id="em-breve" class="lead" data-t="emBreve" hidden></p>
       <!-- Início: nome, criar sala e lista de salas -->
       <div id="inicio" hidden>
         <div class="cartao nome-cartao">
@@ -279,7 +281,7 @@
         </form>
       </div>
       </div>
-      <ol class="passos">
+      <ol id="passos" class="passos">
         <li data-t="passo1"></li>
         <li data-t="passo2"></li>
         <li data-t="passo3"></li>

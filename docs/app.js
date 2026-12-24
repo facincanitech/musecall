@@ -147,11 +147,22 @@ function iniciar() {
   telaEntrada();
 }
 
+// A página inicial (criar sala e lista de salas) fica oculta enquanto a página
+// nova do MuseCall não sai: o endereço puro mostra só o "em breve" e o botão do
+// Discord. Ela continua aqui e abre com ?salas (os testes usam ?lobby=).
+const busca = new URLSearchParams(location.search);
+const INICIO_ABERTO = busca.has('salas') || busca.has('lobby');
+
 // Três jeitos de chegar: página inicial (criar sala ou escolher na lista),
 // link de sala (#s=, entra direto) ou link de sala fechada (#sala=, pede senha).
 function telaEntrada() {
   mostrar('tela-entrada');
   const inicio = !segredo && !salaId;
+  if (inicio && !INICIO_ABERTO) {
+    for (const id of ['#inicio', '#por-link', '#lead', '#passos']) $(id).hidden = true;
+    $('#em-breve').hidden = false;
+    return;
+  }
   $('#inicio').hidden = !inicio;
   $('#por-link').hidden = inicio;
   $('#bloco-senha').hidden = !salaId;
