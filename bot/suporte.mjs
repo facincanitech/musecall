@@ -3,7 +3,8 @@
 // link novo toda vez.
 //
 // Onde ela entra: no servidor do suporte (SUPORTE_SERVIDOR), em qualquer call com
-// gente; nos outros, só na call em que o dono usou /musecall-suporte, e por 1 h.
+// gente; nos outros, só se o dono deixar com /musecall-suporte: a call em que ele
+// está, por 1 h, ou qualquer call do servidor, até ele encerrar (acesso:sempre).
 //
 // Ela nunca recebe a chave da sala da call, que não vence. Cada visita é uma sala
 // temporária ligada à da call (Ponte.espelhar): quando acaba, a sala some e o
@@ -18,7 +19,10 @@ const hash = (s) => createHash('sha256').update(String(s)).digest('hex');
 
 export const TEXTOS_SUPORTE = {
   pt: {
-    desc: 'Chama a IA de suporte do MuseCall pra esta call, por 1 hora (só o dono do servidor)',
+    desc: 'Chama a IA de suporte do MuseCall: por 1 hora nesta call, ou sempre (só o dono do servidor)',
+    opAcesso: 'Por 1 hora nesta call (o padrão), sempre em qualquer call, ou encerrar',
+    escolha: { hora: '1 hora, só nesta call', sempre: 'Sempre, em qualquer call do servidor', encerrar: 'Encerrar o acesso' },
+    sempre: '🛟 Pronto: a IA de suporte do MuseCall pode entrar em **qualquer call com gente** deste servidor em que o bot consiga entrar, quando precisar, até você encerrar. Ela ouve o que se fala e responde, mas não mexe no servidor. A call é avisada toda vez que ela entrar. Pra cortar: o botão abaixo ou `/musecall-suporte acesso:encerrar`.',
     soDono: 'Só o dono do servidor chama o suporte: a IA de suporte ouve e fala na call.',
     foraDaCall: 'Entre numa call de voz e use `/musecall-suporte` de novo.',
     semIa: 'O suporte por IA não está disponível agora.',
@@ -30,7 +34,10 @@ export const TEXTOS_SUPORTE = {
     soConversa: 'A IA de suporte só conversa: comandos não funcionam aqui.',
   },
   en: {
-    desc: 'Calls the MuseCall support AI to this call for 1 hour (server owner only)',
+    desc: 'Calls the MuseCall support AI: 1 hour in this call, or always (server owner only)',
+    opAcesso: '1 hour in this call (default), always in any call, or end access',
+    escolha: { hora: '1 hour, this call only', sempre: 'Always, in any call of the server', encerrar: 'End access' },
+    sempre: '🛟 Done: the MuseCall support AI can join **any call with people** in this server that the bot can join, whenever needed, until you end it. It listens and replies, but can’t change the server. The call is told every time it joins. To end it: the button below or `/musecall-suporte` with End access.',
     soDono: 'Only the server owner can call support: the support AI listens and talks in the call.',
     foraDaCall: 'Join a voice call and use `/musecall-suporte` again.',
     semIa: 'AI support isn’t available right now.',
@@ -42,7 +49,10 @@ export const TEXTOS_SUPORTE = {
     soConversa: 'The support AI only talks: commands don’t work here.',
   },
   es: {
-    desc: 'Llama a la IA de soporte de MuseCall a esta llamada por 1 hora (solo el dueño)',
+    desc: 'Llama a la IA de soporte de MuseCall: 1 hora en esta llamada, o siempre (solo el dueño)',
+    opAcesso: '1 hora en esta llamada (por defecto), siempre en cualquiera, o terminar',
+    escolha: { hora: '1 hora, solo en esta llamada', sempre: 'Siempre, en cualquier llamada del servidor', encerrar: 'Terminar el acceso' },
+    sempre: '🛟 Listo: la IA de soporte de MuseCall puede entrar en **cualquier llamada con gente** de este servidor en la que el bot pueda entrar, cuando haga falta, hasta que lo termines. Escucha y responde, pero no cambia nada del servidor. La llamada recibe un aviso cada vez que entra. Para cortar: el botón de abajo o `/musecall-suporte` con Terminar el acceso.',
     soDono: 'Solo el dueño del servidor llama al soporte: la IA de soporte escucha y habla en la llamada.',
     foraDaCall: 'Entra en una llamada de voz y usa `/musecall-suporte` de nuevo.',
     semIa: 'El soporte por IA no está disponible ahora.',
@@ -96,37 +106,47 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
   const chamadoDe = (gid) => { const c = servidores[gid]?.suporte; return c && c.ate > Date.now() ? c : null; };
   function chamar(guild, voz) {
     const antes = chamadoDe(guild.id);
-    if (antes && antes.call !== voz.id) encerrarVisita(antes.call, 'chamado em outra call').catch(() => {});
+    if (antes && antes.call !== voz.id && !livre(guild.id)) encerrarVisita(antes.call, 'chamado em outra call').catch(() => {});
     const c = (servidores[guild.id] ||= {}).suporte = { call: voz.id, ate: Date.now() + vale };
     salvarServidores();
     log('suporte chamado | servidor', guild.id, '| call', voz.id);
     return c;
   }
-  async function encerrar(gid) {
-    const c = servidores[gid]?.suporte;
-    if (!c) return false;
-    delete servidores[gid].suporte;
+  // O dono liberou o servidor inteiro, até encerrar.
+  function liberar(guild) {
+    const s = (servidores[guild.id] ||= {});
+    delete s.suporte;
+    s.suporteSempre = Date.now();
     salvarServidores();
-    await encerrarVisita(c.call, 'encerrado pelo dono');
+    log('suporte liberado sempre | servidor', guild.id);
+  }
+  async function encerrar(gid) {
+    const s = servidores[gid];
+    if (!s?.suporte && !s?.suporteSempre) return false;
+    delete s.suporte;
+    delete s.suporteSempre;
+    salvarServidores();
+    await Promise.all([...pontes.values()].filter((e) => e.voz.guild.id === gid).map((e) => fecharVisita(e, 'encerrado pelo dono')));
     return true;
   }
 
   // ---------- Onde ela pode entrar ----------
 
+  const livre = (gid) => gid === servidorDoSuporte || !!servidores[gid]?.suporteSempre;
   function pode(voz) {
     if (!ia() || !voz?.isVoiceBased?.()) return false;
-    if (voz.guild.id === servidorDoSuporte) return true;
+    if (livre(voz.guild.id)) return true;
     return chamadoDe(voz.guild.id)?.call === voz.id;
   }
   function calls() {
     const lista = [];
     for (const g of client.guilds.cache.values()) {
       const c = chamadoDe(g.id);
-      const daCasa = g.id === servidorDoSuporte;
-      if (!c && !daCasa) continue;
+      const aberto = livre(g.id);
+      if (!c && !aberto) continue;
       for (const voz of g.channels.cache.values()) {
-        if (!pode(voz) || !podeEntrar(voz) || (daCasa && !humanosNa(voz))) continue;
-        lista.push({ id: voz.id, call: voz.name, servidor: g.name, pessoas: humanosNa(voz), chamado: !daCasa, ate: daCasa ? null : c.ate });
+        if (!pode(voz) || !podeEntrar(voz) || (aberto && !humanosNa(voz))) continue;
+        lista.push({ id: voz.id, call: voz.name, servidor: g.name, pessoas: humanosNa(voz), chamado: c?.call === voz.id, casa: g.id === servidorDoSuporte, ate: c?.call === voz.id ? c.ate : null });
       }
     }
     return lista.sort((a, b) => b.chamado - a.chamado);
@@ -236,5 +256,5 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
     }
   }
 
-  return { gerar, cortar, resumo, temIa: () => !!ia(), chamar, encerrar, chamadoDe, calls, varrer, atender, fecharVisita };
+  return { gerar, cortar, resumo, temIa: () => !!ia(), chamar, liberar, encerrar, chamadoDe, calls, varrer, atender, fecharVisita };
 }

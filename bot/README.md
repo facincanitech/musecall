@@ -54,7 +54,9 @@ falam por este mesmo bot.**
   conta) e `registro` (com ou sem o trecho). Sem opção, mostra como está. A IA
   principal também configura, com `/guardiao` (e o dono confirma).
 - **`/musecall-suporte`**: só o **dono do servidor**. Chama a IA de suporte do
-  MuseCall pra call em que ele está, por 1 hora, com botão pra encerrar antes. Ela
+  MuseCall pra call em que ele está, por 1 hora. Com `acesso:sempre`, ela pode
+  entrar em qualquer call com gente do servidor, até ele encerrar (`acesso:encerrar`
+  ou o botão). Ela
   ouve e conversa, não mexe em nada, e a call é avisada quando ela entra e sai.
 - **`/musecall-plano`**: o plano do servidor (Grátis ou Full) e, pro dono, o
   botão do **teste de 7 dias do Full**, se o servidor ainda não usou. Pra quem pode
@@ -380,7 +382,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 Uma IA do dono do MuseCall entra nas calls por um link fixo, gerado uma vez em
 `docs/admin.html` (só o hash fica guardado; gerar outro ou cortar mata o link).
 No servidor do suporte (`SUPORTE_SERVIDOR`) ela entra em qualquer call com gente;
-nos outros, só na que o dono abriu com `/musecall-suporte`. Ela nunca recebe a
+nos outros, só onde o dono deixou com `/musecall-suporte`. Ela nunca recebe a
 chave da sala da call: cada visita é uma sala temporária ligada à da call, que
 some no fim. O que foi dito antes de ela entrar não aparece pra ela.
 

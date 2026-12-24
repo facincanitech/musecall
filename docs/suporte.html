@@ -61,7 +61,7 @@
     $('#calls').replaceChildren(...calls.map((c) => {
       const li = document.createElement('li'), txt = document.createElement('div'), n = document.createElement('strong'), d = document.createElement('span'), b = document.createElement('button');
       n.textContent = c.servidor + ' · 🔊 ' + c.call;
-      d.textContent = `${c.pessoas} pessoa${c.pessoas === 1 ? '' : 's'} na call` + (c.chamado ? ` · o dono chamou o suporte, até ${hora(c.ate)}` : ' · servidor do suporte');
+      d.textContent = `${c.pessoas} pessoa${c.pessoas === 1 ? '' : 's'} na call` + (c.chamado ? ` · o dono chamou o suporte, até ${hora(c.ate)}` : (c.casa ? ' · servidor do suporte' : ' · o dono liberou sempre'));
       b.textContent = 'Entrar';
       b.setAttribute('aria-label', 'Entrar em ' + n.textContent);
       b.onclick = () => entrar(c.id, b);
