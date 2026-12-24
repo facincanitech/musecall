@@ -726,6 +726,17 @@ async function enviarComando(bruto, auto = false) {
   const texto = limpaLinhas(bruto, 1800);
   const ponte = [...pares].find(([, p]) => p.cmds);
   const aviso = (x) => { if (!auto) $('#muse-ok').textContent = x; };
+  // Visita do suporte: o único comando é o /chamar, sem chave (a sala é só dele).
+  const sup = [...pares].find(([, p]) => p.sup);
+  if (sup && /^\/chamar\b/i.test(texto)) {
+    if (!redeOk) return aviso(t('semConexao'));
+    const cmd = { id: novoId(), texto };
+    comandos.set(cmd.id, { texto, ok: null, res: '', sup: true });
+    enviar({ t: 'cmd', para: sup[0], cmd });
+    $('#resposta').value = '';
+    marcarEscrevendo(false);
+    return aviso(t('cmdEnviado'));
+  }
   if (!ponte) return aviso(t('cmdSemDiscord'));
   if (!donoK) return aviso(t('cmdSemChave', { dono: eu.dono || '?' }));
   if (!redeOk) return aviso(t('semConexao'));
@@ -867,6 +878,7 @@ function receber(m) {
     c.ok = m.ok === true ? true : m.ok === false ? false : null;
     c.res = limpaLinhas(m.texto, 2000); // a lista do /ajuda passa de 1500
     if (c.token && c.ok !== null) principalOk = c.ok;
+    if (c.sup) $('#muse-ok').textContent = c.res;
     renderComandos();
   }
   else if (m.t === 'hist') {
@@ -886,6 +898,7 @@ function conhecer(m) {
     escreve: papel === 'muse' && !!m.escreve,
     // Só o bot do Discord manda "gente": quem está na call de voz de lá.
     gente: papel === 'humano' && Array.isArray(m.gente) ? m.gente.slice(0, 30).map((x) => limpa(x, 40)).filter(Boolean) : null,
+    sup: papel === 'humano' && !!m.sup, // visita da IA de suporte: só conversa e /chamar
     cmds: papel === 'humano' && !!m.cmds, // o bot do Discord aceita comandos dos Muses
     voz: papel === 'humano' ? validarVoz(m.voz) : null, // bot do Discord: quem fala na call e a fila
     visto: Date.now(),
@@ -1204,6 +1217,7 @@ function linhaVez() {
 function renderComandos() {
   const bloco = $('#discord-muse');
   if (!bloco || eu.papel !== 'muse') return;
+  $('#sup-dica').hidden = ![...pares.values()].some((p) => p.sup);
   const antes = bloco.hidden;
   bloco.hidden = ![...pares.values()].some((p) => p.cmds);
   if (bloco.hidden) return;

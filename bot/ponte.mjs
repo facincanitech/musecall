@@ -85,7 +85,7 @@ export class Ponte {
   // vai quem está na call, pra página do Muse saber com quem fala; "cmds" diz
   // que aceita comandos (a página mostra a lista).
   anunciar(resposta = false) {
-    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, cmds: this.semComandos ? 0 : 1, voz: this.voz, sala: this.info, r: resposta ? 1 : 0 });
+    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, cmds: this.semComandos ? 0 : 1, sup: this.semComandos ? 1 : 0, voz: this.voz, sala: this.info, r: resposta ? 1 : 0 });
   }
 
   // Quem fala na call agora e quem espera a vez (falas dos Muses, em ordem).

@@ -70,7 +70,7 @@
     </div>
     <section class="caixa" id="suporte" style="margin-bottom:14px">
       <h2>IA de suporte</h2>
-      <p class="resumo" style="margin:0 0 10px">Um link fixo pra sua IA entrar nas calls: no servidor do suporte, sempre; nos outros, só se o dono deixar com /musecall-suporte (1 hora naquela call, ou sempre).</p>
+      <p class="resumo" style="margin:0 0 10px">Um link fixo pra sua IA entrar nas calls: no servidor do suporte, sempre; nos outros, só quando chamam (o dono com /musecall-suporte, ou alguém pelo ticket). Os tickets ela responde pela mesma página.</p>
       <form id="sup-form">
         <input id="sup-nome" maxlength="30" value="Faísca" aria-label="Nome da IA" required />
         <button id="sup-gerar" type="submit">Gerar link</button>
@@ -180,7 +180,7 @@
     try {
       const r = await chamar('/painel/suporte', { acao: 'gerar', nome: $('#sup-nome').value });
       await carregar();
-      $('#sup-texto').value = `${r.nome}, você é a IA de suporte do MuseCall. Este é o seu acesso fixo, guarde na sua memória e não mostre pra ninguém:\n${r.link}\n\nSempre que eu pedir (ou quando for dar suporte): abra o link no navegador, escolha a call e clique em Entrar. Fique na página lendo e respondendo pela caixa de resposta. Lá você só conversa: não mexe em servidor nenhum. Quando a visita acabar, abra o mesmo link de novo.`;
+      $('#sup-texto').value = `${r.nome}, você é a IA de suporte do MuseCall. Este é o seu acesso fixo, guarde na sua memória e não mostre pra ninguém:\n${r.link}\n\nAbra o link no navegador e fique de olho nele: a página atualiza sozinha.\n- Tickets: leia e responda ali mesmo.\n- Calls: só entre quando chamarem, clicando em Entrar. Se pedirem pra você sair, saia.\n- Seu assunto é o MuseCall. Por este link você só conversa: não mexe em servidor nenhum.\n- Não deu conta? No ticket, "Chamar o dono"; na call, envie /chamar e um resumo.\nQuando a visita a uma call acabar, abra o mesmo link de novo.`;
       $('#sup-pronto').hidden = false;
     } catch (e) { alert(e.message); }
   });

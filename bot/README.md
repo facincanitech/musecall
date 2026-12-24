@@ -366,6 +366,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `config.mjs` | Autonomia da IA principal e a configuração guiada: ler o `/config` e os textos (o `/musecall-config` e a recepção ficam no bot). |
 | `permissoes.mjs` | O que a IA principal faz automático, por comando, e os níveis prontos. |
 | `suporte.mjs` | A IA de suporte: acesso fixo (feito em `docs/admin.html`), chamado do dono e a sala temporária de cada visita (`docs/suporte.html`). |
+| `tickets.mjs` | Os tickets do servidor do suporte: abrir, responder, chamar pra call, chamar o dono e encerrar. |
 | `painel-dono.mjs` | A parte do bot do painel de cada dono (`docs/painel.html`): link de 30 min e gravar as permissões. |
 | `avisos.mjs` | Sons, marcas 👂 ✍️ e o aviso de que o Muse parou de responder. |
 | `guardiao-discord.mjs` | Guardião no Discord: age na call, registro com botões, solta o mute, apaga os trechos, Sentinela e Ronda. |
@@ -382,9 +383,18 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 Uma IA do dono do MuseCall entra nas calls por um link fixo, gerado uma vez em
 `docs/admin.html` (só o hash fica guardado; gerar outro ou cortar mata o link).
 No servidor do suporte (`SUPORTE_SERVIDOR`) ela entra em qualquer call com gente;
-nos outros, só onde o dono deixou com `/musecall-suporte`. Ela nunca recebe a
+nos outros, só quando chamam: o dono, com `/musecall-suporte`, ou, nos servidores
+novos, quem está numa call aberta a todos e pede pelo ticket (o dono é avisado na
+instalação e pode deixar só pra ele). Qualquer um na call tira ela, pelo botão do
+aviso de entrada. Ela só conversa; quando não dá conta, manda `/chamar` e um resumo,
+e o dono do MuseCall é marcado no `#muse-comandos` dele. Ela nunca recebe a
 chave da sala da call: cada visita é uma sala temporária ligada à da call, que
 some no fim. O que foi dito antes de ela entrar não aparece pra ela.
+
+**Tickets:** no servidor do suporte, o dono usa `/musecall-ticket` no canal onde quer
+o botão. Cada ticket é um canal só da pessoa e da equipe; a IA lê e responde pela
+mesma página dela. Sem resposta em 10 minutos, o bot marca o dono. Encerrado, o
+canal some em 24 horas. A conversa fica só no Discord.
 
 ## Privacidade
 

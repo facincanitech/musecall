@@ -5,6 +5,9 @@
 // Onde ela entra: no servidor do suporte (SUPORTE_SERVIDOR), em qualquer call com
 // gente; nos outros, só se o dono deixar com /musecall-suporte: a call em que ele
 // está, por 1 h, ou qualquer call do servidor, até ele encerrar (acesso:sempre).
+// Servidor novo: quem está numa call aberta a todos também pode chamar, pelo
+// ticket (tickets.mjs), depois que o aviso (com o botão de desligar) chegou no
+// dono. Sem ninguém chamar, ela não entra. E qualquer um na call tira ela.
 //
 // Ela nunca recebe a chave da sala da call, que não vence. Cada visita é uma sala
 // temporária ligada à da call (Ponte.espelhar): quando acaba, a sala some e o
@@ -27,6 +30,16 @@ export const TEXTOS_SUPORTE = {
     foraDaCall: 'Entre numa call de voz e use `/musecall-suporte` de novo.',
     semIa: 'O suporte por IA não está disponível agora.',
     chamado: (call, ate) => `🛟 Suporte chamado pra 🔊 **${call}**. A IA de suporte do MuseCall pode entrar nesta call até ${ate}, ouvir o que se fala e responder. Ela não mexe no servidor. A call é avisada quando ela entrar.`,
+    instalado: (dono) => `🛟 <@${dono}>, o MuseCall tem uma **IA de suporte** que tira dúvida por voz. Ela só entra numa call daqui **quando alguém chama**: você, com \`/musecall-suporte\`, ou quem estiver numa call **aberta a todos** e pedir pelo ticket no servidor do MuseCall. Ela ouve a call pra poder responder, mas não mexe no servidor. A call é avisada quando ela entra, e qualquer um na call pode tirar ela. Quer que só você possa chamar? Clique no botão.`,
+    btDesligar: 'Só eu posso chamar',
+    soVoce: '✅ Pronto: agora só você chama a IA de suporte neste servidor, com `/musecall-suporte`.',
+    btSair: 'Tirar a IA de suporte da call',
+    soNaCall: 'Só quem está na call pode tirar a IA de suporte.',
+    tirada: '✅ A IA de suporte saiu da call.',
+    chameiDono: 'Chamei o responsável pelo MuseCall. Avise a pessoa que ele vai ver.',
+    jaChamei: 'O responsável já foi chamado há pouco.',
+    semMotivo: 'Escreva o resumo junto: /chamar o que está acontecendo',
+    chamarFalhou: 'Não consegui avisar o responsável. Peça pra pessoa abrir um ticket.',
     btFim: 'Encerrar suporte',
     encerrado: '✅ Suporte encerrado: a IA de suporte não tem mais acesso à call.',
     entrou: (ia) => `${ia}, a IA de suporte do MuseCall, entrou na call. Ela ouve o que vocês falam e só conversa: não mexe no servidor.`,
@@ -42,6 +55,16 @@ export const TEXTOS_SUPORTE = {
     foraDaCall: 'Join a voice call and use `/musecall-suporte` again.',
     semIa: 'AI support isn’t available right now.',
     chamado: (call, ate) => `🛟 Support called to 🔊 **${call}**. The MuseCall support AI can join this call until ${ate}, listen and reply. It can’t change the server. The call is told when it joins.`,
+    instalado: (dono) => `🛟 <@${dono}>, MuseCall has a **support AI** that answers questions by voice. It only joins a call here **when someone calls it**: you, with \`/musecall-suporte\`, or someone in a call that is **open to everyone** who asks through a ticket in the MuseCall server. It listens to the call so it can reply, but can’t change the server. The call is told when it joins, and anyone in the call can remove it. Want only you to be able to call it? Click the button.`,
+    btDesligar: 'Only I can call it',
+    soVoce: '✅ Done: now only you can call the support AI in this server, with `/musecall-suporte`.',
+    btSair: 'Remove the support AI from the call',
+    soNaCall: 'Only people in the call can remove the support AI.',
+    tirada: '✅ The support AI left the call.',
+    chameiDono: 'I called the person in charge of MuseCall. Tell them it will be seen.',
+    jaChamei: 'The person in charge was called a moment ago.',
+    semMotivo: 'Write the summary with it: /chamar what is going on',
+    chamarFalhou: 'I couldn’t reach the person in charge. Ask them to open a ticket.',
     btFim: 'End support',
     encerrado: '✅ Support ended: the support AI no longer has access to the call.',
     entrou: (ia) => `${ia}, the MuseCall support AI, joined the call. It hears what you say and only talks: it can’t change the server.`,
@@ -57,6 +80,16 @@ export const TEXTOS_SUPORTE = {
     foraDaCall: 'Entra en una llamada de voz y usa `/musecall-suporte` de nuevo.',
     semIa: 'El soporte por IA no está disponible ahora.',
     chamado: (call, ate) => `🛟 Soporte llamado a 🔊 **${call}**. La IA de soporte de MuseCall puede entrar en esta llamada hasta las ${ate}, escuchar y responder. No cambia nada del servidor. La llamada recibe un aviso cuando entre.`,
+    instalado: (dono) => `🛟 <@${dono}>, MuseCall tiene una **IA de soporte** que resuelve dudas por voz. Solo entra en una llamada de aquí **cuando alguien la llama**: tú, con \`/musecall-suporte\`, o quien esté en una llamada **abierta a todos** y lo pida con un ticket en el servidor de MuseCall. Escucha la llamada para poder responder, pero no cambia nada del servidor. La llamada recibe un aviso cuando entra, y cualquiera en la llamada puede sacarla. ¿Quieres que solo tú puedas llamarla? Haz clic en el botón.`,
+    btDesligar: 'Solo yo puedo llamarla',
+    soVoce: '✅ Listo: ahora solo tú llamas a la IA de soporte en este servidor, con `/musecall-suporte`.',
+    btSair: 'Sacar a la IA de soporte de la llamada',
+    soNaCall: 'Solo quien está en la llamada puede sacar a la IA de soporte.',
+    tirada: '✅ La IA de soporte salió de la llamada.',
+    chameiDono: 'Llamé al responsable de MuseCall. Dile a la persona que lo va a ver.',
+    jaChamei: 'El responsable ya fue llamado hace poco.',
+    semMotivo: 'Escribe el resumen junto: /chamar qué está pasando',
+    chamarFalhou: 'No pude avisar al responsable. Pide a la persona que abra un ticket.',
     btFim: 'Terminar soporte',
     encerrado: '✅ Soporte terminado: la IA de soporte ya no tiene acceso a la llamada.',
     entrou: (ia) => `${ia}, la IA de soporte de MuseCall, entró en la llamada. Escucha lo que dicen y solo conversa: no cambia nada del servidor.`,
@@ -68,12 +101,17 @@ export const tSup = (lang) => TEXTOS_SUPORTE[lang] || TEXTOS_SUPORTE.en;
 
 // pontes: calls abertas. entrar(voz): põe o bot na call e devolve o est (ou
 // lança com o motivo). abrirSala(nome, cb): sala nova, devolve { ponte, segredo }.
-// responder(est, item): a fala da IA sai na call. avisarCall(est, texto).
-// humanosNa(voz). podeEntrar(voz): o bot tem permissão nela.
-export function criarSuporte({ client, servidores, salvarServidores, servidorDoSuporte, pontes, entrar, abrirSala, responder, avisarCall, humanosNa, podeEntrar = () => true, log = () => {}, origensExtra = [], vale = HORA }) {
+// responder(est, item): a fala da IA sai na call. avisarCall(est, texto, botao):
+// botao = com o de tirar a IA. avisarDono(voz, motivo): ela não deu conta.
+// humanosNa(voz). podeEntrar(voz): o bot tem permissão nela. aberta(voz): todo
+// mundo do servidor pode ver e entrar nela.
+export function criarSuporte({ client, servidores, salvarServidores, servidorDoSuporte, pontes, entrar, abrirSala, responder, avisarCall, humanosNa, podeEntrar = () => true, aberta = () => true, avisarDono = async () => false, log = () => {}, origensExtra = [], vale = HORA }) {
   const origens = new Set(['https://facincanitech.github.io', ...origensExtra]);
   const casa = () => (servidorDoSuporte ? (servidores[servidorDoSuporte] ||= {}) : null);
   const ia = () => (servidorDoSuporte && servidores[servidorDoSuporte]?.suporteIA) || null;
+  const tiradas = new Map(); // call -> até quando ela não volta (pediram pra sair)
+  const chamouDono = new Map(); // call -> quando
+  let tickets = null; // tickets.mjs, ligado depois
   const abrindo = new Map(); // call -> promessa: dois cliques não abrem duas salas
 
   // ---------- O acesso fixo (painel do dono do MuseCall) ----------
@@ -106,6 +144,7 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
   const chamadoDe = (gid) => { const c = servidores[gid]?.suporte; return c && c.ate > Date.now() ? c : null; };
   function chamar(guild, voz) {
     const antes = chamadoDe(guild.id);
+    tiradas.delete(voz.id);
     if (antes && antes.call !== voz.id && !livre(guild.id)) encerrarVisita(antes.call, 'chamado em outra call').catch(() => {});
     const c = (servidores[guild.id] ||= {}).suporte = { call: voz.id, ate: Date.now() + vale };
     salvarServidores();
@@ -116,13 +155,38 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
   function liberar(guild) {
     const s = (servidores[guild.id] ||= {});
     delete s.suporte;
+    for (const [id, x] of tiradas) if (x.gid === guild.id) tiradas.delete(id);
     s.suporteSempre = Date.now();
     salvarServidores();
     log('suporte liberado sempre | servidor', guild.id);
   }
+  // Quem pode chamar a IA pra esta call pelo ticket.
+  function podeChamar(uid, voz) {
+    const g = voz.guild;
+    return livre(g.id) || uid === g.ownerId || (!!servidores[g.id]?.suportePadrao && aberta(voz));
+  }
+  // Alguém na call pediu pra ela sair: ela sai, e só volta se chamarem de novo.
+  async function tirar(voz) {
+    tiradas.set(voz.id, { gid: voz.guild.id, ate: Date.now() + vale });
+    const s = servidores[voz.guild.id];
+    if (s?.suporte?.call === voz.id) { delete s.suporte; salvarServidores(); }
+    await encerrarVisita(voz.id, 'tirada por quem está na call');
+  }
+  // Servidor novo: vale depois do aviso, uma vez só. Quem desligou e pôs o bot de
+  // novo continua desligado.
+  const jaAvisou = (gid) => !!servidores[gid]?.suporteAvisado;
+  function instalar(guild) {
+    const s = (servidores[guild.id] ||= {});
+    if (s.suporteAvisado) return;
+    s.suporteAvisado = Date.now();
+    s.suportePadrao = true;
+    salvarServidores();
+    log('suporte ligado na instalação | servidor', guild.id);
+  }
   async function encerrar(gid) {
     const s = servidores[gid];
-    if (!s?.suporte && !s?.suporteSempre) return false;
+    if (!s?.suporte && !s?.suporteSempre && !s?.suportePadrao) return false;
+    delete s.suportePadrao;
     delete s.suporte;
     delete s.suporteSempre;
     salvarServidores();
@@ -135,6 +199,7 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
   const livre = (gid) => gid === servidorDoSuporte || !!servidores[gid]?.suporteSempre;
   function pode(voz) {
     if (!ia() || !voz?.isVoiceBased?.()) return false;
+    if (tiradas.get(voz.id)?.ate > Date.now()) return false;
     if (livre(voz.guild.id)) return true;
     return chamadoDe(voz.guild.id)?.call === voz.id;
   }
@@ -145,7 +210,7 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
       const aberto = livre(g.id);
       if (!c && !aberto) continue;
       for (const voz of g.channels.cache.values()) {
-        if (!pode(voz) || !podeEntrar(voz) || (aberto && !humanosNa(voz))) continue;
+        if (!pode(voz) || !podeEntrar(voz) || (c?.call !== voz.id && !humanosNa(voz))) continue;
         lista.push({ id: voz.id, call: voz.name, servidor: g.name, pessoas: humanosNa(voz), chamado: c?.call === voz.id, casa: g.id === servidorDoSuporte, ate: c?.call === voz.id ? c.ate : null });
       }
     }
@@ -167,14 +232,26 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
         est.ponte.repetir(dela);
         responder(est, dela);
       },
-      aoComando: (cmd, de) => ponte.responder(de, String(cmd.id || ''), false, tSup(est.lang).soConversa),
+      // O único comando dela: /chamar, quando não dá conta.
+      aoComando: async (cmd, de) => {
+        const t = tSup(est.lang), diz = (ok, x) => ponte.responder(de, String(cmd.id || ''), ok, x);
+        const m = /^\/chamar\b\s*([\s\S]*)/i.exec(String(cmd.texto || ''));
+        if (!m || est.visita !== v) return diz(false, t.soConversa);
+        const motivo = m[1].replace(/\s+/g, ' ').trim().slice(0, 500);
+        if (!motivo) return diz(false, t.semMotivo);
+        if (Date.now() - (chamouDono.get(voz.id) || 0) < 10 * 60 * 1000) return diz(false, t.jaChamei);
+        chamouDono.set(voz.id, Date.now());
+        const foi = await avisarDono(voz, motivo).catch(() => false);
+        if (!foi) chamouDono.delete(voz.id);
+        return diz(!!foi, foi ? t.chameiDono : t.chamarFalhou);
+      },
       aoEntrou: (p) => {
         if (p.papel !== 'muse' || est.visita !== v) return;
         v.dentro = true;
         if (v.chegou) return; // recarregou a página: não anuncia de novo
         v.chegou = true;
         log('suporte entrou na call', voz.id);
-        avisarCall(est, tSup(est.lang).entrou(nome));
+        avisarCall(est, tSup(est.lang).entrou(nome), true);
       },
       aoSaiu: (p) => { if (p.papel === 'muse') v.dentro = false; },
     });
@@ -207,6 +284,7 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
   // O tempo do chamado acabou: a visita fecha sozinha.
   function varrer() {
     for (const est of pontes.values()) if (est.visita && !pode(est.voz)) fecharVisita(est, 'acabou o tempo').catch(() => {});
+    for (const [id, x] of tiradas) if (x.ate <= Date.now()) tiradas.delete(id);
     let mudou = false;
     for (const s of Object.values(servidores)) if (s?.suporte && s.suporte.ate <= Date.now()) { delete s.suporte; mudou = true; }
     if (mudou) salvarServidores();
@@ -221,7 +299,7 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
   };
   const lerCorpo = (req) => new Promise((ok, erro) => {
     let txt = '';
-    req.on('data', (c) => { txt += c; if (txt.length > 1000) { erro(new Error('grande')); req.destroy(); } });
+    req.on('data', (c) => { txt += c; if (txt.length > 9000) { erro(new Error('grande')); req.destroy(); } });
     req.on('end', () => { try { ok(JSON.parse(txt || '{}')); } catch (e) { erro(e); } });
     req.on('error', erro);
   });
@@ -232,7 +310,7 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
   }
   async function atender(req, res) {
     const caminho = new URL(req.url, 'http://x').pathname;
-    if (caminho !== '/suporte/calls' && caminho !== '/suporte/entrar') return false;
+    if (!['/suporte/calls', '/suporte/entrar', '/suporte/ticket'].includes(caminho)) return false;
     const o = req.headers.origin;
     if (o && origens.has(o)) {
       res.setHeader('access-control-allow-origin', o); res.setHeader('vary', 'origin');
@@ -241,10 +319,14 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
     }
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return true; }
     if (!chaveOk(req)) return responderHttp(res, 401, { erro: 'Este acesso não vale mais. Peça um link novo.' });
-    if (caminho === '/suporte/calls') return responderHttp(res, 200, { nome: ia().nome, calls: calls() });
+    if (caminho === '/suporte/calls') return responderHttp(res, 200, { nome: ia().nome, calls: calls(), tickets: (await tickets?.lista()) || [] });
     if (req.method !== 'POST') return responderHttp(res, 405, { erro: 'metodo' });
     let corpo;
     try { corpo = await lerCorpo(req); } catch { return responderHttp(res, 400, { erro: 'Pedido inválido.' }); }
+    if (caminho === '/suporte/ticket') {
+      const { status = 200, ...r } = tickets ? await tickets.agir(corpo || {}).catch((e) => { log('ticket falhou', e.message); return { status: 500, erro: 'O Discord não aceitou. Tente de novo.' }; }) : { status: 404, erro: 'Sem tickets aqui.' };
+      return responderHttp(res, status, r);
+    }
     const voz = client.channels.cache.get(String(corpo?.call || ''));
     if (!pode(voz)) return responderHttp(res, 403, { erro: 'O suporte não foi chamado nessa call, ou o tempo acabou.' });
     try {
@@ -256,5 +338,5 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
     }
   }
 
-  return { gerar, cortar, resumo, temIa: () => !!ia(), chamar, liberar, encerrar, chamadoDe, calls, varrer, atender, fecharVisita };
+  return { gerar, cortar, resumo, temIa: () => !!ia(), nomeIa: () => ia()?.nome || null, ligarTickets: (t) => { tickets = t; }, podeChamar, tirar, chamar, liberar, instalar, jaAvisou, encerrar, chamadoDe, calls, varrer, atender, fecharVisita };
 }
