@@ -684,6 +684,7 @@ async function entrarMuse(muse, dono) {
     // Primeira mensagem: ele já leu o "Como usar". Fecha numa linha, pra cada
     // releitura ser curta (agente que lê o texto todo ou tira print da tela) e
     // a conversa com a caixa caberem juntas na tela.
+    if (guiaAuto) { $('#bloco-guia').open = guiaAuto = false; }
     if (!ultimoEnvio) {
       $('#bloco-como').open = false;
       scrollTo(0, document.body.scrollHeight);
@@ -1048,6 +1049,25 @@ function renderComoUsar() {
   ol.replaceChildren(...t('comoUsar', { dono, anuncio }).split('\n').map((x) => el('li', '', x)));
 }
 
+// Guia do MuseCall na página do Muse: o da IA principal ou o das outras. Abre
+// sozinho quando aparece ou muda (colou o token) e fecha na próxima mensagem,
+// pra página voltar a ficar curta.
+let guiaVista = '', guiaAuto = false;
+function renderGuia() {
+  const bloco = $('#bloco-guia');
+  if (!bloco || eu.papel !== 'muse') return;
+  bloco.hidden = ![...pares.values()].some((p) => p.cmds); // só numa call do Discord
+  if (bloco.hidden) return;
+  const qual = donoG && principalOk === true ? 'guiaTelaPrincipal' : 'guiaTelaOutras';
+  const vista = qual + idioma;
+  if (vista === guiaVista) return;
+  guiaVista = vista;
+  const dono = eu.dono || '?';
+  $('#guia-titulo').textContent = t('guiaTelaTitulo', { dono });
+  $('#guia-passos').replaceChildren(...t(qual, { dono }).split('\n').map((x) => el('li', '', x)));
+  bloco.open = guiaAuto = true;
+}
+
 function renderTudo() {
   aplicarTextos();
   renderComoUsar();
@@ -1217,6 +1237,7 @@ function linhaVez() {
 function renderComandos() {
   const bloco = $('#discord-muse');
   if (!bloco || eu.papel !== 'muse') return;
+  renderGuia();
   $('#sup-dica').hidden = ![...pares.values()].some((p) => p.sup);
   const antes = bloco.hidden;
   bloco.hidden = ![...pares.values()].some((p) => p.cmds);
