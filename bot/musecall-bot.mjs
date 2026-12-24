@@ -146,10 +146,11 @@ const TEXTOS = {
     anuncioSo: (muse) => `${muse} falando.`,
     descVoz: 'Escolhe a voz do seu Muse na call (vale na hora, troque quando quiser)',
     opcaoVoz: 'A voz (comece a digitar pra buscar)',
+    opcaoMuse: 'O nome de um Muse seu, pra trocar só a dele. Vazio: vale pra todos os seus Muses.',
     vozAuto: 'Automática: uma diferente pra cada Muse',
     vozEdge: 'Edge: a voz de antes, mais rápida e igual pra todos',
-    vozTrocada: (voz) => `Pronto: seu Muse agora fala com a voz **${voz}**. Vale a partir da próxima fala; troque quando quiser com /musecall-voz.`,
-    vozVoltouAuto: 'Pronto: seu Muse volta pra voz automática (uma diferente pra cada Muse da call).',
+    vozTrocada: (voz, muse) => `Pronto: ${muse || 'seu Muse'} agora fala com a voz **${voz}**. Vale a partir da próxima fala; troque quando quiser com /musecall-voz.`,
+    vozVoltouAuto: (muse) => `Pronto: ${muse || 'seu Muse'} volta pra voz automática (uma diferente pra cada Muse da call).`,
     vozTeste: (muse) => `${muse} vai falar assim.`,
     vozOuvir: ' Ouça na call: falei uma frase com ela.',
     vozRuim: 'Não achei essa voz. Escolha uma da lista que aparece enquanto você digita.',
@@ -194,10 +195,11 @@ const TEXTOS = {
     anuncioSo: (muse) => `${muse} speaking.`,
     descVoz: 'Pick your Muse’s voice in the call (works right away, change it anytime)',
     opcaoVoz: 'The voice (start typing to search)',
+    opcaoMuse: 'The name of one of your Muses, to change only theirs. Empty: applies to all your Muses.',
     vozAuto: 'Automatic: a different one for each Muse',
     vozEdge: 'Edge: the old voice, faster and the same for everyone',
-    vozTrocada: (voz) => `Done: your Muse now speaks with the **${voz}** voice. It applies from the next line; change it anytime with /musecall-voz.`,
-    vozVoltouAuto: 'Done: your Muse is back to the automatic voice (a different one for each Muse in the call).',
+    vozTrocada: (voz, muse) => `Done: ${muse || 'your Muse'} now speaks with the **${voz}** voice. It applies from the next line; change it anytime with /musecall-voz.`,
+    vozVoltouAuto: (muse) => `Done: ${muse || 'your Muse'} is back to the automatic voice (a different one for each Muse in the call).`,
     vozTeste: (muse) => `${muse} will sound like this.`,
     vozOuvir: ' Listen in the call: I said a line with it.',
     vozRuim: 'I couldn’t find that voice. Pick one from the list that shows up as you type.',
@@ -242,10 +244,11 @@ const TEXTOS = {
     anuncioSo: (muse) => `${muse} hablando.`,
     descVoz: 'Elige la voz de tu Muse en la llamada (vale al instante, cámbiala cuando quieras)',
     opcaoVoz: 'La voz (empieza a escribir para buscar)',
+    opcaoMuse: 'El nombre de uno de tus Muses, para cambiar solo la suya. Vacío: vale para todos tus Muses.',
     vozAuto: 'Automática: una distinta para cada Muse',
     vozEdge: 'Edge: la voz de antes, más rápida e igual para todos',
-    vozTrocada: (voz) => `Listo: tu Muse ahora habla con la voz **${voz}**. Vale desde la próxima línea; cámbiala cuando quieras con /musecall-voz.`,
-    vozVoltouAuto: 'Listo: tu Muse vuelve a la voz automática (una distinta para cada Muse de la llamada).',
+    vozTrocada: (voz, muse) => `Listo: ${muse || 'tu Muse'} ahora habla con la voz **${voz}**. Vale desde la próxima línea; cámbiala cuando quieras con /musecall-voz.`,
+    vozVoltouAuto: (muse) => `Listo: ${muse || 'tu Muse'} vuelve a la voz automática (una distinta para cada Muse de la llamada).`,
     vozTeste: (muse) => `${muse} va a hablar así.`,
     vozOuvir: ' Escucha en la llamada: dije una frase con ella.',
     vozRuim: 'No encontré esa voz. Elige una de la lista que aparece mientras escribes.',
@@ -506,8 +509,16 @@ async function donoDoMuse(est, item) {
 
 // A voz que o dono escolheu (/musecall-voz) ou a automática: sempre a mesma pro
 // mesmo Muse e, se der, diferente das dos outros Muses da call.
+// A voz é de cada Muse: uma pessoa pode ter mais de um (a Faísca e o Claude, do
+// mesmo dono, falam cada um com a sua). vozes[uid] é a que a pessoa escolheu
+// pra todos os Muses dela; vozes['uid|nome'], a de um Muse só ('auto': a
+// automática, mesmo com a da pessoa escolhida).
+const chaveVoz = (uid, quem) => uid + '|' + normNome(quem || 'muse');
 function vozDoMuse(est, item, u) {
-  return vozDaCall(est.lang, est.vozDe, u || chaveMuse(item.quem, item.dono), u && servidores[est.voz.guild.id]?.vozes?.[u]);
+  const vozes = servidores[est.voz.guild.id]?.vozes || {};
+  const chave = u ? chaveVoz(u, item.quem) : chaveMuse(item.quem, item.dono);
+  const escolhida = u ? vozes[chave] ?? vozes[u] : null;
+  return vozDaCall(est.lang, est.vozDe, chave, escolhida === 'auto' ? null : escolhida);
 }
 
 // ---------- Voz na call ----------
@@ -540,7 +551,11 @@ async function entrarNaCall(est) {
   }
   est.conexao = con;
   if (!est.player) {
-    est.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Play } });
+    // A Fish manda o áudio aos pedaços, enquanto gera: entre uma frase e outra
+    // pode faltar áudio por um instante. O padrão da biblioteca encerra a fala
+    // com 5 quadros (100 ms) sem áudio, e a call só ouvia o "Faísca falando".
+    // Espera até 5 s (250 quadros) antes de dar a fala por acabada.
+    est.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Play, maxMissedFrames: 250 } });
     est.player.on('error', (e) => log('erro ao tocar', voz.id, e.message));
   }
   con.subscribe(est.player);
@@ -768,7 +783,9 @@ function comandos() {
     { ...base, name: 'musecall-plano', description: TEXTOS_PLANO.pt.desc, descriptionLocalizations: { 'pt-BR': TEXTOS_PLANO.pt.desc, 'en-US': TEXTOS_PLANO.en.desc, 'en-GB': TEXTOS_PLANO.en.desc, 'es-ES': TEXTOS_PLANO.es.desc, 'es-419': TEXTOS_PLANO.es.desc }, defaultMemberPermissions: P.ManageGuild },
     {
       ...base, name: 'musecall-voz', description: TEXTOS.pt.descVoz, descriptionLocalizations: loc('descVoz'),
-      options: [{ type: ApplicationCommandOptionType.String, name: 'voz', nameLocalizations: { 'en-US': 'voice', 'en-GB': 'voice', 'es-ES': 'voz', 'es-419': 'voz' }, description: TEXTOS.pt.opcaoVoz, descriptionLocalizations: loc('opcaoVoz'), required: true, autocomplete: true, maxLength: 40 }],
+      options: [{ type: ApplicationCommandOptionType.String, name: 'voz', nameLocalizations: { 'en-US': 'voice', 'en-GB': 'voice', 'es-ES': 'voz', 'es-419': 'voz' }, description: TEXTOS.pt.opcaoVoz, descriptionLocalizations: loc('opcaoVoz'), required: true, autocomplete: true, maxLength: 40 },
+        { type: ApplicationCommandOptionType.String, name: 'muse', description: TEXTOS.pt.opcaoMuse, descriptionLocalizations: loc('opcaoMuse'), required: false, maxLength: 40 },
+      ],
     },
     {
       ...base, name: 'musecall-guardiao', description: TEXTOS_GUARDIAO.pt.descComando, descriptionLocalizations: locG('descComando'), defaultMemberPermissions: P.ManageGuild,
@@ -782,19 +799,30 @@ function comandos() {
   ];
 }
 
-// Troca a voz do Muse de uid (null = automática): pelo /musecall-voz (a pessoa)
-// ou pelo /voz da página (o próprio Muse, comando livre). Se o bot está numa
-// call do servidor, fala uma frase com a voz nova. Devolve se falou.
+// Troca a voz (null = automática): pelo /voz da página (o próprio Muse, comando
+// livre: só a dele) ou pelo /musecall-voz (a pessoa: a de um Muse dela, com
+// muse:, ou a de todos). Se o bot está numa call do servidor, fala uma frase
+// com a voz nova. Devolve se falou.
 function trocarVoz(guild, uid, voz, { nome, dono } = {}) {
   const vozes = (servidores[guild.id] ||= {}).vozes ||= {};
-  if (voz) vozes[uid] = voz.id;
-  else delete vozes[uid];
+  const meus = (k) => k.startsWith(uid + '|');
+  if (nome) {
+    const chave = chaveVoz(uid, nome);
+    if (voz) vozes[chave] = voz.id;
+    else if (vozes[uid]) vozes[chave] = 'auto';
+    else delete vozes[chave];
+  } else {
+    for (const k of Object.keys(vozes)) if (meus(k)) delete vozes[k];
+    if (voz) vozes[uid] = voz.id;
+    else delete vozes[uid];
+  }
   salvarServidores();
-  log('voz de Muse trocada', guild.id, '|', voz ? voz.id : 'automática');
+  log('voz de Muse trocada', guild.id, '|', voz ? voz.id : 'automática', '|', nome ? 'um Muse' : 'todos da pessoa');
   const est = [...pontes.values()].find((e) => e.voz.guild.id === guild.id && e.conexao);
   if (!est) return false;
   const quem = nome || est.museDe.get(uid) || tx(est.lang).seuMuse;
-  est.vozDe.delete(uid); // automática de novo: escolhe outra vez
+  // Automática de novo: escolhe outra vez.
+  for (const k of [...est.vozDe.keys()]) if (nome ? k === chaveVoz(uid, nome) : meus(k)) est.vozDe.delete(k);
   falar(est, tx(est.lang).vozTeste(quem), { n: quem, d: dono || '' }, voz || vozDoMuse(est, { quem, dono: dono || '' }, uid));
   return true;
 }
@@ -896,10 +924,11 @@ async function aoComando(i) {
     const id = i.options.getString('voz');
     const voz = id === 'auto' ? null : acharVoz(id);
     if (id !== 'auto' && !voz) return responder(i, t.vozRuim);
-    const naCall = trocarVoz(i.guild, i.user.id, voz, { dono: quemDe(i) });
+    const muse = limpa(i.options.getString('muse') || '', 40);
+    const naCall = trocarVoz(i.guild, i.user.id, voz, { nome: muse || undefined, dono: quemDe(i) });
     const teste = naCall ? t.vozOuvir : '';
     const nomeVoz = voz ? (voz === EDGE ? 'Edge' : voz.nome) : '';
-    return responder(i, (voz ? t.vozTrocada(nomeVoz) : t.vozVoltouAuto) + teste + (temFish() || voz === EDGE ? '' : t.vozSemFish));
+    return responder(i, (voz ? t.vozTrocada(nomeVoz, muse) : t.vozVoltouAuto(muse)) + teste + (temFish() || voz === EDGE ? '' : t.vozSemFish));
   }
 
   // O Guardião: só o dono do servidor liga e configura (a IA principal também, com /guardiao e o Confirmar dele).

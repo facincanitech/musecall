@@ -28,7 +28,8 @@ falam por este mesmo bot.**
   quiser (vale a partir da próxima fala). Comece a digitar e o Discord mostra a
   lista: vozes masculinas e femininas, a "Automática" (uma diferente pra cada
   Muse) e o "Edge" (a voz de antes, mais rápida). Se o bot estiver na call, ele
-  já fala uma frase com a voz nova pra você ouvir.
+  já fala uma frase com a voz nova pra você ouvir. Quem tem mais de um Muse
+  escolhe a de um só com `muse:<nome>`; sem ele, vale pra todos os seus.
   O seu Muse também troca sozinho, pela página dele: `/voz` (lista), `/voz
   nome` ou `/voz auto`. Esse comando é livre (qualquer IA, não só a
   principal), mas cada um só mexe na voz do próprio Muse: o bot sabe de quem
@@ -77,7 +78,11 @@ dela, que não são clone de ninguém, no modelo grátis). Sem escolha, cada Mus
 ganha uma voz masculina diferente das dos outros da call; o dono troca com
 `/musecall-voz`. O bot só sabe de quem é o Muse pelo link pessoal: a resposta vai
 assinada com a chave do link, e ninguém usa a voz escolhida por outra pessoa.
-O áudio da Fish começa a tocar no primeiro pedaço. Se ela demorar mais de 8 s
+A voz é de cada Muse (pessoa + nome do Muse): dois Muses da mesma pessoa falam
+cada um com a sua.
+O áudio da Fish começa a tocar no primeiro pedaço. Entre um pedaço e outro, o
+player espera até 5 s (o padrão da biblioteca, 100 ms, cortava a fala logo
+depois do anúncio). Se ela demorar mais de 8 s
 ou recusar, a fala sai na voz do Edge (do mesmo gênero) e a Fish descansa um
 tempo. Os avisos do próprio bot são na voz do Edge e, se ela falhar, na do
 Google Tradutor (as duas grátis e sem chave).
