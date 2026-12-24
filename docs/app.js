@@ -3,7 +3,7 @@
 // Muse: lê a transcrição e escreve na caixa dele. O site etiqueta quem falou.
 // Salas abertas aparecem numa lista pública; fechadas aparecem, mas pedem senha.
 import { t, mudarIdioma, aplicarTextos, langVoz, idioma } from './lang.js';
-import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, assinarComando, assinarFala, novoAparelho, assinarAparelho, assinarAtivacao, LOBBY } from './sala.js';
+import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, assinarComando, assinarFala, assinarMsg, novoAparelho, assinarAparelho, assinarAtivacao, LOBBY } from './sala.js';
 import { Chamada } from './chamada.js';
 import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse, corrigirNomes } from './voz.js';
 
@@ -95,6 +95,7 @@ const hora = (ms) => new Date(ms).toLocaleTimeString(idioma, { hour: '2-digit', 
 // Sem nome próprio, ele é "Muse de Pezza"; com nome, "André (Muse de Pezza)".
 const generico = (nome) => !nome || nome.toLowerCase() === 'muse';
 const chaveMuse = (nome, dono) => (generico(nome) ? 'muse' : nome) + '\n' + dono;
+const normalizar = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 function rotuloMuse(nome, dono) {
   if (!dono) return generico(nome) ? 'Muse' : `${nome} (Muse)`;
@@ -656,7 +657,10 @@ async function entrarMuse(muse, dono) {
     }
     const item = { id: novoId(), tipo: 'muse', quem: eu.nome, dono: eu.dono, texto, hora: Date.now() };
     novoItem(item, false);
-    enviar({ t: 'msg', item });
+    // Do link pessoal: vai assinada, pro bot do Discord saber de quem é o Muse
+    // (e falar com a voz que o dono escolheu).
+    if (donoK) assinarMsg(donoK, { ...item, u: donoU }).then((su) => enviar({ t: 'msg', item: { ...item, u: donoU, su } }));
+    else enviar({ t: 'msg', item });
     $('#resposta').value = '';
     $('#muse-ok').textContent = t('enviado');
     marcarEscrevendo(false);
@@ -908,7 +912,9 @@ function historico() {
 }
 
 function esquecer(id) {
+  const p = pares.get(id);
   if (!pares.delete(id)) return;
+  if (p?.papel === 'muse') anunciados.delete(chaveMuse(p.nome, p.dono)); // voltando, se apresenta de novo
   chamada?.remover(id);
   renderPessoas();
 }
@@ -975,15 +981,25 @@ function novoItem(bruto, aoVivo) {
   renderConversa();
   // Só a pessoa ouve, e só o que chegou agora (histórico não é lido em voz alta).
   if (aoVivo && item.tipo === 'muse' && eu.papel === 'humano') {
-    // O computador tem poucas vozes e várias Muses acabam soando iguais:
-    // a voz anuncia de quem é a fala antes de ler.
-    let anuncio;
-    if (!item.dono) anuncio = t('anuncioMuseSo', { muse: item.quem });
-    else if (generico(item.quem)) anuncio = t('anuncioMuseDe', { dono: item.dono });
-    else anuncio = t('anuncioMuse', { muse: item.quem, dono: item.dono });
+    const anuncio = anuncioDe(item);
     falante?.falar(chaveMuse(item.quem, item.dono), anuncio + ' ' + item.texto);
     lembrarFora(anuncio + ' ' + item.texto, true);
   }
+}
+
+// A voz anuncia quem fala antes de ler: só o nome ("Faísca falando"). De quem
+// ele é, só na primeira fala depois de entrar, quando dois Muses têm o mesmo
+// nome ou quando o nome é só "Muse".
+const anunciados = new Set();
+function anuncioDe(item) {
+  const chave = chaveMuse(item.quem, item.dono);
+  const primeira = !anunciados.has(chave);
+  anunciados.add(chave);
+  const n = normalizar(item.quem);
+  const xara = [...pares.values()].filter((p) => p.papel === 'muse' && normalizar(p.nome) === n).length > 1;
+  if (!item.dono) return t('anuncioMuseSo', { muse: item.quem });
+  if (generico(item.quem)) return t('anuncioMuseDe', { dono: item.dono });
+  return primeira || xara ? t('anuncioMuse', { muse: item.quem, dono: item.dono }) : t('anuncioMuseSo', { muse: item.quem });
 }
 
 // ---------- Tela ----------
@@ -993,7 +1009,7 @@ function renderComoUsar() {
   const ol = $('#como-usar');
   if (!ol || eu.papel !== 'muse') return;
   const dono = eu.dono || '?';
-  const anuncio = generico(eu.nome) ? t('anuncioMuseDe', { dono }) : t('anuncioMuse', { muse: eu.nome, dono });
+  const anuncio = generico(eu.nome) ? t('anuncioMuseDe', { dono }) : t('anuncioMuseSo', { muse: eu.nome });
   ol.replaceChildren(...t('comoUsar', { dono, anuncio }).split('\n').map((x) => el('li', '', x)));
 }
 

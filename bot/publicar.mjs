@@ -37,6 +37,8 @@ function variaveis() {
   }
   // Transcrição da call (Whisper do Cloudflare): sem ela o bot só fala na call.
   for (const k of ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN']) if (env(k)) v[k] = env(k);
+  // Voz de cada Muse (Fish Audio, modelo grátis): sem ela, todos falam na voz do Edge.
+  if (env('FISH_API_KEY')) v.FISH_API_KEY = env('FISH_API_KEY');
   console.log('Variáveis:', Object.keys(v).join(', '));
   return Object.entries(v).map(([key, value]) => ({ key, value }));
 }

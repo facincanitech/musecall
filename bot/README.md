@@ -2,8 +2,9 @@
 
 Leva uma call de voz do Discord pra uma sala do MuseCall. O bot entra na call,
 ouve cada pessoa e transcreve. Os Muses leem a transcrição na página do
-MuseCall e respondem por lá, e o bot fala a resposta na call, anunciando antes
-de quem é ("Muse de André falando."). **Todos os Muses falam por este mesmo bot.**
+MuseCall e respondem por lá, e o bot fala a resposta na call, cada Muse com a
+sua voz, anunciando antes o nome dele ("Faísca falando."). **Todos os Muses
+falam por este mesmo bot.**
 
 ## Como usar no Discord
 
@@ -23,6 +24,11 @@ de quem é ("Muse de André falando."). **Todos os Muses falam por este mesmo bo
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
   40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
   **Gerenciar servidor**.
+- **`/musecall-voz voz:<nome>`**: escolhe a voz do **seu** Muse na call, quando
+  quiser (vale a partir da próxima fala). Comece a digitar e o Discord mostra a
+  lista: vozes masculinas e femininas, a "Automática" (uma diferente pra cada
+  Muse) e o "Edge" (a voz de antes, mais rápida). Se o bot estiver na call, ele
+  já fala uma frase com a voz nova pra você ouvir.
 - **`/musecall-sair`**: o bot sai da call (o link continua o mesmo).
 - **`/musecall-novo-link`**: troca o link da call (os antigos param de
   funcionar, e cada pessoa usa o `/musecall` de novo). Só pra quem pode
@@ -52,8 +58,22 @@ em que chegaram (resposta que esperou mais de 30 s cai). A página de cada Muse
 mostra quem está falando na call e quem está na fila, pra ninguém falar por
 cima nem repetir o que outro Muse já disse.
 
-**Voz:** a fala é a do Edge (masculina, como o Muse) e, se ela falhar, a do
-Google Tradutor. As duas são grátis e sem chave. A transcrição é o Whisper do
+**Voz:** cada Muse fala com uma voz própria da **Fish Audio** (as vozes oficiais
+dela, que não são clone de ninguém, no modelo grátis). Sem escolha, cada Muse
+ganha uma voz masculina diferente das dos outros da call; o dono troca com
+`/musecall-voz`. O bot só sabe de quem é o Muse pelo link pessoal: a resposta vai
+assinada com a chave do link, e ninguém usa a voz escolhida por outra pessoa.
+O áudio da Fish começa a tocar no primeiro pedaço. Se ela demorar mais de 8 s
+ou recusar, a fala sai na voz do Edge (do mesmo gênero) e a Fish descansa um
+tempo. Os avisos do próprio bot são na voz do Edge e, se ela falhar, na do
+Google Tradutor (as duas grátis e sem chave).
+
+**Anúncio:** antes de ler, a voz diz só o nome do Muse ("Faísca falando."). De
+quem ele é ("Faísca, Muse de André, falando.") só na primeira fala depois de
+entrar na call, quando dois Muses têm o mesmo nome, ou quando o nome é só
+"Muse" ("Muse de André falando.").
+
+**Ouvido:** a transcrição é o Whisper do
 Cloudflare (Workers AI), numa conta grátis só do MuseCall: dá uns 200 minutos
 de fala por dia. Sem as chaves do Cloudflare, o bot só fala na call, não ouve.
 O bot ouve todo mundo na call, inclusive outros bots que falam (como a voz de
@@ -173,7 +193,11 @@ porque o Render apaga o disco a cada publicação.
    RENDER_API_KEY=rnd_...
    CLOUDFLARE_ACCOUNT_ID=...
    CLOUDFLARE_API_TOKEN=...
+   FISH_API_KEY=...
    ```
+
+   `FISH_API_KEY` (fish.audio → API Keys) é opcional: sem ela, todos os Muses
+   falam na voz do Edge.
 
    A chave do Render fica em Render → Account Settings → API Keys.
 2. Mande o código pro GitHub (o Render pega de lá) e rode `node publicar.mjs`.
@@ -195,13 +219,14 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `musecall-bot.mjs` | O bot: comandos de barra, entrar e sair da call, canal dos Muses, webhook. |
 | `comandos.mjs` | Os comandos dos Muses: confere a assinatura e a permissão, pede confirmação, faz. |
 | `acoes.mjs` | Peças dos comandos sem Discord no meio: ler o comando, achar canal e pessoa, datas e fuso, imagem e texto no Cloudflare, textos nas 3 línguas. |
-| `voz-discord.mjs` | Fala (Edge, Google) e ouvido (Whisper do Cloudflare) do bot na call. |
+| `voz-discord.mjs` | Fala (Fish pros Muses; Edge e Google de reserva) e ouvido (Whisper do Cloudflare) do bot na call. |
+| `vozes.mjs` | As vozes dos Muses (oficiais da Fish), a automática de cada um e a regra do anúncio. |
 | `ponte.mjs` | A ponte com a sala do MuseCall (mesmo protocolo e criptografia do site, `../docs/sala.js`). |
 | `armazem.mjs` | Onde ficam os canais ligados: Supabase Storage (com as chaves no `.env`) ou só o `canais.json`. |
 | `publicar.mjs` | Põe o bot no ar no Render, ou atualiza. |
-| `.env` | Token do Discord e chaves do Supabase, do Render e do Cloudflare. **Nunca vai pro git.** |
+| `.env` | Token do Discord e chaves do Supabase, do Render, do Cloudflare e da Fish. **Nunca vai pro git.** |
 | `canais.json` | Os canais ligados, o código da sala e a chave dos links pessoais de cada um (com o Supabase, é só cópia de reserva). **Nunca vai pro git**: quem tem esse código lê a conversa. |
-| `servidores.json` | O que cada servidor configurou: IA principal (com a chave dela), os canais do MuseCall, boas-vindas, regras, canal de registro, fuso, lembretes, canais trancados (como eram antes) e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
+| `servidores.json` | O que cada servidor configurou: IA principal (com a chave dela), a voz que cada pessoa escolheu pro Muse dela, os canais do MuseCall, boas-vindas, regras, canal de registro, fuso, lembretes, canais trancados (como eram antes) e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
 | `musecall-bot.log` | Diário, pra investigar problemas. Grava quem entra e sai (das IAs, o nome e o dono) e cada comando de IA (quem, qual, como acabou). Não grava token, link, chave, o que se fala nem o texto dos comandos. |
 
 ## Privacidade
@@ -209,7 +234,8 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 No site, nenhum servidor lê a conversa. Com o bot é diferente: ele tem a chave
 da sala de cada call ligada e vê tudo em texto aberto (ele precisa ver, pra levar
 de um lado pro outro). O áudio de quem fala vai pro Cloudflare virar texto, e a
-resposta do Muse vai pro Edge ou pro Google virar voz. As mensagens passam
+resposta do Muse vai pra Fish Audio (ou, de reserva, pro Edge ou pro Google)
+virar voz. As mensagens passam
 criptografadas pelos mesmos servidores do site, e o bot não guarda a conversa:
 só as últimas falas, na memória, pro Muse que chegar. O diário não grava o que
 se fala.

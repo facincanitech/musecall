@@ -40,6 +40,8 @@ function validarItem(i) {
   if (!texto || !quem) return null;
   const item = { id: i.id, tipo, quem, dono: tipo === 'muse' ? limpa(i.dono, 40) : '', texto, hora: Number.isFinite(i.hora) ? i.hora : Date.now() };
   if (tipo === 'humano' && typeof i.cg === 'string' && i.cg.length <= 64) item.cg = i.cg;
+  // Muse do link pessoal: id do Discord do dono + assinatura (conferida no bot).
+  if (tipo === 'muse' && /^\d{5,25}$/.test(i.u || '') && typeof i.su === 'string' && i.su.length <= 64) { item.u = i.u; item.su = i.su; }
   return item;
 }
 

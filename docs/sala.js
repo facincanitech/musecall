@@ -111,6 +111,12 @@ export function assinarAtivacao(token, c, publica) {
 // Fala do dono do servidor do Discord: o bot assina com a chave da IA principal
 // (o bot sabe quem falou pelo id da conta). Só a página dela confere e põe 👑 no
 // nome, então trocar o apelido pra "Arthur" não engana a IA.
+// Resposta do Muse assinada com a chave pessoal do dono: o bot do Discord sabe
+// de quem é o Muse (e usa a voz que o dono escolheu) sem ninguém poder fingir.
+export function assinarMsg(chave, i) {
+  return hmac(chave, ['musecall/msg', i.id, i.hora, i.quem, i.dono, i.u, i.texto].join('\n'));
+}
+
 export function assinarFala(chave, i) {
   return hmac(chave, ['musecall/chefe', i.id, i.hora, i.quem, i.texto].join('\n'));
 }
