@@ -11,14 +11,14 @@
 // /ajuda e /canais). Todo comando fica no diário e no histórico do servidor
 // (/musecall-log), sem o texto no diário.
 // Também: boas-vindas a quem entra, lembretes na hora marcada e a ata no fim da call.
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, GuildScheduledEventEntityType,
-  GuildScheduledEventPrivacyLevel, MessageFlags, PermissionFlagsBits as P, Routes, WebhookClient,
+  GuildScheduledEventPrivacyLevel, MessageFlags, OverwriteType, PermissionFlagsBits as P, Routes, WebhookClient,
 } from 'discord.js';
 import { assinarComando, chavePessoal, novoId } from '../docs/sala.js';
 import {
-  DESLIGAR, LIGAR, LIVRES, MODERACAO, SERVIDOR, criarPintor, criarRedator, escolherCanal,
+  DESLIGAR, LIGAR, LIVRES, MODERACAO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
   escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
   quebrarRegras, ta,
 } from './acoes.mjs';
@@ -45,6 +45,12 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
 
   const serv = (gid) => (servidores[gid] ||= {});
   const fusoDe = (guild) => serv(guild.id).fuso || fusoPadrao(guild.preferredLocale);
+  // O #muse-comandos (privado) que o bot cria ao entrar no servidor: pedidos de
+  // confirmação, registro do que as IAs pedem e backups.
+  const canalComandos = (guild) => {
+    const id = servidores[guild.id]?.canais?.comandos;
+    return (id && guild.channels.cache.get(id)) || null;
+  };
 
   async function assinaturaOk(cfg, cmd) {
     if (!cfg.chave || !/^\d{5,25}$/.test(cmd.u || '') || typeof cmd.sig !== 'string') return false;
@@ -98,9 +104,16 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
 
   // Todo comando de IA: no diário (quem, qual, como acabou; nunca o texto) e no
   // histórico do servidor (com a primeira linha da resposta do bot).
-  function auditar(est, quem, nome, st, res = '') {
+  // No Discord, o registro vai pro #muse-comandos: o que foi feito ou recusado na
+  // hora. O que pede confirmação já aparece lá no próprio pedido (que muda pra
+  // ✅, ❌ ou ⌛), e /ajuda e /canais aceitos não enchem o canal.
+  function auditar(est, quem, nome, st, res = '', { postar = true } = {}) {
     log(`comando /${nome} | ${quem} | call ${est.voz.id} | ${st}`);
-    historico(est.voz.guild.id, { ia: limpa(quem, 80), c: nome, st, r: limpa(String(res || '').split('\n')[0], 100) });
+    const r = limpa(String(res || '').split('\n')[0], 100);
+    historico(est.voz.guild.id, { ia: limpa(quem, 80), c: nome, st, r });
+    if (!postar || ['aguardando', 'confirmado', 'cancelado', 'expirou'].includes(st) || (st === 'ok' && LIVRES.has(nome))) return;
+    canalComandos(est.voz.guild)?.send({ content: `${SIMBOLO[st] || '·'} **${limpa(quem, 80)}** /${nome}${r ? ' → ' + r : ''}`.slice(0, 2000), allowedMentions: { parse: [] } })
+      .catch((e) => log('registro no canal de comandos falhou', e.message));
   }
 
   // O /musecall-log: a IA principal e os últimos comandos, cabendo numa mensagem.
@@ -459,6 +472,191 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     return { confirmar: { acao: a.acao.expulsar(membro.displayName, motivo), fazer: () => membro.kick((motivo ? motivo + ' · ' : '') + ctx.motivo) } };
   };
 
+  // ---------- Cargos ----------
+
+  // Cargo pelo nome (fora o @everyone).
+  function acharCargo(ctx, alvo) {
+    const { guild, a } = ctx;
+    const lista = [...guild.roles.cache.values()].filter((r) => r.id !== guild.id).map((r) => ({ id: r.id, nome: r.name }));
+    const r = escolherCargo(lista, alvo);
+    if (r.id) return { cargo: guild.roles.cache.get(r.id) };
+    return { erro: r.erro === 'varios' ? a.cargoVarios(r.nomes) : a.cargoNenhum(limpa(alvo, 60)) };
+  }
+
+  // O Discord só deixa mexer em cargo abaixo do maior cargo de quem mexe: vale
+  // pro dono (fora o dono do servidor) e pro bot.
+  async function mexerCargo(ctx, dar) {
+    const { args, a, dono, guild } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso[ctx.nome] };
+    const { membro, erro } = await acharPessoa(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const { cargo, erro: semCargo } = acharCargo(ctx, args[1]);
+    if (semCargo) return { ok: false, texto: semCargo };
+    if (cargo.managed) return { ok: false, texto: a.cargoDeBot(cargo.name) };
+    if (!dono.permissions.has(P.ManageRoles)) return { ok: false, texto: a.donoNaoPode(dono.displayName, a.servidor) };
+    if (dono.id !== guild.ownerId && cargo.comparePositionTo(dono.roles.highest) >= 0) return { ok: false, texto: a.cargoAcimaDoDono(dono.displayName, cargo.name) };
+    const eu = guild.members.me;
+    if (!eu.permissions.has(P.ManageRoles)) return { ok: false, texto: a.botNaoPode(a.servidor) };
+    if (cargo.comparePositionTo(eu.roles.highest) >= 0) return { ok: false, texto: a.cargoAcimaDoBot(cargo.name) };
+    const tem = membro.roles.cache.has(cargo.id);
+    if (dar && tem) return { ok: false, texto: a.jaTem(membro.displayName, cargo.name) };
+    if (!dar && !tem) return { ok: false, texto: a.naoTem(membro.displayName, cargo.name) };
+    const acao = dar ? a.acao.cargo(membro.displayName, cargo.name) : a.acao.tirarcargo(membro.displayName, cargo.name);
+    return { confirmar: { acao, fazer: () => (dar ? membro.roles.add(cargo, ctx.motivo) : membro.roles.remove(cargo, ctx.motivo)) } };
+  }
+  FAZ.cargo = (ctx) => mexerCargo(ctx, true);
+  FAZ.tirarcargo = (ctx) => mexerCargo(ctx, false);
+
+  // ---------- Enquete e sorteio ----------
+
+  // Enquete nativa do Discord, aberta por 24 h. As opções vêm separadas por "|"
+  // (ou por vírgula, se vierem todas juntas).
+  FAZ.enquete = async (ctx) => {
+    const { args, a, dono, guild, rotulo } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.enquete };
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    let brutas = args.slice(2);
+    if (brutas.length === 1) brutas = brutas[0].split(/\s*[,;]\s*/);
+    const pergunta = limpa(args[1], 300);
+    const opcoes = [...new Set(brutas.map((x) => limpa(x, 55)).filter(Boolean))];
+    if (!pergunta || opcoes.length < 2 || opcoes.length > 10) return { ok: false, texto: a.enqueteOpcoes };
+    const onde = nomeCanal(canal);
+    const precisa = [P.ViewChannel, P.SendMessages, P.SendPolls];
+    if (!canal.permissionsFor(dono)?.has(precisa)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    if (!canal.permissionsFor(guild.members.me)?.has(precisa)) return { ok: false, texto: a.botNaoPode(onde) };
+    await canal.send({
+      content: a.enqueteDe(rotulo),
+      poll: { question: { text: pergunta }, answers: opcoes.map((text) => ({ text })), duration: 24, allowMultiselect: false },
+      allowedMentions: { parse: [] },
+    });
+    return { ok: true, texto: a.enquetePostada(onde) };
+  };
+
+  // Sorteia entre quem está na call agora (sem bots) ou entre os nomes passados.
+  FAZ.sorteio = async (ctx) => {
+    const { args, a, est } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso.sorteio };
+    const premio = limpa(args[0], 100);
+    let nomes = [], ids = [];
+    if (args[1]) {
+      nomes = [...new Set(args.slice(1).join(',').split(/\s*[,;]\s*/).map((x) => limpa(x, 40)).filter(Boolean))].slice(0, 100);
+    } else {
+      const gente = [...(est.voz.members?.values() || [])].filter((m) => !m.user.bot);
+      nomes = gente.map((m) => m.displayName);
+      ids = gente.map((m) => m.id);
+    }
+    if (!nomes.length) return { ok: false, texto: a.sorteioNinguem };
+    const i = randomInt(nomes.length);
+    await est.texto.send({ content: a.sorteioPost(premio, ids[i] ? `<@${ids[i]}>` : nomes[i], nomes.length).slice(0, 2000), allowedMentions: { users: ids[i] ? [ids[i]] : [] } });
+    if (est.conexao) falar(est, a.sorteioFala(premio, nomes[i]));
+    return { ok: true, texto: a.sorteioRes(nomes[i], nomes.length) };
+  };
+
+  // ---------- Canais: limpar e trancar ----------
+
+  FAZ.limpar = async (ctx) => {
+    const { args, a, dono, guild } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.limpar };
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const n = Number(String(args[1]).replace(/\D/g, ''));
+    if (!(n >= 1 && n <= 100)) return { ok: false, texto: a.quantasRuim };
+    const onde = nomeCanal(canal);
+    if (!canal.permissionsFor(dono)?.has([P.ViewChannel, P.ManageMessages])) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    if (!canal.permissionsFor(guild.members.me)?.has([P.ViewChannel, P.ManageMessages, P.ReadMessageHistory])) return { ok: false, texto: a.botNaoPode(onde) };
+    // Mensagem com mais de 14 dias o Discord não apaga em lote: fica (true = pula essas).
+    return { confirmar: { acao: a.acao.limpar(onde, n), fazer: async () => a.limpas((await canal.bulkDelete(n, true)).size, n, onde) } };
+  };
+
+  // Trancar: o @everyone perde "enviar mensagens" (e "conectar", na call). O
+  // bot guarda como estava pra destrancar voltar igual, e se libera antes
+  // (a tranca do @everyone pegaria ele também).
+  async function trancar(ctx, sim) {
+    const { args, a, dono, guild } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso[ctx.nome] };
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const onde = nomeCanal(canal);
+    const s = serv(guild.id);
+    const antes = s.trancados?.[canal.id];
+    if (sim && antes) return { ok: false, texto: a.jaTrancado(onde) };
+    if (!sim && !antes) return { ok: false, texto: a.naoTrancado(onde) };
+    if (!canal.permissionsFor(dono)?.has(P.ManageChannels)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    const eu = guild.members.me;
+    if (!canal.permissionsFor(eu)?.has([P.ManageChannels, P.ManageRoles])) return { ok: false, texto: a.botNaoPode(onde) };
+    const todos = guild.roles.everyone;
+    if (!sim) {
+      return {
+        confirmar: {
+          acao: a.acao.destrancar(onde),
+          fazer: async () => {
+            await canal.permissionOverwrites.edit(todos, antes.era, { reason: ctx.motivo });
+            if (antes.botNovo) await canal.permissionOverwrites.delete(eu, ctx.motivo).catch(() => {});
+            delete s.trancados[canal.id];
+            salvarServidores();
+            return a.destrancado(onde);
+          },
+        },
+      };
+    }
+    const flags = canal.isVoiceBased() ? ['Connect', 'SendMessages'] : ['SendMessages', 'SendMessagesInThreads', 'CreatePublicThreads'];
+    const com = (v) => Object.fromEntries(flags.map((f) => [f, v]));
+    return {
+      confirmar: {
+        acao: a.acao.trancar(onde, canal.isVoiceBased()),
+        fazer: async () => {
+          const o = canal.permissionOverwrites.cache.get(todos.id);
+          const era = Object.fromEntries(flags.map((f) => [f, o?.allow.has(P[f]) ? true : o?.deny.has(P[f]) ? false : null]));
+          const botNovo = !canal.permissionOverwrites.cache.has(eu.id);
+          await canal.permissionOverwrites.edit(eu, com(true), { reason: ctx.motivo });
+          await canal.permissionOverwrites.edit(todos, com(false), { reason: ctx.motivo });
+          (s.trancados ||= {})[canal.id] = { era, botNovo };
+          salvarServidores();
+          return a.trancado(onde);
+        },
+      },
+    };
+  }
+  FAZ.trancar = (ctx) => trancar(ctx, true);
+  FAZ.destrancar = (ctx) => trancar(ctx, false);
+
+  // ---------- Backup ----------
+
+  // A estrutura do servidor (cargos, categorias, canais e permissões) num JSON,
+  // no #muse-comandos (privado). Não tem mensagens nem membros.
+  function estrutura(guild) {
+    const nomeAlvo = (o) => (o.type === OverwriteType.Role
+      ? (o.id === guild.id ? '@everyone' : guild.roles.cache.get(o.id)?.name || o.id)
+      : guild.members.cache.get(o.id)?.displayName || o.id);
+    const sobre = (c) => [...(c.permissionOverwrites?.cache.values() || [])].map((o) => ({
+      alvo: nomeAlvo(o), id: o.id, tipo: o.type === OverwriteType.Role ? 'cargo' : 'membro', permite: o.allow.toArray(), nega: o.deny.toArray(),
+    }));
+    const cargos = [...guild.roles.cache.values()].sort((x, y) => y.position - x.position).map((r) => ({
+      nome: r.name, id: r.id, cor: r.hexColor, posicao: r.position, separado: r.hoist, mencionavel: r.mentionable, deBot: r.managed, permissoes: r.permissions.toArray(),
+    }));
+    const canais = [...guild.channels.cache.values()].filter((c) => !c.isThread?.()).sort((x, y) => x.rawPosition - y.rawPosition).map((c) => ({
+      nome: c.name, id: c.id, tipo: ChannelType[c.type], categoria: c.parent?.name ?? null, posicao: c.rawPosition,
+      topico: c.topic || undefined, nsfw: c.nsfw || undefined, limite: c.userLimit || undefined, bitrate: c.bitrate || undefined,
+      lento: c.rateLimitPerUser || undefined, permissoes: sobre(c),
+    }));
+    return { servidor: guild.name, id: guild.id, feito: new Date().toISOString(), cargos, canais };
+  }
+
+  FAZ.backup = async ({ a, guild }) => {
+    const canal = canalComandos(guild);
+    if (!canal) return { ok: false, texto: a.semCanalComandos };
+    const dados = estrutura(guild);
+    const dia = new Date().toISOString().slice(0, 10);
+    const nome = `backup-${normNome(guild.name).replace(/ /g, '-').slice(0, 40) || 'servidor'}-${dia}.json`;
+    await canal.send({
+      content: a.backupLegenda(guild.name, dados.canais.length, dados.cargos.length),
+      files: [{ attachment: Buffer.from(JSON.stringify(dados, null, 2)), name: nome }],
+      allowedMentions: { parse: [] },
+    });
+    return { ok: true, texto: a.backupPostado('#' + canal.name, dados.canais.length, dados.cargos.length) };
+  };
+
   // ---------- Resumo e ata ----------
 
   // Toda fala da call (pessoas e Muses) fica na memória do bot pro resumo e a ata.
@@ -681,8 +879,10 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       est, de, cmdId: cmd.id, uid: cmd.u, donoNome: dono.displayName, rotulo, acao, fazer, nome: ctx.nome,
       base: a.pedido(rotulo, acao, cmd.u).slice(0, 1800),
     };
+    // No #muse-comandos (privado), ou no canal da transcrição se ele não existir.
     // Marca só o dono: ele recebe o aviso e é o único que pode clicar.
-    p.msg = await est.texto.send({ content: p.base, components: [botoes], allowedMentions: { users: [cmd.u] } });
+    const onde = canalComandos(est.voz.guild) || est.texto;
+    p.msg = await onde.send({ content: p.base, components: [botoes], allowedMentions: { users: [cmd.u] } });
     p.timer = setTimeout(() => {
       if (!pedidos.delete(id)) return;
       p.msg.edit({ content: p.base + '\n\n⌛ ' + a.expirou, components: [] }).catch(() => {});
@@ -690,15 +890,17 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       est.ponte.responder(de, cmd.id, false, a.expirou);
     }, 5 * 60 * 1000);
     pedidos.set(id, p);
-    est.ponte.responder(de, cmd.id, null, a.aguardando(dono.displayName));
+    est.ponte.responder(de, cmd.id, null, a.aguardando(dono.displayName, nomeCanal(onde)));
   }
 
-  // Registro da moderação: no canal escolhido com /registro; sem ele, a
-  // moderação vai pro canal dos Muses (e o resto não é registrado).
+  // Registro da moderação: no canal escolhido com /registro. Sem ele, o próprio
+  // pedido confirmado no #muse-comandos já registra; sem esse canal também, a
+  // moderação vai pro canal da transcrição.
   async function registrar(p) {
     const a = ta(p.est.lang);
-    const id = servidores[p.est.voz.guild.id]?.registro;
-    const canal = id ? p.est.voz.guild.channels.cache.get(id) : (MODERACAO.has(p.nome) ? p.est.texto : null);
+    const guild = p.est.voz.guild;
+    const id = servidores[guild.id]?.registro;
+    const canal = id ? guild.channels.cache.get(id) : (!canalComandos(guild) && MODERACAO.has(p.nome) ? p.est.texto : null);
     if (!canal) return;
     await canal.send({ content: a.registroLinha(p.acao, p.rotulo, p.donoNome).slice(0, 2000), allowedMentions: { parse: [] } })
       .catch((e) => log('registro falhou', e.message));
@@ -726,13 +928,13 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const fim = await Promise.race([tarefa.then((t) => ({ t }), (e) => ({ e })), new Promise((r) => setTimeout(() => r('espera'), 15000))]);
     const curta = p.acao.split('\n')[0];
     if (fim === 'espera') {
-      tarefa.catch((e) => auditar(p.est, p.rotulo, p.nome, 'falhou', e.message));
+      tarefa.catch((e) => auditar(p.est, p.rotulo, p.nome, 'falhou', e.message, { postar: false }));
       await i.editReply({ content: p.base + '\n\n⏳ ' + a.esperaDiscord }).catch(() => {});
       auditar(p.est, p.rotulo, p.nome, 'confirmado', a.esperaDiscord);
       return avisar(null, a.esperaDiscord);
     }
     if (fim.e) {
-      auditar(p.est, p.rotulo, p.nome, 'falhou', fim.e.message);
+      auditar(p.est, p.rotulo, p.nome, 'falhou', fim.e.message, { postar: false });
       await i.editReply({ content: p.base + '\n\n⚠️ ' + a.falhou(fim.e.message) }).catch(() => {});
       return avisar(false, a.falhou(fim.e.message));
     }

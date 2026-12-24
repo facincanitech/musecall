@@ -1,6 +1,7 @@
 // MuseCall Bot: leva uma call de voz do Discord pra uma sala do MuseCall.
-// /musecall (dentro da call): o bot entra na call, cria ao lado um canal de texto
-// dos Muses e dá o link fixo da call, que cada pessoa manda pro seu Muse.
+// Ao entrar num servidor, cria a categoria MuseCall com #muse-transcrição e
+// #muse-comandos (privados). /musecall (dentro da call): o bot entra na call e dá
+// o link da call, que cada pessoa manda pro seu Muse.
 // O bot ouve cada pessoa, transcreve e manda pra sala; o Muse responde na página
 // do MuseCall, e o bot fala a resposta na call (anunciando de quem é) e escreve
 // no canal dos Muses. Todos os Muses falam por este mesmo bot.
@@ -121,6 +122,11 @@ const TEXTOS = {
     avisoNovo: 'O link do MuseCall desta call foi trocado. Cada um pega o seu novo com /musecall.',
     erro: (e) => `Deu erro: ${e}`,
     topico: (call) => `Muses e transcrição da call 🔊 ${call} (MuseCall). Quem vê este canal vê o que se fala na call.`,
+    canalTranscricao: 'muse-transcrição',
+    canalComandos: 'muse-comandos',
+    topicoTranscricao: 'Transcrição das calls e respostas das IAs (MuseCall). Privado: quem vê este canal vê o que se fala nas calls.',
+    topicoComandos: 'Comandos das IAs (MuseCall): pedidos de Confirmar, registro do que elas pedem e backups. Privado.',
+    inicioCall: (call) => `🎙 **Call 🔊 ${call}**: a transcrição segue daqui.`,
     naCallVoz: 'Bot do MuseCall na call. Mandem o link pros seus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, falando.` : `Muse de ${dono} falando.`),
     dica: (nomes) => `Conversa numa call do Discord${nomes ? ' com ' + nomes : ''}, com termos do Discord: role, canal, servidor, bot. Chamam o Muse pelo nome.`,
@@ -151,6 +157,11 @@ const TEXTOS = {
     avisoNovo: 'This call’s MuseCall link was changed. Everyone gets their new one with /musecall.',
     erro: (e) => `Something went wrong: ${e}`,
     topico: (call) => `Muses and transcript of the 🔊 ${call} call (MuseCall). Whoever sees this channel sees what is said in the call.`,
+    canalTranscricao: 'muse-transcript',
+    canalComandos: 'muse-commands',
+    topicoTranscricao: 'Call transcripts and AI replies (MuseCall). Private: whoever sees this channel sees what is said in the calls.',
+    topicoComandos: 'AI commands (MuseCall): Confirm requests, log of what they ask and backups. Private.',
+    inicioCall: (call) => `🎙 **Call 🔊 ${call}**: the transcript continues from here.`,
     naCallVoz: 'The MuseCall bot is in the call. Send the link to your Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, ${dono}’s Muse, speaking.` : `${dono}’s Muse speaking.`),
     dica: (nomes) => `A conversation in a Discord call${nomes ? ' with ' + nomes : ''}. They call the Muse by name.`,
@@ -181,6 +192,11 @@ const TEXTOS = {
     avisoNovo: 'El enlace de MuseCall de esta llamada cambió. Cada uno saca el suyo nuevo con /musecall.',
     erro: (e) => `Hubo un error: ${e}`,
     topico: (call) => `Muses y transcripción de la llamada 🔊 ${call} (MuseCall). Quien ve este canal ve lo que se habla en la llamada.`,
+    canalTranscricao: 'muse-transcripción',
+    canalComandos: 'muse-comandos',
+    topicoTranscricao: 'Transcripción de las llamadas y respuestas de las IAs (MuseCall). Privado: quien ve este canal ve lo que se habla en las llamadas.',
+    topicoComandos: 'Comandos de las IAs (MuseCall): pedidos de Confirmar, registro de lo que piden y respaldos. Privado.',
+    inicioCall: (call) => `🎙 **Llamada 🔊 ${call}**: la transcripción sigue desde aquí.`,
     naCallVoz: 'El bot de MuseCall está en la llamada. Manden el enlace a sus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, hablando.` : `Muse de ${dono} hablando.`),
     dica: (nomes) => `Conversación en una llamada de Discord${nomes ? ' con ' + nomes : ''}, con términos de Discord: rol, canal, servidor, bot. Llaman al Muse por su nombre.`,
@@ -215,11 +231,67 @@ const imagemMuse = (rotulo) => 'https://api.dicebear.com/9.x/bottts-neutral/png?
 
 const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'call';
 
-// O canal de texto dos Muses, ao lado da call e com as mesmas permissões dela
-// (quem vê a call vê a transcrição; o dono do servidor muda se quiser).
-// Sem "Gerenciar canais", fica o chat da própria call.
+// Ao entrar num servidor (e no /musecall, se faltar), o bot cria a categoria
+// MuseCall com dois canais privados: #muse-transcrição (o que se fala nas calls e
+// as respostas das IAs) e #muse-comandos (pedidos de Confirmar, registro do que
+// as IAs pedem e backups). Privados: só o dono do servidor, quem ele liberar e o bot.
+// Um de cada vez por servidor: convite e /musecall juntos não criam canal em dobro.
+const criandoCanais = new Map();
+function canaisDoServidor(guild) {
+  if (!criandoCanais.has(guild.id)) criandoCanais.set(guild.id, criarCanaisDoServidor(guild).finally(() => criandoCanais.delete(guild.id)));
+  return criandoCanais.get(guild.id);
+}
+
+async function criarCanaisDoServidor(guild) {
+  const s = (servidores[guild.id] ||= {});
+  const c = (s.canais ||= {});
+  const existe = async (id) => (id ? guild.channels.cache.get(id) || await guild.channels.fetch(id).catch(() => null) : null);
+  let transcricao = await existe(c.transcricao);
+  let comandos = await existe(c.comandos);
+  if (transcricao && comandos) return { transcricao, comandos };
+  const eu = guild.members.me || await guild.members.fetchMe();
+  if (!eu.permissions.has(P.ManageChannels)) return { transcricao, comandos };
+  const t = tx(idiomaDe(guild.preferredLocale));
+  const motivo = 'MuseCall: canais da transcrição e dos comandos';
+  // Só dá pra pôr nas permissões o que o próprio bot tem.
+  const privado = [
+    { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: [P.ViewChannel] },
+    { id: eu.id, type: OverwriteType.Member, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.ManageWebhooks, P.AttachFiles, P.EmbedLinks, P.ManageMessages].filter((x) => eu.permissions.has(x)) },
+  ];
+  try {
+    let cat = await existe(c.categoria);
+    if (!cat) {
+      cat = await guild.channels.create({ name: 'MuseCall', type: ChannelType.GuildCategory, permissionOverwrites: privado, reason: motivo });
+      c.categoria = cat.id;
+    }
+    if (!transcricao) {
+      transcricao = await guild.channels.create({ name: t.canalTranscricao, type: ChannelType.GuildText, parent: cat.id, topic: t.topicoTranscricao, permissionOverwrites: privado, reason: motivo });
+      c.transcricao = transcricao.id;
+    }
+    if (!comandos) {
+      comandos = await guild.channels.create({ name: t.canalComandos, type: ChannelType.GuildText, parent: cat.id, topic: t.topicoComandos, permissionOverwrites: privado, reason: motivo });
+      c.comandos = comandos.id;
+    }
+    log('canais do MuseCall prontos no servidor', guild.id);
+  } catch (e) {
+    log('criar canais do servidor falhou', guild.id, e.message);
+  }
+  salvarServidores();
+  return { transcricao, comandos };
+}
+
+// O canal dos Muses de uma call. Sem o #muse-transcrição (bot sem "Gerenciar
+// canais" no servidor): um canal ao lado da call, com as mesmas permissões dela,
+// ou o chat da própria call.
 async function canalDosMuses(voz, cfg) {
   const guild = voz.guild;
+  // O #muse-transcrição do servidor serve pra todas as calls dele.
+  const { transcricao } = await canaisDoServidor(guild);
+  if (transcricao) {
+    if (cfg.texto !== transcricao.id) { cfg.texto = transcricao.id; salvar(); }
+    return transcricao;
+  }
+  // Sem ele (o bot sem "Gerenciar canais"): o canal antigo da call, ou um novo ao lado dela.
   if (cfg.texto) {
     const c = await guild.channels.fetch(cfg.texto).catch(() => null);
     if (c?.isTextBased()) return c;
@@ -342,7 +414,7 @@ function aoMuse(est, item) {
   escrever(est, rotulo, item.texto, imagemMuse(rotulo));
   cmds.anotar(est, rotulo, item.texto);
   const proprio = item.quem && item.quem.toLowerCase() !== 'muse' ? item.quem : '';
-  falar(est, t.anuncio(proprio, item.dono || '?') + ' ' + textoPraVoz(item.texto));
+  falar(est, t.anuncio(proprio, item.dono || '?') + ' ' + textoPraVoz(item.texto), { n: item.quem, d: item.dono });
 }
 
 // ---------- Voz na call ----------
@@ -409,20 +481,30 @@ async function sairDaCall(id, motivo) {
 // Fala em fila: uma resposta de cada vez, na ordem em que chegaram. O que chega
 // enquanto o bot ainda conecta na call espera (o Muse costuma dizer "Entrei"
 // nessa hora); fala com mais de 30 s de espera já perdeu a graça e cai.
+// quem: o Muse dono da fala ({ n: nome, d: dono }); sem ele, é o próprio bot.
 const FALA_VELHA = 30000;
-function falar(est, texto) {
+function falar(est, texto, quem = null) {
   if (!texto.trim()) return;
-  est.fila.push({ texto, hora: Date.now() });
+  est.fila.push({ texto, hora: Date.now(), quem: quem || { n: 'MuseCall', d: '' } });
   if (est.fila.length > 6) est.fila.shift(); // não acumula atraso sem fim
+  mostrarVez(est);
   tocarProxima(est);
+}
+
+// A vez de falar vai pra página dos Muses ("🔊 falando agora: X · na fila: Y"):
+// quem vê que outro Muse está com a palavra espera e não repete o que ele disse.
+function mostrarVez(est, agora = est.falandoAgora) {
+  est.falandoAgora = agora || null;
+  est.ponte?.definirVoz(est.falandoAgora, est.fila.map((f) => f.quem));
 }
 
 async function tocarProxima(est) {
   if (est.tocando || !est.conexao || !est.player) return;
   while (est.fila.length && Date.now() - est.fila[0].hora > FALA_VELHA) { est.fila.shift(); log('fala velha descartada', est.voz.id); }
-  if (!est.fila.length) return;
+  if (!est.fila.length) return mostrarVez(est, null);
   est.tocando = true;
-  const { texto, hora } = est.fila.shift();
+  const { texto, hora, quem } = est.fila.shift();
+  mostrarVez(est, quem);
   try {
     const t0 = Date.now();
     const mp3 = await sintetizar(texto, est.lang, log);
@@ -530,6 +612,9 @@ async function ligar(voz, cfg, avisar) {
   if (!est.conexao) {
     await entrarNaCall(est);
     if (avisar) falar(est, tx(est.lang).naCallVoz);
+    // O #muse-transcrição é um só pra todas as calls: marca onde começa cada uma
+    // (só no /musecall, não quando o bot reinicia e volta pra call).
+    if (avisar && est.texto.id !== voz.id) est.texto.send({ content: tx(est.lang).inicioCall(voz.name), allowedMentions: { parse: [] } }).catch(() => {});
   }
   atualizarStatus();
   return est;
@@ -726,6 +811,12 @@ client.once(Events.ClientReady, async (c) => {
       salvar();
     }
   }
+});
+
+// Convidaram o bot pra um servidor: já cria a categoria MuseCall e os dois canais.
+client.on(Events.GuildCreate, (g) => {
+  log('entrei no servidor', g.id);
+  canaisDoServidor(g).catch((e) => log('canais do servidor falharam', e.message));
 });
 
 client.on(Events.InteractionCreate, async (i) => {

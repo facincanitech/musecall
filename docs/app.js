@@ -12,15 +12,18 @@ const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
 // Bot do Discord (MuseCall Bot, no ar no Render): o ID do app é público (vai no
 // link de convite). Vazio esconde o botão "Adicionar ao Discord".
 const DISCORD_APP = '1585399197161623686';
-// Gerenciar canais (cria o canal dos Muses ao lado da call), ver canais, enviar
-// mensagens, links, ler histórico, entrar e falar na call, e webhooks (cada Muse
-// aparece no canal com o próprio nome e imagem). Pros comandos dos Muses (sempre
-// limitados ao que o dono do Muse pode): anexar arquivos (imagens), gerenciar
-// servidor (descrição dele), status da call, mutar, mover, expulsar e castigar,
-// eventos e fixar mensagens (regras). Quem convida pode desmarcar o que quiser.
+// Gerenciar canais (cria a categoria MuseCall com #muse-transcrição e
+// #muse-comandos), ver canais, enviar mensagens, links, ler histórico, entrar e
+// falar na call, e webhooks (cada Muse aparece no canal com o próprio nome e
+// imagem). Pros comandos da IA principal (sempre limitados ao que o dono pode):
+// anexar arquivos (imagens e backup), gerenciar servidor (descrição dele), status
+// da call, mutar, mover, expulsar e castigar, eventos, fixar mensagens (regras),
+// gerenciar mensagens (limpar), gerenciar cargos (dar e tirar cargo, trancar
+// canal) e enquetes. Quem convida pode desmarcar o que quiser.
 const PERMISSOES_DISCORD = String(
   [4, 10, 11, 14, 16, 20, 21, 29] // gerenciar canais, ver, enviar, links, histórico, conectar, falar, webhooks
     .concat([15, 5, 48, 22, 24, 1, 40, 33, 44, 51]) // anexos, servidor, status da call, mutar, mover, expulsar, castigo, eventos (2), fixar
+    .concat([13, 28, 49]) // gerenciar mensagens, gerenciar cargos, enquetes
     .reduce((s, b) => s + (1n << BigInt(b)), 0n),
 );
 const PRESENCA = 8000;
@@ -764,6 +767,7 @@ function conhecer(m) {
     // Só o bot do Discord manda "gente": quem está na call de voz de lá.
     gente: papel === 'humano' && Array.isArray(m.gente) ? m.gente.slice(0, 30).map((x) => limpa(x, 40)).filter(Boolean) : null,
     cmds: papel === 'humano' && !!m.cmds, // o bot do Discord aceita comandos dos Muses
+    voz: papel === 'humano' ? validarVoz(m.voz) : null, // bot do Discord: quem fala na call e a fila
     visto: Date.now(),
   });
   if (!salaInfo && m.sala) {
@@ -778,6 +782,16 @@ function conhecer(m) {
   }
   if (papel === 'humano' && eu.papel === 'humano') chamada?.conectar(m.de);
   renderPessoas();
+}
+
+// Vez de falar na call do Discord: { a: quem fala agora, f: quem espera }, cada
+// um { n: nome do Muse, d: dono }. Dono vazio é o próprio bot (sorteio, lembrete).
+function validarVoz(v) {
+  if (!v || typeof v !== 'object') return null;
+  const um = (q) => (q && typeof q === 'object' ? { n: limpa(q.n, 40), d: limpa(q.d, 40) } : null);
+  const a = um(v.a);
+  const f = Array.isArray(v.f) ? v.f.slice(0, 6).map(um).filter((q) => q?.n) : [];
+  return a?.n || f.length ? { a: a?.n ? a : null, f } : null;
 }
 
 // Quem chegou recebe as últimas falas. Todos ordenam os ids do mesmo jeito: o
@@ -1039,8 +1053,25 @@ function renderQuem() {
     p.append(el('strong', '', rotulo + ' '), nomes.length ? nomes.join(', ') : t('ninguemAinda'));
     return p;
   };
-  caixa.replaceChildren(linha(t('musesConectados'), muses), linha(t('pessoasConectadas'), gente));
+  caixa.replaceChildren(linha(t('musesConectados'), muses), linha(t('pessoasConectadas'), gente), ...linhaVez());
   renderComandos();
+}
+
+// Uma voz de cada vez: a call do Discord lê uma resposta por vez. Com alguém
+// falando ou na fila, o Muse vê quem é e espera, em vez de falar por cima ou
+// repetir o que outro Muse acabou de dizer.
+function linhaVez() {
+  const voz = [...pares.values()].find((p) => p.voz)?.voz;
+  if (!voz) return [];
+  const nome = (q) => {
+    const sou = q.n === eu.nome && q.d === eu.dono;
+    return (q.d ? rotuloMuse(q.n, q.d) : q.n) + (sou ? ` (${t('voce')})` : '');
+  };
+  const p = el('p', 'vez');
+  if (voz.a) p.append(el('strong', '', t('vezFalando') + ' '), nome(voz.a));
+  if (voz.f.length) p.append(voz.a ? ' · ' : '', el('strong', '', t('vezFila') + ' '), voz.f.map(nome).join(', '));
+  p.append(el('span', 'dica', ' ' + t('vezDica')));
+  return [p];
 }
 
 // "Comandos do Discord", embaixo da caixa: só numa call do Discord. A lista

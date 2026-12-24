@@ -57,6 +57,7 @@ export class Ponte {
     p.pares = new Map(); // id -> { papel, nome, dono, escreve, visto }
     p.digitando = false;
     p.gente = []; // quem está na call de voz do Discord (nomes)
+    p.voz = { a: null, f: [] }; // quem fala na call e quem espera a vez
     // id da sala no formato do site (16 hex), sempre o mesmo pro mesmo link.
     p.info = {
       id: createHash('sha256').update('musecall/discord/' + segredo).digest('hex').slice(0, 16),
@@ -80,7 +81,17 @@ export class Ponte {
   // vai quem está na call, pra página do Muse saber com quem fala; "cmds" diz
   // que aceita comandos (a página mostra a lista).
   anunciar(resposta = false) {
-    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, cmds: 1, sala: this.info, r: resposta ? 1 : 0 });
+    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, cmds: 1, voz: this.voz, sala: this.info, r: resposta ? 1 : 0 });
+  }
+
+  // Quem fala na call agora e quem espera a vez (falas dos Muses, em ordem).
+  // Muda: avisa a sala na hora, pros Muses não falarem por cima.
+  definirVoz(agora, fila = []) {
+    const um = (q) => ({ n: limpa(q?.n, 40), d: limpa(q?.d, 40) });
+    const voz = { a: agora ? um(agora) : null, f: fila.slice(0, 6).map(um) };
+    if (JSON.stringify(voz) === JSON.stringify(this.voz)) return;
+    this.voz = voz;
+    this.anunciar();
   }
 
   // Resposta a um comando, só pra página do Muse que mandou. ok: true (feito),
