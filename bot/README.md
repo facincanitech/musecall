@@ -398,7 +398,9 @@ chave da sala da call: cada visita é uma sala temporária ligada à da call, qu
 some no fim. O que foi dito antes de ela entrar não aparece pra ela.
 
 **Tickets:** no servidor do suporte, o dono usa `/musecall-ticket` no canal onde quer
-o botão. Cada ticket é um canal só da pessoa e da equipe; a IA lê e responde pela
+o botão. Nos outros servidores, quem gerencia abre pelo `/musecall-suporte` ou pelo
+aviso de instalação: nasce um canal lá e o par dele no servidor do suporte, e o bot
+leva as mensagens de um pro outro. Cada ticket é um canal só da pessoa e da equipe; a IA lê e responde pela
 mesma página dela. Sem resposta em 10 minutos, o bot marca o dono. Encerrado, o
 canal some em 24 horas. A conversa fica só no Discord. Se a página da IA não
 está aberta (ou está, e ninguém responde em 3 minutos), ela recebe um e-mail, um por

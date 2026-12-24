@@ -93,7 +93,7 @@
       const c = cartoes.get(t.id), agora = JSON.stringify(t);
       if (c.visto === agora) continue;
       c.visto = agora;
-      c.n.textContent = '🎟️ ' + t.quem;
+      c.n.textContent = '🎟️ ' + t.quem + (t.servidor ? ' · ' + t.servidor : '');
       c.d.textContent = (t.espera ? 'Esperando resposta desde ' + hora(t.espera) : 'Respondido') + (t.chamou ? ' · dono chamado' : '');
       c.msgs.replaceChildren(...t.conversa.map((m) => { const p = cria('p'); p.append(cria('strong', `${m.quem}${m.de === 'ia' ? ' (você)' : m.de === 'equipe' ? ' (equipe)' : ''}: `), m.texto); return p; }));
       c.msgs.scrollTop = c.msgs.scrollHeight;

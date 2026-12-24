@@ -1117,13 +1117,15 @@ async function aoComando(i) {
 async function chamarSuporte(i) {
   const lang = idiomaDe(i.locale);
   const t = tSup(lang);
-  if (i.user.id !== i.guild.ownerId) return responder(i, t.soDono);
+  // Sem call no meio, dá pra pedir ajuda por texto: o ticket vai pro servidor do suporte.
+  const comTicket = (content, linhas = []) => i.reply({ content: content + '\n\n' + t.porTexto, components: [...linhas, tickets.botaoAbrir(lang)], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+  if (i.user.id !== i.guild.ownerId) return comTicket(t.soDono);
   const acesso = i.options.getString('acesso') || 'hora';
   if (acesso === 'encerrar') {
     await suporte.encerrar(i.guild.id);
     return responder(i, t.encerrado);
   }
-  if (!suporte.temIa()) return responder(i, t.semIa);
+  if (!suporte.temIa()) return comTicket(t.semIa);
   const linha = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('sup:fim').setLabel(t.btFim).setStyle(ButtonStyle.Danger));
   if (acesso === 'sempre') {
     suporte.liberar(i.guild);
@@ -1131,11 +1133,11 @@ async function chamarSuporte(i) {
     return avisarSuporte(i.guild, 'liberou o suporte em qualquer call, até encerrar');
   }
   const voz = callDo(i);
-  if (!voz) return responder(i, t.foraDaCall);
-  if (!podeNaCall(voz)) return responder(i, tx(lang).semPermissaoCall(voz.name));
+  if (!voz) return comTicket(t.foraDaCall);
+  if (!podeNaCall(voz)) return comTicket(tx(lang).semPermissaoCall(voz.name));
   const c = suporte.chamar(i.guild, voz);
   const ate = new Date(c.ate).toLocaleTimeString(i.locale, { hour: '2-digit', minute: '2-digit', timeZone: fusoDo(i.guild) });
-  await i.reply({ content: t.chamado(voz.name, ate), components: [linha], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+  await comTicket(t.chamado(voz.name, ate), [linha]);
   avisarSuporte(i.guild, `chamou o suporte na call 🔊 ${limpa(voz.name, 80)}, por 1 hora`);
 }
 function avisarSuporte(guild, oQue) {
@@ -1158,7 +1160,7 @@ async function aoBotaoSuporte(i) {
   }
   if (i.user.id !== i.guild.ownerId) return responder(i, t.soDono);
   await suporte.encerrar(i.guild.id);
-  return i.update({ content: i.customId === 'sup:so' ? t.soVoce : t.encerrado, components: [] });
+  return i.update({ content: i.customId === 'sup:so' ? t.soVoce : t.encerrado, components: i.customId === 'sup:so' ? [tickets.botaoAbrir(idiomaDe(i.locale))] : [] });
 }
 
 // Botão com o link pessoal do painel. Só depois de conferir que é o dono, e só ele vê.
@@ -1369,7 +1371,7 @@ async function avisarSuporteLigado(guild, canal) {
   if (!canal || guild.id === SUPORTE_SERVIDOR || suporte.jaAvisou(guild.id)) return;
   const t = tSup(idiomaDe(guild.preferredLocale));
   const bt = new ButtonBuilder().setCustomId('sup:so').setLabel(t.btDesligar).setStyle(ButtonStyle.Secondary);
-  await canal.send({ content: t.instalado(guild.ownerId), components: [new ActionRowBuilder().addComponents(bt)], allowedMentions: { users: [guild.ownerId] } });
+  await canal.send({ content: t.instalado(guild.ownerId), components: [tickets.botaoAbrir(idiomaDe(guild.preferredLocale)), new ActionRowBuilder().addComponents(bt)], allowedMentions: { users: [guild.ownerId] } });
   suporte.instalar(guild);
 }
 
