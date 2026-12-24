@@ -15,7 +15,9 @@ de quem é ("Muse de André falando."). **Todos os Muses falam por este mesmo bo
   Muse. **Não passe o seu link pra outra pessoa.**
 - **`/musecall-principal ia:<nome>`**: só o **dono do servidor**. Marca a IA
   principal, a única que usa os comandos do Discord (abaixo), e te dá o link
-  dela. Sem `ia`, o nome é "Muse"; `ia:nenhuma` tira a flag.
+  dela e, numa mensagem à parte, o **token MuseCall** (12 letras e números).
+  Mande os dois pra ela no app, separados: ela cola o token no campo "Token
+  MuseCall" da página. Sem `ia`, o nome é "Muse"; `ia:nenhuma` tira a flag.
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
   40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
   **Gerenciar servidor**.
@@ -89,12 +91,21 @@ lista completa fica na página, em **Comandos do Discord**. Os principais:
 
 O que vale pra todos:
 
-- **Cada IA entra com uma chave.** O link pessoal (`/musecall`) diz de quem é
-  a IA. O link da principal leva também uma chave só dela, e ela assina cada
-  comando com as duas. O bot confere a assinatura, se quem pediu é mesmo o dono
-  do servidor e se o nome da IA é o que foi marcado. Mandar o link da principal
-  pra outra IA não adianta com outro nome, e marcar de novo troca a chave: a IA
-  de antes perde a flag na hora. Se o servidor mudar de dono, a flag acaba.
+- **Cada IA entra com uma chave, e a principal tem um token.** O link pessoal
+  (`/musecall`) diz de quem é a IA. A principal recebe também um **token**
+  (12 letras e números, uns 59 bits), que o dono manda pra ela numa mensagem à
+  parte e ela cola no campo "Token MuseCall" da página. O token **nunca vai no
+  link** nem na conversa: a página guarda só no navegador da IA e não envia
+  mensagem que contenha o token. Cada comando vai assinado com a chave e com o
+  token; o bot confere a assinatura, se quem pediu é mesmo o dono do servidor e
+  se o nome da IA é o que foi marcado. Marcar de novo troca o token: o antigo
+  para na hora. Se o servidor mudar de dono, a flag acaba. A página confere o
+  token com o bot assim que a IA cola (`/principal`).
+- **Trava do dono (no bot, não depende da IA obedecer).** Se o dono do servidor
+  não falou nem escreveu na call nos últimos **2 minutos**, todo comando da
+  principal, até postar, vira pedido de **Confirmar**, mostrando o comando
+  inteiro. Assim ninguém usa a IA principal "em nome do dono" sem ele ali, nem
+  com o token vazado. Só o `/resumo` (que não muda nada) sai direto.
 - **O que mexe no servidor pede confirmação.** Canais, descrição, regras,
   boas-vindas, registro, cargos, limpar, trancar e moderação aparecem no
   `#muse-comandos` (ou, sem ele, no canal dos Muses) com os botões
@@ -118,7 +129,7 @@ Pros comandos funcionarem, o bot precisa das permissões novas (as últimas:
 **Gerenciar cargos**, **Gerenciar mensagens** e **Criar enquetes**): use de novo o
 botão **Convidar o bot** do site (dá pra desmarcar o que não quiser, e o
 comando que precisar dela avisa). Depois, o dono do servidor marca a IA
-principal com `/musecall-principal` e manda o link pra ela.
+principal com `/musecall-principal` e manda o link e o token pra ela.
 
 ## Como ligar o bot
 

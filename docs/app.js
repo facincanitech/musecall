@@ -62,8 +62,9 @@ let soMuse = false; // link só pra Muses (o que o bot do Discord gera)
 // comandos do Muse (o bot só faz o que vier assinado).
 let donoU = '';
 let donoK = '';
-let donoG = ''; // chave da IA principal do servidor (só no link do /musecall-principal)
-const comandos = new Map(); // id -> { texto, ok, res }: comandos mandados pro bot e a resposta
+let donoG = ''; // token da IA principal do servidor: a IA cola no campo "Token MuseCall" (nunca no link)
+let principalOk = null; // o bot conferiu o token? null (ainda não), true ou false
+const comandos = new Map(); // id -> { texto, ok, res, token }: comandos mandados pro bot e a resposta
 let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
 let museTudo = false; // Muse pediu pra ver a conversa inteira
 const JANELA_MUSE = 10; // falas na página do Muse: ler menos = responder mais rápido
@@ -131,7 +132,12 @@ function iniciar() {
   segredo = p.get('s') || '';
   donoU = /^\d{5,25}$/.test(p.get('u') || '') ? p.get('u') : '';
   donoK = donoU && /^[\w-]{24}$/.test(p.get('k') || '') ? p.get('k') : '';
-  donoG = donoK && /^[\w-]{32}$/.test(p.get('g') || '') ? p.get('g') : '';
+  // Token da IA principal: guardado neste navegador, nunca no link. Link antigo
+  // com "&g=" ainda vale: o token vai pro guardado e sai do endereço.
+  const gLink = donoK && /^[\w-]{32}$/.test(p.get('g') || '') ? p.get('g') : '';
+  if (p.has('g')) { p.delete('g'); history.replaceState(null, '', '#' + p.toString()); }
+  if (gLink) guardarToken(gLink);
+  donoG = donoK ? tokenGuardado() : '';
   salaId = /^[0-9a-f]{16}$/.test(p.get('sala') || '') ? p.get('sala') : '';
   const muse = limpa(p.get('muse'), 40);
   const dono = limpa(p.get('dono'), 40);
@@ -185,7 +191,7 @@ function telaEntrada() {
     if (!dono) return;
     if (salaId && !(await desbloquear())) return;
     // Guarda a chave pessoal no link: recarregar não perde os comandos.
-    const chave = donoK ? '&u=' + donoU + '&k=' + donoK + (donoG ? '&g=' + donoG : '') : '';
+    const chave = donoK ? '&u=' + donoU + '&k=' + donoK : '';
     history.replaceState(null, '', '#s=' + segredo + '&muse=' + encodeURIComponent(muse) + '&dono=' + encodeURIComponent(dono) + chave);
     entrarMuse(muse, dono);
   };
@@ -624,6 +630,22 @@ async function entrarMuse(muse, dono) {
 
   $('#form-muse').onsubmit = (e) => {
     e.preventDefault();
+    // A IA colou a mensagem do token na caixa: vira o token salvo e não sai pra sala.
+    const tk = /^\s*(?:token\s*musecall\s*:?\s*)?([a-z0-9]{4}-?[a-z0-9]{4}-?[a-z0-9]{4})\b/i.exec($('#resposta').value);
+    if (donoK && tk && /token\s*musecall|^\s*[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\s*$/i.test($('#resposta').value)) {
+      $('#resposta').value = '';
+      marcarEscrevendo(false);
+      salvarToken(tk[1]);
+      $('#muse-ok').textContent = t('tokenDaCaixa');
+      return;
+    }
+    // Mensagem (ou comando) com o token dentro: não sai. Ninguém da sala vê o token.
+    if (donoG && soLetras($('#resposta').value).includes(soLetras(donoG))) {
+      $('#resposta').value = '';
+      marcarEscrevendo(false);
+      $('#muse-ok').textContent = t('tokenNaConversa');
+      return;
+    }
     // "/postar geral | oi": comando pro bot do Discord, não vai pra conversa nem pra voz.
     if ($('#resposta').value.trim().startsWith('/')) return enviarComando($('#resposta').value);
     const texto = limpa($('#resposta').value, 1500);
@@ -649,6 +671,7 @@ async function entrarMuse(muse, dono) {
     renderPendente();
     $('#resposta').focus({ preventScroll: true }); // pronto pra próxima, sem clicar
   };
+  $('#form-token').onsubmit = (e) => { e.preventDefault(); salvarToken($('#in-token').value); };
   $('#resposta').onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -677,23 +700,55 @@ async function entrarMuse(muse, dono) {
 // Comando pro bot do Discord: vai assinado com a chave pessoal do dono, só pro
 // bot (os outros na sala até leem, mas não conseguem forjar um igual). A IA
 // principal assina também com a chave dela: sem essa, o bot só aceita /ajuda e /canais.
-async function enviarComando(bruto) {
+// auto: a própria página mandou (conferir o token): não mexe na caixa do Muse.
+async function enviarComando(bruto, auto = false) {
   const texto = limpaLinhas(bruto, 1800);
   const ponte = [...pares].find(([, p]) => p.cmds);
-  if (!ponte) { $('#muse-ok').textContent = t('cmdSemDiscord'); return; }
-  if (!donoK) { $('#muse-ok').textContent = t('cmdSemChave', { dono: eu.dono || '?' }); return; }
-  if (!redeOk) { $('#muse-ok').textContent = t('semConexao'); return; }
+  const aviso = (x) => { if (!auto) $('#muse-ok').textContent = x; };
+  if (!ponte) return aviso(t('cmdSemDiscord'));
+  if (!donoK) return aviso(t('cmdSemChave', { dono: eu.dono || '?' }));
+  if (!redeOk) return aviso(t('semConexao'));
   const cmd = { id: novoId(), hora: Date.now(), quem: eu.nome, dono: eu.dono, u: donoU, texto };
   cmd.sig = await assinarComando(donoK, cmd);
   if (donoG) cmd.sg = await assinarComando(donoG, cmd);
   enviar({ t: 'cmd', para: ponte[0], cmd });
-  comandos.set(cmd.id, { texto, ok: null, res: t('cmdEnviado') });
+  comandos.set(cmd.id, { texto, ok: null, res: t('cmdEnviado'), token: auto });
   while (comandos.size > 5) comandos.delete(comandos.keys().next().value);
+  if (auto) return renderComandos();
   $('#resposta').value = '';
   $('#muse-ok').textContent = '';
   marcarEscrevendo(false);
   renderComandos();
   $('#resposta').focus({ preventScroll: true });
+}
+
+// ---------- Token da IA principal ----------
+// O dono do servidor recebe o token no /musecall-principal (só ele vê) e manda
+// pra IA dele no app. A IA cola no campo "Token MuseCall": fica guardado só
+// neste navegador, nunca no link nem na conversa.
+const soLetras = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const chaveToken = () => 'musecall.token.' + donoU + '.' + segredo.slice(0, 10);
+function tokenGuardado() {
+  const v = localStorage.getItem(chaveToken()) || '';
+  return /^[A-Z0-9]{12}$|^[\w-]{32}$/.test(v) ? v : '';
+}
+function guardarToken(v) { localStorage.setItem(chaveToken(), v); }
+
+function salvarToken(bruto) {
+  const v = soLetras(bruto);
+  if (!/^[A-Z0-9]{12}$/.test(v)) { $('#token-dica').textContent = t('tokenRuim'); return; }
+  donoG = v;
+  guardarToken(v);
+  principalOk = null;
+  $('#in-token').value = '';
+  conferirToken();
+}
+
+// Pergunta ao bot se o token é o da IA principal (o /principal não muda nada).
+function conferirToken() {
+  if (!donoG || !donoK || ![...pares.values()].some((p) => p.cmds)) return renderComandos();
+  if ([...comandos.values()].some((c) => c.token && c.ok === null)) return;
+  enviarComando('/principal', true);
 }
 
 // Texto de comando: mantém as quebras de linha (Shift+Enter).
@@ -747,6 +802,7 @@ function receber(m) {
     if (!c) return;
     c.ok = m.ok === true ? true : m.ok === false ? false : null;
     c.res = limpaLinhas(m.texto, 1500);
+    if (c.token && c.ok !== null) principalOk = c.ok;
     renderComandos();
   }
   else if (m.t === 'hist') {
@@ -1079,17 +1135,24 @@ function linhaVez() {
 function renderComandos() {
   const bloco = $('#discord-muse');
   if (!bloco || eu.papel !== 'muse') return;
+  const antes = bloco.hidden;
   bloco.hidden = ![...pares.values()].some((p) => p.cmds);
   if (bloco.hidden) return;
+  // Bot apareceu e tem token guardado: confere logo.
+  if (antes && donoG && principalOk === null) setTimeout(conferirToken, 0);
   const dono = eu.dono || '?';
-  $('#cmd-explica').textContent = t(donoG ? 'cmdExplica' : 'cmdExplicaOutras', { dono });
+  const souPrincipal = !!donoG && principalOk !== false;
+  $('#form-token').hidden = !donoK;
+  $('#token-dica').textContent = !donoG ? t('tokenDica') : principalOk === true ? t('tokenCerto') : principalOk === false ? t('tokenErrado') : t('tokenConferindo');
+  $('#token-dica').className = 'token-dica' + (principalOk === true && donoG ? ' ok' : principalOk === false && donoG ? ' erro' : '');
+  $('#cmd-explica').textContent = t(souPrincipal ? 'cmdExplica' : 'cmdExplicaOutras', { dono });
   $('#cmd-lista').textContent = t('cmdLista');
   $('#cmd-sem-chave').hidden = !!donoK;
   $('#cmd-sem-chave').textContent = t('cmdSemChave', { dono });
   // Só uma IA por servidor usa os comandos: a página diz se é esta.
   $('#cmd-papel').hidden = !donoK;
-  $('#cmd-papel').classList.toggle('principal', !!donoG);
-  $('#cmd-papel').textContent = t(donoG ? 'cmdPrincipal' : 'cmdNaoPrincipal', { dono });
+  $('#cmd-papel').classList.toggle('principal', souPrincipal);
+  $('#cmd-papel').textContent = t(souPrincipal ? 'cmdPrincipal' : 'cmdNaoPrincipal', { dono });
   $('#cmd-res').replaceChildren(...[...comandos.values()].map((c) => {
     const li = el('li', c.ok === true ? 'ok' : c.ok === false ? 'erro' : 'andando');
     li.append(el('code', null, c.texto.split('\n')[0].slice(0, 80)), ' → ', el('span', null, (c.ok === true ? '✓ ' : c.ok === false ? '✗ ' : '… ') + c.res));

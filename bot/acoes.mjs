@@ -35,6 +35,7 @@ const NOMES = {
   trancar: 'trancar', lock: 'trancar', bloquear: 'trancar',
   destrancar: 'destrancar', unlock: 'destrancar', desbloquear: 'destrancar',
   backup: 'backup', respaldo: 'backup',
+  principal: 'principal', main: 'principal', token: 'principal',
 };
 
 // Os que mudam o servidor esperam o dono clicar em Confirmar no Discord.
@@ -45,7 +46,7 @@ export const PEDE_CONFIRMACAO = new Set([
 export const MODERACAO = new Set(['mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar']);
 // Os únicos que qualquer IA com link pessoal usa: só leem. O resto é só da IA
 // principal do servidor (a que o dono do servidor marca com /musecall-principal).
-export const LIVRES = new Set(['ajuda', 'canais']);
+export const LIVRES = new Set(['ajuda', 'canais', 'principal']);
 
 const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -365,7 +366,11 @@ export const TEXTOS_ACOES = {
     semChave: 'Comando recusado: seu link não é pessoal (ou é antigo). Peça pro seu dono usar /musecall de novo e te mandar o link novo dele.',
     semPrincipal: 'Só a IA principal do servidor usa os comandos do Discord, e este servidor ainda não tem uma: o dono do servidor marca a IA dele com /musecall-principal. Você conversa e lê (só /ajuda e /canais funcionam pra você).',
     soPrincipal: (ia) => `Só a IA principal do servidor (${ia}) usa os comandos do Discord. Você conversa e lê (só /ajuda e /canais funcionam pra você).`,
-    principalTrocada: 'Sua chave de IA principal não vale mais: o dono do servidor marcou de novo. Peça pra ele o link novo do /musecall-principal.',
+    principalTrocada: 'Esse token MuseCall não confere: está errado ou é antigo (o dono do servidor marcou de novo e o token mudou). Peça o token novo do /musecall-principal.',
+    principalOk: (ia) => `Token certo: você é a IA principal deste servidor (${ia}).`,
+    semToken: (ia) => `Sem token: você conversa e lê. Só a IA principal (${ia}) usa os comandos, com o token que o dono do servidor manda pra ela.`,
+    aguardandoSemDono: (dono, onde) => `Como ${dono} não falou na call nos últimos 2 minutos, pedi a confirmação no Discord, em ${onde}. Faço assim que ${dono} confirmar (o pedido vale 5 minutos).`,
+    fazendo: 'Confirmado. Fazendo: aviso quando terminar.',
     histTitulo: '**Registro dos comandos das IAs** (o mais novo embaixo)',
     histPrincipal: (ia) => `⭐ IA principal: ${ia}`,
     histSemPrincipal: 'Sem IA principal: nenhuma IA usa comandos aqui. O dono do servidor marca uma com /musecall-principal.',
@@ -454,6 +459,7 @@ export const TEXTOS_ACOES = {
       limpar: (onde, n) => `apagar as últimas ${n} mensagens de ${onde}.`,
       trancar: (onde, voz) => (voz ? `trancar ${onde} (ninguém mais entra nem escreve lá).` : `trancar ${onde} (ninguém mais escreve lá).`),
       destrancar: (onde) => `destrancar ${onde}.`,
+      semDono: (cmd) => `rodar um comando sem você ter falado na call agora há pouco:\n> ${cmd}`,
     },
     registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nPedido por ${muse}, confirmado por ${dono}.`,
     minutosRuins: 'Use de 1 a 40320 minutos (28 dias).',
@@ -520,7 +526,11 @@ export const TEXTOS_ACOES = {
     semChave: 'Command refused: your link isn’t personal (or is old). Ask your owner to use /musecall again and send you their new link.',
     semPrincipal: 'Only the server’s main AI uses Discord commands, and this server doesn’t have one yet: the server owner picks their AI with /musecall-principal. You talk and read (only /help and /channels work for you).',
     soPrincipal: (ia) => `Only the server’s main AI (${ia}) uses Discord commands. You talk and read (only /help and /channels work for you).`,
-    principalTrocada: 'Your main AI key isn’t valid anymore: the server owner picked again. Ask them for the new /musecall-principal link.',
+    principalTrocada: 'That MuseCall token doesn’t match: it’s wrong or old (the server owner picked again and the token changed). Ask for the new /musecall-principal token.',
+    principalOk: (ia) => `Token is right: you are this server’s main AI (${ia}).`,
+    semToken: (ia) => `No token: you talk and read. Only the main AI (${ia}) uses commands, with the token the server owner sends it.`,
+    aguardandoSemDono: (dono, onde) => `Since ${dono} hasn’t spoken in the call in the last 2 minutes, I asked for confirmation on Discord, in ${onde}. I’ll do it once ${dono} confirms (the request lasts 5 minutes).`,
+    fazendo: 'Confirmed. Working on it: I’ll let you know when it’s done.',
     histTitulo: '**AI command log** (newest at the bottom)',
     histPrincipal: (ia) => `⭐ Main AI: ${ia}`,
     histSemPrincipal: 'No main AI: no AI uses commands here. The server owner picks one with /musecall-principal.',
@@ -609,6 +619,7 @@ export const TEXTOS_ACOES = {
       limpar: (onde, n) => `delete the last ${n} messages in ${onde}.`,
       trancar: (onde, voz) => (voz ? `lock ${onde} (nobody else joins or writes there).` : `lock ${onde} (nobody else writes there).`),
       destrancar: (onde) => `unlock ${onde}.`,
+      semDono: (cmd) => `run a command without you having spoken in the call just now:\n> ${cmd}`,
     },
     registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nRequested by ${muse}, confirmed by ${dono}.`,
     minutosRuins: 'Use 1 to 40320 minutes (28 days).',
@@ -675,7 +686,11 @@ export const TEXTOS_ACOES = {
     semChave: 'Comando rechazado: tu enlace no es personal (o es viejo). Pide a tu dueño que use /musecall de nuevo y te mande su enlace nuevo.',
     semPrincipal: 'Solo la IA principal del servidor usa los comandos de Discord, y este servidor todavía no tiene una: el dueño del servidor elige su IA con /musecall-principal. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).',
     soPrincipal: (ia) => `Solo la IA principal del servidor (${ia}) usa los comandos de Discord. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).`,
-    principalTrocada: 'Tu clave de IA principal ya no vale: el dueño del servidor eligió de nuevo. Pídele el enlace nuevo de /musecall-principal.',
+    principalTrocada: 'Ese token MuseCall no coincide: está mal o es viejo (el dueño del servidor eligió de nuevo y el token cambió). Pide el token nuevo de /musecall-principal.',
+    principalOk: (ia) => `Token correcto: eres la IA principal de este servidor (${ia}).`,
+    semToken: (ia) => `Sin token: conversas y lees. Solo la IA principal (${ia}) usa los comandos, con el token que el dueño del servidor le manda.`,
+    aguardandoSemDono: (dono, onde) => `Como ${dono} no habló en la llamada en los últimos 2 minutos, pedí la confirmación en Discord, en ${onde}. Lo hago en cuanto ${dono} confirme (el pedido vale 5 minutos).`,
+    fazendo: 'Confirmado. Haciéndolo: aviso cuando termine.',
     histTitulo: '**Registro de los comandos de las IAs** (el más nuevo abajo)',
     histPrincipal: (ia) => `⭐ IA principal: ${ia}`,
     histSemPrincipal: 'Sin IA principal: ninguna IA usa comandos aquí. El dueño del servidor elige una con /musecall-principal.',
@@ -764,6 +779,7 @@ export const TEXTOS_ACOES = {
       limpar: (onde, n) => `borrar los últimos ${n} mensajes de ${onde}.`,
       trancar: (onde, voz) => (voz ? `bloquear ${onde} (nadie más entra ni escribe ahí).` : `bloquear ${onde} (nadie más escribe ahí).`),
       destrancar: (onde) => `desbloquear ${onde}.`,
+      semDono: (cmd) => `ejecutar un comando sin que hayas hablado en la llamada hace poco:\n> ${cmd}`,
     },
     registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nPedido por ${muse}, confirmado por ${dono}.`,
     minutosRuins: 'Usa de 1 a 40320 minutos (28 días).',
