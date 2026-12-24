@@ -37,6 +37,7 @@ import { TEXTOS_AVISOS, criarAvisos, tAvisos } from './avisos.mjs';
 import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
 import { criarPainel } from './painel.mjs';
 import { criarPainelDono } from './painel-dono.mjs';
+import { ouvidosDoAmbiente } from './ouvidos.mjs';
 import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
@@ -104,8 +105,8 @@ const planoDo = (gid) => planoDe(servidores[gid], gid, PARCEIROS);
 const full = (gid) => temFull(planoDo(gid));
 const fusoDo = (guild) => servidores[guild.id]?.fuso || fusoPadrao(guild.preferredLocale);
 
-const ouvido = criarOuvido({ conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN, log });
-if (!ouvido) log('sem CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_API_TOKEN: o bot fala na call, mas não transcreve');
+const ouvido = criarOuvido({ servicos: ouvidosDoAmbiente(), log });
+log(ouvido ? 'ouvido, na ordem: ' + ouvido.nomes().join(', ') : 'sem chave de transcrição: o bot fala na call, mas não ouve');
 
 const pontes = new Map(); // id da call -> estado (ver abrir())
 
@@ -432,14 +433,13 @@ function ligarLinha(est, fala, msg, canal = est.texto) {
     .catch((e) => log('ligar a linha falhou', e.message));
 }
 
-// A cota grátis de transcrição acabou: a call precisa saber, senão parece que o
-// Muse travou. Uma vez por call, até a cota virar (meia-noite UTC).
+// Ninguém da fila de transcrição atende: a call precisa saber, senão parece que
+// o Muse travou. Uma vez, até ele voltar a ouvir (o bot tenta de novo sozinho).
 function avisarSurdo(est) {
-  if (!ouvido?.parado()) { est.avisouSurdo = false; return; }
+  if (!ouvido?.surdo()) { est.avisouSurdo = false; return; }
   if (est.avisouSurdo || est.soGuarda || pontes.get(est.voz.id) !== est) return;
   est.avisouSurdo = true;
-  const vira = new Date(); vira.setUTCHours(24, 1, 0, 0);
-  const texto = tAvisos(est.lang).surdo(vira.toLocaleTimeString(est.lang, { hour: '2-digit', minute: '2-digit', timeZone: fusoDo(est.voz.guild) }));
+  const texto = tAvisos(est.lang).surdo;
   log('avisei a call que a transcrição parou', est.voz.id);
   est.texto.send({ content: '🔇 ' + texto, allowedMentions: { parse: [] } }).catch(() => {});
   falar(est, texto);
@@ -743,10 +743,10 @@ async function transcrever(est, uid, pacotes, hora) {
     const t0 = Date.now();
     // Os nomes dos Muses na dica: sem eles, o Whisper escreve "Musérfoles" de mil jeitos.
     const muses = [...new Set(est.ponte.muses().map((p) => p.nome).filter((n) => n && n.toLowerCase() !== 'muse'))].slice(0, 8);
-    let texto = await ouvido.transcrever(pacotes, est.lang, tx(est.lang).dica(nomes, muses.join(', ')));
+    let texto = await ouvido.transcrever(pacotes, est.lang, tx(est.lang).dica(nomes, muses.join(', ')), muses);
     texto = corrigirNomes(corrigirMuse(texto, est.lang), muses);
     // Só tempos, nunca o que foi dito.
-    log('ouvi', (pacotes.length * 0.02).toFixed(1), 's de fala | Whisper em', Date.now() - t0, 'ms |', texto ? 'virou texto' : 'vazio (silêncio/barulho)', '| hoje:', ouvido.minutosHoje(), 'min');
+    log('ouvi', (pacotes.length * 0.02).toFixed(1), 's de fala |', ouvido.motor(), 'em', Date.now() - t0, 'ms |', texto ? 'virou texto' : 'vazio (silêncio/barulho)', '| hoje:', ouvido.minutosHoje(), 'min');
     if (texto && pontes.get(est.voz.id) === est) guardiao.ouvir(est, membro, texto).catch((e) => log('guardião falhou', e.message));
     // Visita do Guardião: o texto só serve pra ele (não vai pra sala nem pro canal).
     if (texto && pontes.get(est.voz.id) === est && !est.soGuarda) {
@@ -1101,6 +1101,18 @@ async function aoBotaoPlano(i) {
   return i.update({ content: t.testeComecou(dataDoPlano(lang, fusoDo(i.guild), s.plano.teste.fim)), components: [] });
 }
 
+// Servidor novo já entra com os 7 dias do Full valendo (uma vez por servidor, e
+// parceiro não precisa). Avisa o dono do prazo e do que pede assinatura depois.
+function testeDeEntrada(guild, canal) {
+  if (planoDo(guild.id).tipo !== 'gratis' || !comecarTeste(servidores[guild.id] ||= {})) return;
+  salvarServidores();
+  log('teste do Full começou na entrada | servidor', guild.id);
+  const lang = idiomaDe(guild.preferredLocale);
+  const fim = dataDoPlano(lang, fusoDo(guild), servidores[guild.id].plano.teste.fim);
+  canal?.send({ content: `<@${guild.ownerId}> ${tp(lang).testeEntrada(fim)}`, allowedMentions: { users: [guild.ownerId] } })
+    .catch((e) => log('aviso do teste falhou', e.message));
+}
+
 // Avisa o dono no #muse-comandos: falta 1 dia pro teste acabar, e quando acaba.
 async function avisarPlanos() {
   for (const guild of client.guilds.cache.values()) {
@@ -1175,6 +1187,8 @@ client.once(Events.ClientReady, async (c) => {
   autoteste(log);
   cmds.vigiarLembretes();
   guardiao.comecar();
+  // Quem entrou com o bot fora do ar também ganha o teste.
+  for (const g of c.guilds.cache.values()) testeDeEntrada(g, g.channels.cache.get(servidores[g.id]?.canais?.comandos));
   avisarPlanos().catch(() => {});
   setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
   try { await c.application.commands.set(comandos()); } catch (e) { log('registrar comandos falhou', e.message); }
@@ -1204,7 +1218,11 @@ client.once(Events.ClientReady, async (c) => {
 // principal (botões). Uma vez por servidor.
 client.on(Events.GuildCreate, (g) => {
   log('entrei no servidor', g.id);
-  canaisDoServidor(g).then(({ comandos }) => receberDono(g, comandos)).catch((e) => log('canais do servidor falharam', e.message));
+canaisDoServidor(g).catch((e) => { log('canais do servidor falharam', e.message); return {}; })
+    .then(async ({ comandos }) => {
+      await receberDono(g, comandos).catch((e) => log('recepção do dono falhou', e.message));
+      testeDeEntrada(g, comandos); // sem canal (falta permissão), o teste vale do mesmo jeito
+    });
 });
 
 const botoesAutonomia = (t) => new ActionRowBuilder().addComponents(

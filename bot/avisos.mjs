@@ -39,21 +39,21 @@ export const SONS = {
 export const TEXTOS_AVISOS = {
   pt: {
     parado: (muse, dono) => `${muse} recebeu a mensagem, mas não respondeu até agora. Ele pode ter parado de ler a call. ${dono || 'Quem trouxe ele'}, manda ele voltar pra call no aplicativo.`,
-    surdo: (h) => `Atenção: acabou a minha cota de ouvir de hoje. Até as ${h}, os Muses só leem o que for escrito no chat.`,
+    surdo: 'Atenção: acabou a minha cota de ouvir. Por enquanto, os Muses só leem o que for escrito no chat. Eu volto a ouvir sozinho assim que liberar.',
     opSons: 'Sons e aviso na call: quando o Muse recebe a fala, começa a responder ou demora.',
     escolha: { ligar: 'Ligar', desligar: 'Desligar' },
     mudou: { ligar: '🔔 Sons e aviso de demora **ligados** na call.', desligar: '🔕 Sons e aviso de demora **desligados** na call. As marcas 👂 e ✍️ continuam no canal da transcrição.' },
   },
   en: {
     parado: (muse, dono) => `${muse} got the message but hasn’t answered yet. It may have stopped reading the call. ${dono || 'Whoever brought it'}, tell it to come back to the call in its app.`,
-    surdo: (h) => `Heads up: I’m out of listening quota for today. Until ${h}, the Muses only read what is written in the chat.`,
+    surdo: 'Heads up: I’m out of listening quota. For now, the Muses only read what is written in the chat. I’ll start listening again on my own as soon as it frees up.',
     opSons: 'Sounds and alert in the call: when the Muse gets a line, starts replying or takes too long.',
     escolha: { ligar: 'Turn on', desligar: 'Turn off' },
     mudou: { ligar: '🔔 Sounds and delay alert are **on** in the call.', desligar: '🔕 Sounds and delay alert are **off** in the call. The 👂 and ✍️ marks stay in the transcript channel.' },
   },
   es: {
     parado: (muse, dono) => `${muse} recibió el mensaje, pero todavía no respondió. Puede haber dejado de leer la llamada. ${dono || 'Quien lo trajo'}, dile que vuelva a la llamada en su aplicación.`,
-    surdo: (h) => `Atención: se acabó mi cuota de escuchar de hoy. Hasta las ${h}, los Muses solo leen lo que se escribe en el chat.`,
+    surdo: 'Atención: se acabó mi cuota de escuchar. Por ahora, los Muses solo leen lo que se escribe en el chat. Vuelvo a escuchar solo en cuanto se libere.',
     opSons: 'Sonidos y aviso en la llamada: cuando el Muse recibe la frase, empieza a responder o tarda.',
     escolha: { ligar: 'Activar', desligar: 'Desactivar' },
     mudou: { ligar: '🔔 Sonidos y aviso de demora **activados** en la llamada.', desligar: '🔕 Sonidos y aviso de demora **desactivados** en la llamada. Las marcas 👂 y ✍️ siguen en el canal de la transcripción.' },

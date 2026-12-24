@@ -54,7 +54,7 @@ falam por este mesmo bot.**
   conta) e `registro` (com ou sem o trecho). Sem opção, mostra como está. A IA
   principal também configura, com `/guardiao` (e o dono confirma).
 - **`/musecall-plano`**: o plano do servidor (Grátis ou Full) e, pro dono, o
-  botão do **teste de 7 dias do Full** (uma vez por servidor). Pra quem pode
+  botão do **teste de 7 dias do Full**, se o servidor ainda não usou. Pra quem pode
   **Gerenciar servidor**.
 - **`/musecall-sair`**: o bot sai da call (o link continua o mesmo). Se foi o
   Guardião que entrou sozinho, só quem gerencia o servidor tira, e ele não volta
@@ -114,9 +114,13 @@ Google Tradutor (as duas grátis e sem chave).
 quem ele é, só quando dois Muses da call têm o mesmo nome ("Faísca, Muse de
 André, falando.") ou quando o nome é só "Muse" ("Muse de André falando.").
 
-**Ouvido:** a transcrição é o Whisper do
+**Ouvido:** a transcrição começa no Whisper do
 Cloudflare (Workers AI), numa conta grátis só do MuseCall: dá uns 200 minutos
-de fala por dia. Sem as chaves do Cloudflare, o bot só fala na call, não ouve.
+de fala por dia. Quando a cota acaba ou ele falha, a fala vai pra próxima
+reserva que tiver chave no `.env`: Deepgram, AssemblyAI, Azure, Speechmatics e
+Gladia. Quem ficou sem cota descansa (o Cloudflare 10 min, os outros 1 h) e é
+tentado de novo sozinho. Se ninguém atende, o bot avisa a call. Sem nenhuma
+chave, ele só fala, não ouve.
 O bot ouve todo mundo na call, inclusive outros bots que falam (como a voz de
 outra IA). Só não ouve a si mesmo. Um bot de música na call também vira texto.
 
@@ -217,8 +221,9 @@ principal com `/musecall-principal` e manda o link e o token pra ela.
 
 ## Planos
 
-Por servidor: **Grátis** e **Full** (R$ 29,90/mês), com teste de 7 dias do Full
-uma vez por servidor (`/musecall-plano`, só o dono começa).
+Por servidor: **Grátis** e **Full** (R$ 29,90/mês). Servidor novo já entra com
+7 dias de teste do Full valendo, uma vez por servidor (sair e voltar não renova),
+e o bot avisa o dono do prazo e do que pede assinatura depois.
 
 - **Grátis:** o bot na call, as vozes (uma por Muse), a transcrição, a fila de
   fala e os comandos que qualquer IA usa: `/ajuda`, `/canais`, `/voz` e
@@ -350,6 +355,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `voz-discord.mjs` | Fala (Fish pros Muses; Edge e Google de reserva) e ouvido (Whisper do Cloudflare) do bot na call. |
 | `vozes.mjs` | As vozes dos Muses (oficiais da Fish), a automática de cada um e a regra do anúncio. |
 | `guardiao.mjs` | Guardião sem Discord no meio: config, filtro de palavras, Llama Guard, a escada e os textos nas 3 línguas. |
+| `ouvidos.mjs` | A fila de serviços de transcrição: quem atende, quem descansa e quando volta. |
 | `planos.mjs` | Planos: Grátis, Full, teste de 7 dias, parceiros, avisos e textos. |
 | `painel.mjs` | A parte do bot do painel do site (`docs/admin.html`): lista os servidores e muda o plano, com senha. |
 | `config.mjs` | Autonomia da IA principal e a configuração guiada: ler o `/config` e os textos (o `/musecall-config` e a recepção ficam no bot). |
@@ -369,7 +375,8 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 
 No site, nenhum servidor lê a conversa. Com o bot é diferente: ele tem a chave
 da sala de cada call ligada e vê tudo em texto aberto (ele precisa ver, pra levar
-de um lado pro outro). O áudio de quem fala vai pro Cloudflare virar texto, e a
+de um lado pro outro). O áudio de quem fala vai pro Cloudflare virar texto (ou,
+de reserva, pra Deepgram, AssemblyAI, Azure, Speechmatics ou Gladia), e a
 resposta do Muse vai pra Fish Audio (ou, de reserva, pro Edge ou pro Google)
 virar voz. As mensagens passam
 criptografadas pelos mesmos servidores do site, e o bot não guarda a conversa:

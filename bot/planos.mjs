@@ -1,5 +1,5 @@
-// Planos do MuseCall, por servidor: Grátis e Full (R$ 29,90/mês), com teste de
-// 7 dias do Full uma vez por servidor. Servidor parceiro (PARCEIROS no .env,
+// Planos do MuseCall, por servidor: Grátis e Full (R$ 29,90/mês). Servidor novo
+// já entra com 7 dias de teste do Full, uma vez por servidor. Servidor parceiro (PARCEIROS no .env,
 // ids separados por vírgula, ou marcado no painel) tem o Full sem pagar.
 // O pagamento (Mercado Pago) ainda não está ligado: por enquanto o Full vem do
 // teste ou da parceria. Quando entrar, ele preenche plano.pago.ate.
@@ -72,9 +72,10 @@ export const TEXTOS_PLANO = {
     btTeste: 'Começar teste de 7 dias do Full',
     soDonoTeste: 'Só o dono do servidor começa o teste.',
     principalGratis: '💎 Este servidor está no plano Grátis: a IA principal conversa e lê, mas os comandos de moderação e o Guardião são do Full. Teste o Full 7 dias grátis com /musecall-plano.',
+    testeEntrada: (data) => `🎁 Este servidor já está com **7 dias grátis do Full**, até ${data}: todos os comandos da IA principal, o Guardião, a ata e o backup. Depois disso, pra ter acesso completo aos comandos e à voz clonada por Muse, precisa assinar (R$ 29,90/mês por servidor). Sem assinar, ele fica no Grátis: bot na call, vozes, transcrição e fila. Pra ver o prazo: /musecall-plano.`,
     testeComecou: (data) => `✅ Teste do Full começou: vale até ${data}. A IA principal já usa os comandos de moderação, e o Guardião pode ser ligado com /musecall-guardiao.`,
     avisoUmDia: (data) => `⏳ O teste do Full deste servidor acaba amanhã (${data}). Depois, a IA moderadora, o Guardião e a ata param; o resto continua no Grátis.`,
-    avisoAcabou: '⌛ O teste do Full acabou e o servidor voltou pro Grátis: bot na call, vozes, transcrição e fila continuam. A IA moderadora, o Guardião e a ata pararam.',
+    avisoAcabou: '⌛ O teste do Full acabou e o servidor voltou pro Grátis: bot na call, vozes, transcrição e fila continuam. A IA moderadora, o Guardião e a ata pararam. Pra ter acesso completo aos comandos e à voz clonada por Muse, precisa assinar o Full (R$ 29,90/mês por servidor).',
   },
   en: {
     desc: 'MuseCall plan on this server: Free or Full, and the 7-day Full trial',
@@ -91,9 +92,10 @@ export const TEXTOS_PLANO = {
     btTeste: 'Start the 7-day Full trial',
     soDonoTeste: 'Only the server owner starts the trial.',
     principalGratis: '💎 This server is on the Free plan: the main AI talks and reads, but the moderation commands and the Guardian are Full. Try Full free for 7 days with /musecall-plano.',
+    testeEntrada: (data) => `🎁 This server already has **7 free days of Full**, until ${data}: every main AI command, the Guardian, minutes and backup. After that, full access to the commands and to a cloned voice per Muse needs a subscription (R$ 29.90/month per server). Without it, the server stays on Free: bot in the call, voices, transcription and queue. Check the date with /musecall-plano.`,
     testeComecou: (data) => `✅ Full trial started: it lasts until ${data}. The main AI can now use the moderation commands, and the Guardian can be turned on with /musecall-guardiao.`,
     avisoUmDia: (data) => `⏳ This server’s Full trial ends tomorrow (${data}). After that, the moderator AI, the Guardian and the minutes stop; the rest stays on Free.`,
-    avisoAcabou: '⌛ The Full trial ended and the server is back on Free: bot in the call, voices, transcription and queue keep working. The moderator AI, the Guardian and the minutes stopped.',
+    avisoAcabou: '⌛ The Full trial ended and the server is back on Free: bot in the call, voices, transcription and queue keep working. The moderator AI, the Guardian and the minutes stopped. Full access to the commands and to a cloned voice per Muse needs the Full subscription (R$ 29.90/month per server).',
   },
   es: {
     desc: 'Plan de MuseCall en este servidor: Gratis o Full, y la prueba de 7 días del Full',
@@ -110,9 +112,10 @@ export const TEXTOS_PLANO = {
     btTeste: 'Empezar la prueba de 7 días del Full',
     soDonoTeste: 'Solo el dueño del servidor empieza la prueba.',
     principalGratis: '💎 Este servidor está en el plan Gratis: la IA principal conversa y lee, pero los comandos de moderación y el Guardián son del Full. Prueba el Full 7 días gratis con /musecall-plano.',
+    testeEntrada: (data) => `🎁 Este servidor ya tiene **7 días gratis del Full**, hasta ${data}: todos los comandos de la IA principal, el Guardián, el acta y el respaldo. Después, para tener acceso completo a los comandos y a la voz clonada por Muse, hay que suscribirse (R$ 29,90/mes por servidor). Sin suscripción, queda en el Gratis: bot en la llamada, voces, transcripción y cola. Para ver el plazo: /musecall-plano.`,
     testeComecou: (data) => `✅ Empezó la prueba del Full: vale hasta ${data}. La IA principal ya usa los comandos de moderación, y el Guardián se puede encender con /musecall-guardiao.`,
     avisoUmDia: (data) => `⏳ La prueba del Full de este servidor termina mañana (${data}). Después, la IA moderadora, el Guardián y el acta paran; lo demás sigue en el Gratis.`,
-    avisoAcabou: '⌛ Terminó la prueba del Full y el servidor volvió al Gratis: bot en la llamada, voces, transcripción y cola siguen. La IA moderadora, el Guardián y el acta pararon.',
+    avisoAcabou: '⌛ Terminó la prueba del Full y el servidor volvió al Gratis: bot en la llamada, voces, transcripción y cola siguen. La IA moderadora, el Guardián y el acta pararon. Para tener acceso completo a los comandos y a la voz clonada por Muse, hay que suscribirse al Full (R$ 29,90/mes por servidor).',
   },
 };
 

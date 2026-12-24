@@ -2,12 +2,13 @@
 // Fala: cada Muse com a sua voz da Fish Audio (modelo grátis, com FISH_API_KEY);
 // o próprio bot e a reserva usam a do Edge e, se ela falhar, a do Google
 // Tradutor. Essas duas não são oficiais e às vezes bloqueiam: uma segura a outra.
-// Ouvido: Whisper do Cloudflare (Workers AI), com a conta grátis do MuseCall.
+// Ouvido: a fila de serviços do ouvidos.mjs (Whisper do Cloudflare primeiro).
 import { spawn } from 'node:child_process';
 import { Readable } from 'node:stream';
 import ffmpeg from 'ffmpeg-static';
 import edge from 'msedge-tts';
 import { pronuncia } from '../docs/voz.js';
+import { criarFila } from './ouvidos.mjs';
 
 const { MsEdgeTTS, OUTPUT_FORMAT } = edge;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -293,76 +294,36 @@ const SILENCIO = Buffer.from([0xf8, 0xff, 0xfe]); // quadro Opus de 20 ms de sil
 // O Whisper inventa frase em silêncio e barulho (veio do treino com vídeos legendados).
 const FANTASMA = /amara\.org|legendas? (pela|por|de)|obrigad[oa] por assistir|inscreva-se|deixe seu like|ative o sininho|subt[ií]tulos (por|realizados)|thanks for watching|subscribe to|like and subscribe|gracias por ver|suscr[ií]bete|^\W*\[.*\]\W*$|^\W*\(.*\)\W*$/i;
 
-// Cota grátis do dia no fim x erro que passa sozinho (tentar de novo resolve).
-const COTA_DO_DIA = /daily free allocation|neurons/i;
-const PASSAGEIRO = /capacity|temporarily|try again|timeout|timed out|overloaded|unavailable|ECONNRESET|fetch failed/i;
-
-export function criarOuvido({ conta, token, log = () => {} }) {
-  if (!conta || !token) return null;
-  const url = `https://api.cloudflare.com/client/v4/accounts/${conta}/ai/run/@cf/openai/whisper-large-v3-turbo`;
-  let paradoAte = 0;
+// servicos: a fila (veja ouvidos.mjs). Sem nenhum, o bot só fala.
+export function criarOuvido({ servicos = [], log = () => {}, ...op }) {
+  if (!servicos.length) return null;
+  const fila = criarFila(servicos, { log, ...op });
   let segundosHoje = 0, dia = new Date().toISOString().slice(0, 10);
 
   return {
-    // pacotes: Opus da call (48 kHz, estéreo). dica: nomes que podem aparecer.
-    async transcrever(pacotes, lang, dica) {
-      if (Date.now() < paradoAte) return '';
-      // Vai o Ogg/Opus direto (o Whisper aceita): 4x menor que WAV e sem gastar
+    // pacotes: Opus da call (48 kHz, estéreo). dica: frase com os nomes que podem
+    // aparecer. nomes: os dos Muses, pra quem aceita lista de palavras.
+    async transcrever(pacotes, lang, dica, nomes = []) {
+      if (fila.parado()) return '';
+      // Vai o Ogg/Opus direto (todos aceitam): 4x menor que WAV e sem gastar
       // a CPU fraca do Render com o FFmpeg. Com 0,5 s de silêncio antes: o VAD do
       // Whisper às vezes cortava o "Muse" do começo da frase (testado).
       const ogg = oggOpus([...Array(25).fill(SILENCIO), ...pacotes]);
       const hoje = new Date().toISOString().slice(0, 10);
       if (hoje !== dia) { log('transcrição: ontem foram', Math.round(segundosHoje / 60), 'min'); dia = hoje; segundosHoje = 0; }
       segundosHoje += pacotes.length * 0.02;
-      const corpo = JSON.stringify({
-        audio: ogg.toString('base64'),
-        language: lang,
-        initial_prompt: dica,
-        // Sem o VAD, silêncio e barulho viravam frase ("Musique", e até a dica
-        // repetida: "Falam com o Muse."). Com ele, saem vazios (testado).
-        vad_filter: true,
-        condition_on_previous_text: false,
-      });
-      // Erro passageiro ("Capacity temporarily exceeded", 5xx, rede) tenta de novo
-      // na hora, pra fala não se perder. Em 24/12/2026 um desses parou a
-      // transcrição até a meia-noite, e o Muse ficou 7 min sem ouvir ninguém.
-      let j = {};
-      for (let tentativa = 1; ; tentativa++) {
-        let r = null, msg;
-        try {
-          r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: corpo, signal: AbortSignal.timeout(30000) });
-          j = await r.json().catch(() => ({}));
-          if (r.ok && j.success) break;
-          msg = (j.errors || []).map((e) => e.message).join('; ') || 'HTTP ' + r.status;
-        } catch (e) {
-          msg = e.message;
-        }
-        // Só a cota grátis do dia acabando ("daily free allocation of 10,000
-        // neurons") para até a virada (meia-noite UTC).
-        if (COTA_DO_DIA.test(msg)) {
-          const amanha = new Date(); amanha.setUTCHours(24, 0, 30, 0);
-          paradoAte = amanha.getTime();
-          log('transcrição parada até a virada do dia (cota do Cloudflare):', msg);
-          throw new Error('Whisper: ' + msg);
-        }
-        const passageiro = !r || r.status === 429 || r.status >= 500 || PASSAGEIRO.test(msg);
-        if (!passageiro || tentativa >= 3) throw new Error('Whisper: ' + msg + (tentativa > 1 ? ` (${tentativa} tentativas)` : ''));
-        log('Whisper ocupado, tentando de novo:', msg);
-        await new Promise((ok) => setTimeout(ok, tentativa * 1200));
-      }
-      const res = j.result || {};
-      const segs = res.segments || [];
-      if (segs.length && segs.every((s) => (s.no_speech_prob ?? 0) > 0.6)) return '';
-      const texto = String(res.text || '').replace(/\s+/g, ' ').trim();
+      const texto = (await fila.ouvir(ogg, lang, { dica, nomes: [...new Set(['Muse', ...nomes])] })).replace(/\s+/g, ' ').trim();
       if (!texto || FANTASMA.test(texto)) return '';
       // O Whisper às vezes devolve a própria dica em vez do que ouviu.
       const so = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-      if (dica && so(dica).includes(so(texto))) return '';
+      if (dica && fila.motor() === 'Cloudflare' && so(dica).includes(so(texto))) return '';
       return texto;
     },
     minutosHoje: () => (dia === new Date().toISOString().slice(0, 10) ? Math.round(segundosHoje / 60) : 0),
-    // Cota grátis do dia acabou: até a virada, nada vira texto.
-    parado: () => Date.now() < paradoAte,
+    parado: fila.parado,
+    surdo: fila.surdo,
+    motor: fila.motor,
+    nomes: fila.nomes,
   };
 }
 
