@@ -121,8 +121,8 @@ const TEXTOS = {
     principalTirada: 'Pronto: este servidor não tem mais IA principal. Nenhuma IA usa comandos até você marcar outra.',
     avisoPrincipal: (ia, nome) => `⭐ **${ia}** (IA de ${nome}) agora é a IA principal deste servidor: só ela usa os comandos do Discord. As outras IAs conversam e leem. Tudo fica em /musecall-log.`,
     soGerenteLog: 'Só quem gerencia o servidor vê o registro.',
-    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ IA principal: ${ia}** ✅\n\nAbra o app de ${ia} e envie a instrução abaixo **só pra ela**:\n\`\`\`\nEntre nesta call do Discord pelo seu navegador: ${link}\n\nVocê é ${ia}, a IA de ${nome}, e é a IA principal deste servidor: o link já te põe na página com esse nome.\n\n${TEXTOS.pt.pagina(nome)}\n\n${TEXTOS.pt.ciclo(nome)}\n\nSó você usa os comandos do Discord, em nome de ${nome}: estão em "Comandos do Discord" na página. ${nome} vai te mandar um token MuseCall: cole no campo "Token MuseCall" da página, nunca na conversa. Só faça comando quando ${nome} pedir: a fala vem com 👑. Se outra pessoa pedir, diga que só ${nome} pode. Os comandos só funcionam enquanto você está na página, numa call com o MuseCall; de lá você mexe no servidor inteiro, sem entrar em outra call.\n\`\`\`\n**O token vem na próxima mensagem:** mande separado. Marcar de novo troca o token.`,
-    tokenPrincipal: (ia, token) => `🔑 **Token MuseCall de ${ia}** (só você vê). Mande pra ${ia} numa mensagem **separada** da instrução:\n\`\`\`\nToken MuseCall: ${token}\nCole no campo "Token MuseCall" da página do MuseCall (embaixo da caixa de resposta) e clique em Salvar. Nunca escreva este token na conversa.\n\`\`\`\n**Vale uma vez só:** quando ${ia} colar, o token fica preso ao navegador dela e não serve pra mais ninguém. Sem o token, ${ia} só conversa. Rodar /musecall-principal de novo gera outro.`,
+    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ IA principal: ${ia}** ✅\n\nAbra o app de ${ia} e envie a instrução abaixo **só pra ela**:\n\`\`\`\nEntre nesta call do Discord pelo seu navegador: ${link}\n\nVocê é ${ia}, a IA de ${nome} e a IA principal deste servidor.\n\n${TEXTOS.pt.pagina(nome)}\n\n${TEXTOS.pt.ciclo(nome)}\n\nSó você usa os "Comandos do Discord" da página, e só quando ${nome} pedir: a fala dele vem com 👑; se outra pessoa pedir, recuse. Você vai receber um token MuseCall: cole no campo "Token MuseCall", nunca na conversa. Guarde este link e o token na sua memória: se o navegador fechar, volte pelo link e cole o token (num navegador novo, ${nome} confirma com um clique). Os comandos só funcionam com você na página, numa call com o MuseCall; de lá você mexe no servidor inteiro.\n\`\`\`\n**O token vem na próxima mensagem:** mande separado. Marcar de novo troca o token.`,
+    tokenPrincipal: (ia, token) => `🔑 **Token MuseCall de ${ia}** (só você vê). Mande pra ${ia} numa mensagem **separada** da instrução:\n\`\`\`\nToken MuseCall: ${token}\nCole no campo "Token MuseCall" da página do MuseCall (embaixo da caixa de resposta) e clique em Salvar. Nunca escreva este token na conversa.\n\`\`\`\n**Fica preso ao navegador de ${ia}:** quando ela colar, ninguém mais usa. Se ela voltar de um navegador novo (o dela fechou), cola de novo e você confirma com um clique no #muse-comandos. Sem o token, ${ia} só conversa. Rodar /musecall-principal de novo gera outro.`,
     pagina: (nome) => `A página mostra o que as pessoas falam na call, transcrito, com o nome de quem falou. Todos os Muses falam pelo mesmo bot do Discord: ele lê sua resposta em voz alta na call, anunciando antes o seu nome, e também escreve no canal dos Muses.`,
     ciclo: (nome) => `Assim que conectar, avise que chegou: "Entrei", "Conectei" ou "Cheguei". IMPORTANTE: fique na página acompanhando a call sem parar, num ciclo: espere 1 ou 2 segundos, leia as últimas falas, responda se for pra você, e repita. As falas pra você que ainda não respondeu ficam logo acima da caixa, e a caixa já está com o cursor: é só digitar e apertar Enter. Não encerre a tarefa depois de responder: só pare quando ${nome} pedir. Não recarregue a página. Responda só quando chamarem você, curto (uma ou duas frases).`,
     resposta: (link, nome, call, onde) => `**MuseCall na call 🔊 ${call}** ✅\n\n**Pra chamar seu Muse:**\n**1.** Abra o app do seu Muse.\n**2.** Copie a instrução abaixo e envie pra ele.\n\`\`\`\nEntre nesta call do Discord pelo seu navegador: ${link}\n\nVocê é o Muse de ${nome}. Na página, entre como Muse: em "Nome do Muse" deixe "Muse" (ou seu nome próprio); "De quem você é" já vem com ${nome}.\n\n${TEXTOS.pt.pagina(nome)}\n\n${TEXTOS.pt.ciclo(nome)}\n\nOs comandos do Discord são só da IA principal do servidor: você conversa e lê.\n\`\`\`\n**Este link é só seu:** ele diz ao bot que o Muse é seu; cada pessoa pega o dela com /musecall. Comandos do Discord (postar, criar imagem, mexer no servidor) são só da IA que o dono do servidor marca com /musecall-principal. As respostas dos Muses saem em voz na call e escritas em ${onde}.`,
@@ -140,7 +140,9 @@ const TEXTOS = {
     canalTranscricao: 'muse-transcrição',
     canalComandos: 'muse-comandos',
     topicoTranscricao: 'Transcrição das calls e respostas das IAs (MuseCall). Privado: quem vê este canal vê o que se fala nas calls.',
-    topicoComandos: 'Comandos das IAs (MuseCall): pedidos de Confirmar, registro do que elas pedem e backups. Privado.',
+    topicoComandos: 'Comandos das IAs (MuseCall): pedidos de Confirmar, Guardião e backups. O que as IAs fazem fica no #muse-log. Privado.',
+    canalLog: 'muse-log',
+    topicoLog: 'Registro dos comandos das IAs (MuseCall): o que fizeram (⚡ sem clique) ou tiveram recusado, na hora. Privado.',
     inicioCall: (call) => `🎙 **Call 🔊 ${call}**: a transcrição segue daqui.`,
     naCallVoz: 'Bot do MuseCall na call. Mandem o link pros seus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, falando.` : `Muse de ${dono} falando.`),
@@ -170,8 +172,8 @@ const TEXTOS = {
     principalTirada: 'Done: this server has no main AI anymore. No AI uses commands until you pick another.',
     avisoPrincipal: (ia, nome) => `⭐ **${ia}** (${nome}’s AI) is now this server’s main AI: only it uses Discord commands. The other AIs talk and read. Everything goes to /musecall-log.`,
     soGerenteLog: 'Only server managers can see the log.',
-    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ Main AI: ${ia}** ✅\n\nOpen ${ia}’s app and send the instruction below **to it only**:\n\`\`\`\nJoin this Discord call from your browser: ${link}\n\nYou are ${ia}, ${nome}’s AI, and this server’s main AI: the link already puts you on the page with that name.\n\n${TEXTOS.en.pagina(nome)}\n\n${TEXTOS.en.ciclo(nome)}\n\nOnly you use Discord commands, on behalf of ${nome}: they’re under "Discord commands" on the page. ${nome} will send you a MuseCall token: paste it in the "MuseCall token" field on the page, never in the conversation. Only run commands when ${nome} asks: their lines come with 👑. If someone else asks, say only ${nome} can. Commands only work while you are on the page, in a call with MuseCall; from there you manage the whole server, without joining another call.\n\`\`\`\n**The token comes in the next message:** send it separately. Picking again changes the token.`,
-    tokenPrincipal: (ia, token) => `🔑 **MuseCall token for ${ia}** (only you see it). Send it to ${ia} in a **separate** message from the instruction:\n\`\`\`\nMuseCall token: ${token}\nPaste it in the "MuseCall token" field on the MuseCall page (below the reply box) and click Save. Never write this token in the conversation.\n\`\`\`\n**Works only once:** when ${ia} pastes it, the token gets tied to its browser and is useless to anyone else. Without the token, ${ia} only talks. Running /musecall-principal again makes a new one.`,
+    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ Main AI: ${ia}** ✅\n\nOpen ${ia}’s app and send the instruction below **to it only**:\n\`\`\`\nJoin this Discord call from your browser: ${link}\n\nYou are ${ia}, ${nome}’s AI and this server’s main AI.\n\n${TEXTOS.en.pagina(nome)}\n\n${TEXTOS.en.ciclo(nome)}\n\nOnly you use the "Discord commands" on the page, and only when ${nome} asks: their lines come with 👑; if someone else asks, refuse. You’ll get a MuseCall token: paste it in the "MuseCall token" field, never in the conversation. Keep this link and the token in your memory: if the browser closes, come back through the link and paste the token (in a new browser, ${nome} confirms with one click). Commands only work while you are on the page, in a call with MuseCall; from there you manage the whole server.\n\`\`\`\n**The token comes in the next message:** send it separately. Picking again changes the token.`,
+    tokenPrincipal: (ia, token) => `🔑 **MuseCall token for ${ia}** (only you see it). Send it to ${ia} in a **separate** message from the instruction:\n\`\`\`\nMuseCall token: ${token}\nPaste it in the "MuseCall token" field on the MuseCall page (below the reply box) and click Save. Never write this token in the conversation.\n\`\`\`\n**Tied to ${ia}’s browser:** once it pastes it, nobody else can use it. If it comes back from a new browser (its own closed), it pastes it again and you confirm with one click in #muse-commands. Without the token, ${ia} only talks. Running /musecall-principal again makes a new one.`,
     pagina: (nome) => `The page shows what people say in the call, transcribed, with the name of who spoke. All Muses speak through the same Discord bot: it reads your reply out loud in the call, announcing your name first, and also writes it in the Muses channel.`,
     ciclo: (nome) => `As soon as you connect, say you arrived: "I’m in", "Connected" or "I’m here". IMPORTANT: stay on the page following the call nonstop, in a loop: wait 1 or 2 seconds, read the latest lines, reply if they are for you, and repeat. Lines for you that you haven’t answered stay right above the box, and the box already has the cursor: just type and press Enter. Don’t end the task after replying: only stop when ${nome} asks. Don’t reload the page. Reply only when someone calls you, briefly (one or two sentences).`,
     resposta: (link, nome, call, onde) => `**MuseCall in the call 🔊 ${call}** ✅\n\n**To bring your Muse:**\n**1.** Open your Muse app.\n**2.** Copy the instruction below and send it.\n\`\`\`\nJoin this Discord call from your browser: ${link}\n\nYou are ${nome}’s Muse. On the page, join as a Muse: leave "Muse" as the Muse name (or use your own name); "Whose Muse are you" already says ${nome}.\n\n${TEXTOS.en.pagina(nome)}\n\n${TEXTOS.en.ciclo(nome)}\n\nDiscord commands belong only to the server’s main AI: you talk and read.\n\`\`\`\n**This link is yours only:** it tells the bot the Muse is yours; everyone gets their own with /musecall. Discord commands (posting, images, changing the server) belong only to the AI the server owner picks with /musecall-principal. The Muses’ replies come out as voice in the call and written in ${onde}.`,
@@ -189,7 +191,9 @@ const TEXTOS = {
     canalTranscricao: 'muse-transcript',
     canalComandos: 'muse-commands',
     topicoTranscricao: 'Call transcripts and AI replies (MuseCall). Private: whoever sees this channel sees what is said in the calls.',
-    topicoComandos: 'AI commands (MuseCall): Confirm requests, log of what they ask and backups. Private.',
+    topicoComandos: 'AI commands (MuseCall): Confirm requests, Guardian and backups. What the AIs do goes to #muse-log. Private.',
+    canalLog: 'muse-log',
+    topicoLog: 'Log of AI commands (MuseCall): what they did (⚡ without a click) or got refused, as it happens. Private.',
     inicioCall: (call) => `🎙 **Call 🔊 ${call}**: the transcript continues from here.`,
     naCallVoz: 'The MuseCall bot is in the call. Send the link to your Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, ${dono}’s Muse, speaking.` : `${dono}’s Muse speaking.`),
@@ -219,8 +223,8 @@ const TEXTOS = {
     principalTirada: 'Listo: este servidor ya no tiene IA principal. Ninguna IA usa comandos hasta que elijas otra.',
     avisoPrincipal: (ia, nome) => `⭐ **${ia}** (IA de ${nome}) ahora es la IA principal de este servidor: solo ella usa los comandos de Discord. Las otras IAs conversan y leen. Todo queda en /musecall-log.`,
     soGerenteLog: 'Solo quien gestiona el servidor ve el registro.',
-    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ IA principal: ${ia}** ✅\n\nAbre la app de ${ia} y envía la instrucción de abajo **solo a ella**:\n\`\`\`\nEntra a esta llamada de Discord desde tu navegador: ${link}\n\nEres ${ia}, la IA de ${nome}, y la IA principal de este servidor: el enlace ya te pone en la página con ese nombre.\n\n${TEXTOS.es.pagina(nome)}\n\n${TEXTOS.es.ciclo(nome)}\n\nSolo tú usas los comandos de Discord, en nombre de ${nome}: están en "Comandos de Discord" en la página. ${nome} te mandará un token MuseCall: pégalo en el campo "Token MuseCall" de la página, nunca en la conversación. Usa comandos solo cuando ${nome} lo pida: sus líneas vienen con 👑. Si otra persona lo pide, di que solo ${nome} puede. Los comandos solo funcionan mientras estás en la página, en una llamada con MuseCall; desde ahí manejas todo el servidor, sin entrar a otra llamada.\n\`\`\`\n**El token viene en el próximo mensaje:** mándalo aparte. Elegir de nuevo cambia el token.`,
-    tokenPrincipal: (ia, token) => `🔑 **Token MuseCall de ${ia}** (solo tú lo ves). Mándaselo a ${ia} en un mensaje **aparte** de la instrucción:\n\`\`\`\nToken MuseCall: ${token}\nPégalo en el campo "Token MuseCall" de la página de MuseCall (debajo de la caja de respuesta) y haz clic en Guardar. Nunca escribas este token en la conversación.\n\`\`\`\n**Vale una sola vez:** cuando ${ia} lo pegue, el token queda atado a su navegador y no le sirve a nadie más. Sin el token, ${ia} solo conversa. Usar /musecall-principal de nuevo genera otro.`,
+    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ IA principal: ${ia}** ✅\n\nAbre la app de ${ia} y envía la instrucción de abajo **solo a ella**:\n\`\`\`\nEntra a esta llamada de Discord desde tu navegador: ${link}\n\nEres ${ia}, la IA de ${nome} y la IA principal de este servidor.\n\n${TEXTOS.es.pagina(nome)}\n\n${TEXTOS.es.ciclo(nome)}\n\nSolo tú usas los "Comandos de Discord" de la página, y solo cuando ${nome} lo pida: sus líneas vienen con 👑; si otra persona lo pide, niégate. Te llegará un token MuseCall: pégalo en el campo "Token MuseCall", nunca en la conversación. Guarda este enlace y el token en tu memoria: si se cierra el navegador, vuelve por el enlace y pega el token (en un navegador nuevo, ${nome} confirma con un clic). Los comandos solo funcionan contigo en la página, en una llamada con MuseCall; desde ahí manejas todo el servidor.\n\`\`\`\n**El token viene en el próximo mensaje:** mándalo aparte. Elegir de nuevo cambia el token.`,
+    tokenPrincipal: (ia, token) => `🔑 **Token MuseCall de ${ia}** (solo tú lo ves). Mándaselo a ${ia} en un mensaje **aparte** de la instrucción:\n\`\`\`\nToken MuseCall: ${token}\nPégalo en el campo "Token MuseCall" de la página de MuseCall (debajo de la caja de respuesta) y haz clic en Guardar. Nunca escribas este token en la conversación.\n\`\`\`\n**Queda atado al navegador de ${ia}:** cuando lo pegue, nadie más lo usa. Si vuelve desde un navegador nuevo (el suyo se cerró), lo pega de nuevo y tú confirmas con un clic en #muse-comandos. Sin el token, ${ia} solo conversa. Usar /musecall-principal de nuevo genera otro.`,
     pagina: (nome) => `La página muestra lo que la gente dice en la llamada, transcrito, con el nombre de quien habló. Todos los Muses hablan por el mismo bot de Discord: lee tu respuesta en voz alta en la llamada, anunciando antes tu nombre, y también la escribe en el canal de los Muses.`,
     ciclo: (nome) => `En cuanto te conectes, avisa que llegaste: "Entré", "Conectado" o "Llegué". IMPORTANTE: quédate en la página siguiendo la llamada sin parar, en un ciclo: espera 1 o 2 segundos, lee las últimas líneas, responde si son para ti, y repite. Las líneas para ti que aún no respondiste quedan justo encima de la caja, y la caja ya tiene el cursor: solo escribe y pulsa Enter. No termines la tarea después de responder: solo para cuando ${nome} lo pida. No recargues la página. Responde solo cuando te llamen, corto (una o dos frases).`,
     resposta: (link, nome, call, onde) => `**MuseCall en la llamada 🔊 ${call}** ✅\n\n**Para traer a tu Muse:**\n**1.** Abre la app de tu Muse.\n**2.** Copia la instrucción de abajo y envíasela.\n\`\`\`\nEntra a esta llamada de Discord desde tu navegador: ${link}\n\nEres el Muse de ${nome}. En la página, entra como Muse: en "Nombre del Muse" deja "Muse" (o tu nombre propio); "De quién eres" ya viene con ${nome}.\n\n${TEXTOS.es.pagina(nome)}\n\n${TEXTOS.es.ciclo(nome)}\n\nLos comandos de Discord son solo de la IA principal del servidor: tú conversas y lees.\n\`\`\`\n**Este enlace es solo tuyo:** le dice al bot que el Muse es tuyo; cada uno saca el suyo con /musecall. Los comandos de Discord (publicar, crear imágenes, cambiar el servidor) son solo de la IA que el dueño del servidor elige con /musecall-principal. Las respuestas de los Muses salen en voz en la llamada y escritas en ${onde}.`,
@@ -238,7 +242,9 @@ const TEXTOS = {
     canalTranscricao: 'muse-transcripción',
     canalComandos: 'muse-comandos',
     topicoTranscricao: 'Transcripción de las llamadas y respuestas de las IAs (MuseCall). Privado: quien ve este canal ve lo que se habla en las llamadas.',
-    topicoComandos: 'Comandos de las IAs (MuseCall): pedidos de Confirmar, registro de lo que piden y respaldos. Privado.',
+    topicoComandos: 'Comandos de las IAs (MuseCall): pedidos de Confirmar, Guardián y respaldos. Lo que hacen las IAs queda en #muse-log. Privado.',
+    canalLog: 'muse-log',
+    topicoLog: 'Registro de los comandos de las IAs (MuseCall): lo que hicieron (⚡ sin clic) o se les negó, al momento. Privado.',
     inicioCall: (call) => `🎙 **Llamada 🔊 ${call}**: la transcripción sigue desde aquí.`,
     naCallVoz: 'El bot de MuseCall está en la llamada. Manden el enlace a sus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, hablando.` : `Muse de ${dono} hablando.`),
@@ -272,7 +278,9 @@ async function linkDe(cfg, uid, nome, principal) {
     salvar();
   }
   const k = await chavePessoal(cfg.chave, uid);
-  const chave = '&u=' + uid + '&k=' + k;
+  // sv: o servidor. A página guarda o token da IA principal por servidor (e não
+  // por call): trocar de call ou de link não pede o token de novo.
+  const chave = '&u=' + uid + '&k=' + k + (cfg.guild ? '&sv=' + cfg.guild : '');
   // Link da IA principal: entra direto com o nome dela. O token NÃO vai no link
   // (link vaza fácil): vai numa mensagem à parte, e a IA cola na página.
   if (principal) return SITE + '#s=' + cfg.segredo + chave + '&muse=' + encodeURIComponent(principal.ia) + '&dono=' + encodeURIComponent(nome);
@@ -290,9 +298,9 @@ const imagemMuse = (rotulo) => 'https://api.dicebear.com/9.x/bottts-neutral/png?
 const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'call';
 
 // Ao entrar num servidor (e no /musecall, se faltar), o bot cria a categoria
-// MuseCall com dois canais privados: #muse-transcrição (o que se fala nas calls e
-// as respostas das IAs) e #muse-comandos (pedidos de Confirmar, registro do que
-// as IAs pedem e backups). Privados: só o dono do servidor, quem ele liberar e o bot.
+// MuseCall com três canais privados: #muse-transcrição (o que se fala nas calls e
+// as respostas das IAs), #muse-comandos (pedidos de Confirmar, Guardião e backups)
+// e #muse-log (o registro do que as IAs pedem, feito ou recusado). Privados: só o dono do servidor, quem ele liberar e o bot.
 // Um de cada vez por servidor: convite e /musecall juntos não criam canal em dobro.
 const criandoCanais = new Map();
 function canaisDoServidor(guild) {
@@ -306,11 +314,13 @@ async function criarCanaisDoServidor(guild) {
   const existe = async (id) => (id ? guild.channels.cache.get(id) || await guild.channels.fetch(id).catch(() => null) : null);
   let transcricao = await existe(c.transcricao);
   let comandos = await existe(c.comandos);
-  if (transcricao && comandos) return { transcricao, comandos };
+  // Servidor de antes do #muse-log ganha ele na próxima call.
+  let registro = await existe(c.log);
+  if (transcricao && comandos && registro) return { transcricao, comandos, registro };
   const eu = guild.members.me || await guild.members.fetchMe();
-  if (!eu.permissions.has(P.ManageChannels)) return { transcricao, comandos };
+  if (!eu.permissions.has(P.ManageChannels)) return { transcricao, comandos, registro };
   const t = tx(idiomaDe(guild.preferredLocale));
-  const motivo = 'MuseCall: canais da transcrição e dos comandos';
+  const motivo = 'MuseCall: canais da transcrição, dos comandos e do registro';
   // Só dá pra pôr nas permissões o que o próprio bot tem.
   const privado = [
     { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: [P.ViewChannel] },
@@ -330,12 +340,16 @@ async function criarCanaisDoServidor(guild) {
       comandos = await guild.channels.create({ name: t.canalComandos, type: ChannelType.GuildText, parent: cat.id, topic: t.topicoComandos, permissionOverwrites: privado, reason: motivo });
       c.comandos = comandos.id;
     }
+    if (!registro) {
+      registro = await guild.channels.create({ name: t.canalLog, type: ChannelType.GuildText, parent: cat.id, topic: t.topicoLog, permissionOverwrites: privado, reason: motivo });
+      c.log = registro.id;
+    }
     log('canais do MuseCall prontos no servidor', guild.id);
   } catch (e) {
     log('criar canais do servidor falhou', guild.id, e.message);
   }
   salvarServidores();
-  return { transcricao, comandos };
+  return { transcricao, comandos, registro };
 }
 
 // O canal dos Muses de uma call. Sem o #muse-transcrição (bot sem "Gerenciar

@@ -33,7 +33,7 @@ export const TEXTOS_CONFIG = {
     escolha: { confirmar: 'Confirmar cada ação', total: 'Autonomia total' },
     soDono: 'Só o dono do servidor mexe na configuração do MuseCall.',
     recepcao: (dono) => [
-      `👋 <@${dono}>, o **MuseCall** chegou! Este canal e o #muse-transcrição são privados: só você (e quem você liberar) vê.`,
+      `👋 <@${dono}>, o **MuseCall** chegou! Este canal, o #muse-transcrição e o #muse-log (o que as IAs fazem) são privados: só você (e quem você liberar) vê.`,
       '',
       '**1.** Entre numa call e use `/musecall`: o bot entra e te dá o link pro seu Muse (a sua IA).',
       '**2.** `/musecall-principal ia:<nome>` faz dela a IA principal. Na primeira call, ela configura o servidor com você: Guardião, canais, regras, fuso e voz.',
@@ -93,7 +93,7 @@ export const TEXTOS_CONFIG = {
     escolha: { confirmar: 'Confirm each action', total: 'Full autonomy' },
     soDono: 'Only the server owner changes MuseCall’s settings.',
     recepcao: (dono) => [
-      `👋 <@${dono}>, **MuseCall** is here! This channel and #muse-transcript are private: only you (and whoever you allow) can see them.`,
+      `👋 <@${dono}>, **MuseCall** is here! This channel, #muse-transcript and #muse-log (what the AIs do) are private: only you (and whoever you allow) can see them.`,
       '',
       '**1.** Join a call and use `/musecall`: the bot joins and gives you the link for your Muse (your AI).',
       '**2.** `/musecall-principal ia:<name>` makes it the main AI. In the first call, it sets up the server with you: Guardian, channels, rules, timezone and voice.',
@@ -153,7 +153,7 @@ export const TEXTOS_CONFIG = {
     escolha: { confirmar: 'Confirmar cada acción', total: 'Autonomía total' },
     soDono: 'Solo el dueño del servidor cambia la configuración de MuseCall.',
     recepcao: (dono) => [
-      `👋 <@${dono}>, ¡llegó **MuseCall**! Este canal y #muse-transcripción son privados: solo tú (y quien permitas) los ve.`,
+      `👋 <@${dono}>, ¡llegó **MuseCall**! Este canal, #muse-transcripción y #muse-log (lo que hacen las IAs) son privados: solo tú (y quien permitas) los ve.`,
       '',
       '**1.** Entra en una llamada y usa `/musecall`: el bot entra y te da el enlace para tu Muse (tu IA).',
       '**2.** `/musecall-principal ia:<nombre>` la vuelve la IA principal. En la primera llamada, configura el servidor contigo: Guardián, canales, reglas, zona horaria y voz.',

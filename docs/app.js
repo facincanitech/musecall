@@ -63,6 +63,7 @@ let soMuse = false; // link só pra Muses (o que o bot do Discord gera)
 let donoU = '';
 let donoK = '';
 let donoG = ''; // token da IA principal do servidor: a IA cola no campo "Token MuseCall" (nunca no link)
+let servidorId = ''; // id do servidor do Discord (link do bot): o token fica guardado por servidor
 let principalOk = null; // o bot conferiu o token? null (ainda não), true ou false
 const comandos = new Map(); // id -> { texto, ok, res, token }: comandos mandados pro bot e a resposta
 let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
@@ -133,6 +134,8 @@ function iniciar() {
   segredo = p.get('s') || '';
   donoU = /^\d{5,25}$/.test(p.get('u') || '') ? p.get('u') : '';
   donoK = donoU && /^[\w-]{24}$/.test(p.get('k') || '') ? p.get('k') : '';
+  servidorId = /^\d{5,25}$/.test(p.get('sv') || '') ? p.get('sv') : '';
+  migrarToken();
   // Token da IA principal: guardado neste navegador, nunca no link. Link antigo
   // com "&g=" ainda vale: o token vai pro guardado e sai do endereço.
   const gLink = donoK && /^[\w-]{32}$/.test(p.get('g') || '') ? p.get('g') : '';
@@ -755,7 +758,9 @@ async function enviarComando(bruto, auto = false) {
 // pra IA dele no app. A IA cola no campo "Token MuseCall": fica guardado só
 // neste navegador, nunca no link nem na conversa.
 const soLetras = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const chaveToken = () => 'musecall.token.' + donoU + '.' + segredo.slice(0, 10);
+// Por servidor (sv= no link): outra call ou link novo do mesmo servidor acha o
+// token. Link sem sv= (antigo): pela sala, como antes.
+const chaveToken = () => 'musecall.token.' + donoU + '.' + (servidorId || segredo.slice(0, 10));
 function tokenGuardado() {
   const v = localStorage.getItem(chaveToken()) || '';
   return /^[A-Z0-9]{12}$|^[\w-]{32}$/.test(v) ? v : '';
@@ -765,7 +770,17 @@ function guardarToken(v) { localStorage.setItem(chaveToken(), v); }
 // A chave deste navegador (ECDSA), presa ao token: a secreta nunca sai daqui.
 // O mesmo token colado de novo usa a mesma chave (senão o bot acharia que é
 // outro navegador); token novo, chave nova.
-const chaveAparelho = () => 'musecall.aparelho.' + donoU + '.' + segredo.slice(0, 10);
+const chaveAparelho = () => 'musecall.aparelho.' + donoU + '.' + (servidorId || segredo.slice(0, 10));
+// O que ficou guardado pela sala (antes do sv=) passa pro servidor.
+function migrarToken() {
+  if (!donoU || !servidorId) return;
+  for (const tipo of ['token', 'aparelho']) {
+    const velha = 'musecall.' + tipo + '.' + donoU + '.' + segredo.slice(0, 10);
+    const nova = 'musecall.' + tipo + '.' + donoU + '.' + servidorId;
+    const v = localStorage.getItem(velha);
+    if (v && !localStorage.getItem(nova)) localStorage.setItem(nova, v);
+  }
+}
 function aparelho() {
   try {
     const ap = JSON.parse(localStorage.getItem(chaveAparelho()) || 'null');

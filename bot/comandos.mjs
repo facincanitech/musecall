@@ -57,6 +57,12 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const id = servidores[guild.id]?.canais?.comandos;
     return (id && guild.channels.cache.get(id)) || null;
   };
+  // O #muse-log: o registro do que as IAs pedem. Sem ele (servidor de antes dele,
+  // ou apagado), vai pro #muse-comandos, como antes.
+  const canalLog = (guild) => {
+    const id = servidores[guild.id]?.canais?.log;
+    return (id && guild.channels.cache.get(id)) || canalComandos(guild);
+  };
 
   async function assinaturaOk(cfg, cmd) {
     if (!cfg.chave || !/^\d{5,25}$/.test(cmd.u || '') || typeof cmd.sig !== 'string') return false;
@@ -107,6 +113,47 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     return true;
   }
 
+  // Navegador novo da IA principal (o dela fechou, ou ela voltou de outro
+  // aparelho): token certo e chave nova. O dono confirma uma vez no Discord e o
+  // token passa pra este navegador; até lá, nada muda. Token vazado sozinho não
+  // serve: sem o clique do dono, ninguém vira a principal.
+  async function navegadorNovoOk(guild, cmd) {
+    const pr = principalDe(guild);
+    if (!pr?.pk || typeof cmd.pk !== 'string' || !/^[\w-]{80,100}$/.test(cmd.pk) || cmd.pk === pr.pk || typeof cmd.sk !== 'string') return false;
+    if (!igual(cmd.sk, await assinarAtivacao(pr.token, cmd, cmd.pk))) return false;
+    return typeof cmd.sa === 'string' && await conferirAparelho(cmd.pk, cmd, cmd.sa);
+  }
+
+  const trocas = new Map(); // id do servidor -> { pk, id do pedido }: um pedido por navegador novo
+  async function pedirNavegadorNovo(ctx, dica) {
+    const { guild, a, cmd, de, dono, est, rotulo } = ctx;
+    const pr = principalDe(guild);
+    const aviso = a.aguardandoNavegador(dono.displayName, nomeCanal(canalComandos(guild) || est.texto));
+    const ja = trocas.get(guild.id);
+    if (ja && ja.pk === cmd.pk && pedidos.has(ja.id)) {
+      // A página recarregou: o mesmo pedido, e a resposta vai pra página nova.
+      Object.assign(pedidos.get(ja.id), { de, cmdId: cmd.id });
+      return est.ponte.responder(de, cmd.id, null, aviso);
+    }
+    const token = pr.token;
+    const acao = a.acao.navegadorNovo(pr.ia);
+    auditar(est, rotulo, 'principal', 'aguardando', acao);
+    const id = await pedirConfirmacao(ctx, {
+      acao,
+      fazer: () => {
+        const agora = principalDe(guild);
+        if (!agora || agora.token !== token) throw new Error(a.principalTrocada);
+        agora.pk = cmd.pk;
+        agora.ativada = Date.now();
+        trocas.delete(guild.id);
+        historico(guild.id, { ia: agora.ia, c: 'principal', st: 'ativada' });
+        log('IA principal num navegador novo (o dono confirmou) | servidor', guild.id);
+        return a.principalAtivada(agora.ia) + dica;
+      },
+    }, aviso);
+    trocas.set(guild.id, { pk: cmd.pk, id });
+  }
+
   // Token da IA principal: 12 letras e números (sem I, L, O, 0 e 1, que se
   // confundem), uns 59 bits. Vai pro dono numa mensagem só dele, e a IA cola na
   // página: nunca fica no link.
@@ -140,15 +187,15 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
 
   // Todo comando de IA: no diário (quem, qual, como acabou; nunca o texto) e no
   // histórico do servidor (com a primeira linha da resposta do bot).
-  // No Discord, o registro vai pro #muse-comandos: o que foi feito ou recusado na
-  // hora. O que pede confirmação já aparece lá no próprio pedido (que muda pra
-  // ✅, ❌ ou ⌛), e /ajuda e /canais aceitos não enchem o canal.
+  // No Discord, o registro vai pro #muse-log: o que foi feito ou recusado na
+  // hora. O que pede confirmação já aparece no próprio pedido no #muse-comandos
+  // (que muda pra ✅, ❌ ou ⌛), e /ajuda e /canais aceitos não enchem o canal.
   function auditar(est, quem, nome, st, res = '', { postar = true } = {}) {
     log(`comando /${nome} | ${quem} | call ${est.voz.id} | ${st}`);
     const r = limpa(String(res || '').split('\n')[0], 100);
     historico(est.voz.guild.id, { ia: limpa(quem, 80), c: nome, st, r });
     if (!postar || ['aguardando', 'confirmado', 'cancelado', 'expirou'].includes(st) || (st === 'ok' && LIVRES.has(nome))) return;
-    canalComandos(est.voz.guild)?.send({ content: `${SIMBOLO[st] || '·'} **${limpa(quem, 80)}** /${nome}${r ? ' → ' + r : ''}`.slice(0, 2000), allowedMentions: { parse: [] } })
+    canalLog(est.voz.guild)?.send({ content: `${SIMBOLO[st] || '·'} **${limpa(quem, 80)}** /${nome}${r ? ' → ' + r : ''}`.slice(0, 2000), allowedMentions: { parse: [] } })
       .catch((e) => log('registro no canal de comandos falhou', e.message));
   }
 
@@ -766,11 +813,11 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   const tipoDoCanal = (c) => Object.keys(TIPO_CANAL).find((k) => TIPO_CANAL[k](c));
 
   // O que o MuseCall usa não se apaga por comando: a categoria MuseCall, o
-  // #muse-transcrição e o #muse-comandos ('musecall'), e a call e o canal dos
+  // #muse-transcrição, o #muse-comandos e o #muse-log ('musecall'), e a call e o canal dos
   // Muses de toda call com o bot agora ('emUso').
   function protegido(guild, id) {
     const c = servidores[guild.id]?.canais || {};
-    if ([c.categoria, c.transcricao, c.comandos].includes(id)) return 'musecall';
+    if ([c.categoria, c.transcricao, c.comandos, c.log].includes(id)) return 'musecall';
     for (const e of pontes.values()) {
       if (e.voz?.guild.id === guild.id && (e.voz.id === id || e.texto?.id === id)) return 'emUso';
     }
@@ -1122,7 +1169,10 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       const dica = !full(guild.id) ? a.dicaPlano : servidores[guild.id]?.configPronta ? '' : tc(est.lang).dica;
       if (como === 'ativar' && await ativarPrincipal(guild, cmd)) return resp(true, a.principalAtivada(principalDe(guild).ia) + dica);
       if (como === 'ok') return resp(true, a.principalOk(principalDe(guild).ia) + dica); // a página confere a cada vez que abre: não enche o histórico
-      auditar(est, rotulo, nome, 'recusado', porQue());
+      if (como === 'usado' && await navegadorNovoOk(guild, cmd)) return pedirNavegadorNovo({ est, a, guild, dono, rotulo, cmd, de, nome: 'principal' }, dica);
+      // Token velho (o dono marcou de novo e a página ainda tinha o antigo guardado):
+      // vai só pro histórico, sem um ✗ no #muse-comandos a cada página aberta.
+      auditar(est, rotulo, nome, 'recusado', porQue(), { postar: como !== 'velha' });
       return resp(false, porQue());
     }
     if (!LIVRES.has(c.nome) && como !== 'ok') return recusar(porQue());
@@ -1171,7 +1221,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     return resp(r.ok, r.texto);
   }
 
-  // Com autonomia total: faz na hora, registra (⚡ no #muse-comandos e no
+  // Com autonomia total: faz na hora, registra (⚡ no #muse-log e no
   // /musecall-log) e responde. O que o Discord segura (renomear canal, umas 2 a
   // cada 10 min) avisa a IA e responde de novo quando terminar.
   async function fazerJa(ctx, { acao, fazer }, resp) {
@@ -1217,6 +1267,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     }, 5 * 60 * 1000);
     pedidos.set(id, p);
     est.ponte.responder(de, cmd.id, null, aviso || a.aguardando(dono.displayName, nomeCanal(onde)));
+    return id;
   }
 
   // Registro da moderação: no canal escolhido com /registro. Sem ele, o próprio

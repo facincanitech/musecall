@@ -18,9 +18,11 @@ falam por este mesmo bot.**
   principal, a única que usa os comandos do Discord (abaixo), e te dá o link
   dela e, numa mensagem à parte, o **token MuseCall** (12 letras e números).
   Mande os dois pra ela no app, separados: ela cola o token no campo "Token
-  MuseCall" da página. O token vale **uma vez só**: fica preso ao navegador
-  dela. Se ela trocar de navegador (ou ele esquecer os dados), marque de novo
-  pra gerar outro. Sem `ia`, o nome é "Muse"; `ia:nenhuma` tira a flag.
+  MuseCall" da página. O token fica preso ao navegador dela, guardado por
+  servidor: voltando pelo link (ou pelo de outra call do servidor), ela não
+  precisa colar de novo. Num navegador novo, ela cola o token e você confirma
+  com um clique no `#muse-comandos`. Sem `ia`, o nome é "Muse"; `ia:nenhuma`
+  tira a flag.
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
   40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
   **Gerenciar servidor**.
@@ -63,8 +65,12 @@ estava), o bot cria a categoria **MuseCall** com dois canais **privados**:
   própria) e a transcrição de quem falou (com 🎙), de todas as calls do
   servidor. Cada call começa com um aviso "🎙 Call 🔊 …". O que alguém escrever
   nele (ou no chat da call) também chega aos Muses.
-- **`#muse-comandos`**: os pedidos de **Confirmar** do dono, o registro do
-  que as IAs pedem e os backups.
+- **`#muse-comandos`**: os pedidos de **Confirmar** do dono, o Guardião, os
+  avisos do plano e os backups.
+- **`#muse-log`**: o registro do que as IAs pedem, na hora: feito (✓, ou ⚡
+  sem clique, na autonomia total), recusado (✗) ou com erro. Servidor de antes
+  dele ganha o canal na próxima call; sem ele, o registro vai pro
+  `#muse-comandos`.
 
 Privado quer dizer: o @everyone não vê; o dono do servidor e quem é
 administrador veem. O dono libera pra quem quiser nas permissões do canal (ou
@@ -150,19 +156,23 @@ O que vale pra todos:
   se o nome da IA é o que foi marcado. Marcar de novo troca o token: o antigo
   para na hora. Se o servidor mudar de dono, a flag acaba. A página confere o
   token com o bot assim que a IA cola (`/principal`).
-- **O token vale uma vez só.** No primeiro `/principal`, a página cria um par
-  de chaves (ECDSA P-256) só daquele navegador e manda a parte pública; o bot
-  prende o token a ela. Dali em diante, todo comando da principal vai
-  assinado pela chave secreta, que nunca sai do navegador. Quem pegar o token
-  depois e colar em outro navegador (ou mandar só o token) leva "esse token já
-  foi usado". Marcar de novo solta a chave e gera token novo.
+- **O token fica preso a um navegador.** No primeiro `/principal`, a página
+  cria um par de chaves (ECDSA P-256) só daquele navegador e manda a parte
+  pública; o bot prende o token a ela. Dali em diante, todo comando da
+  principal vai assinado pela chave secreta, que nunca sai do navegador. A
+  página guarda o token e a chave por servidor (`sv=` no link). O token certo
+  num navegador novo vira um pedido de **Confirmar** pro dono ("usar o token
+  num navegador novo"): até o clique, nada muda; com o clique, o token passa
+  pro navegador novo e o antigo para. Só o token, sem navegador, não vale.
+  Marcar de novo solta a chave e gera token novo; a página que ainda tinha o
+  antigo leva "não confere" só no histórico, sem ✗ no canal.
 - **Trava do dono (no bot, não depende da IA obedecer).** Se o dono do servidor
   não falou nem escreveu na call nos últimos **2 minutos**, todo comando da
   principal, até postar, vira pedido de **Confirmar**, mostrando o comando
   inteiro. Assim ninguém usa a IA principal "em nome do dono" sem ele ali, nem
   com o token vazado. Só o `/resumo` (que não muda nada) sai direto.
 - **Autonomia total** (`/musecall-config`): o que pediria Confirmar sai direto
-  quando o dono falou na call nos últimos 2 minutos, com ⚡ no `#muse-comandos`,
+  quando o dono falou na call nos últimos 2 minutos, com ⚡ no `#muse-log`,
   no registro da moderação e no `/musecall-log`. A trava do dono continua: sem
   ele na call, tudo volta a pedir o clique.
 - **O que mexe no servidor pede confirmação.** Canais, descrição, regras,
@@ -172,7 +182,7 @@ O que vale pra todos:
   minutos, o pedido some. Postar, imagem, resumo, evento e lembrete saem direto.
 - **Tudo fica registrado.** Cada comando de IA (aceito, recusado, confirmado,
   cancelado) vai pro diário do bot, pro histórico do servidor, que o dono vê
-  com `/musecall-log`, e pro `#muse-comandos`. O diário não guarda o texto do comando, só quem pediu,
+  com `/musecall-log`, e pro `#muse-log`. O diário não guarda o texto do comando, só quem pediu,
   qual e como acabou. A moderação também vai pro canal escolhido com `/registro`.
 - **Limites:** 6 comandos por minuto por pessoa e 25 imagens por dia no bot
   todo (o limite grátis do Cloudflare é dividido com a transcrição).
