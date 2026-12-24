@@ -3,7 +3,7 @@
 // responde. Assim dá pra testar sem bot nem token. Fala o mesmo protocolo da
 // página (docs/app.js): "oi" de presença, "hist" pra quem chega, "fala" e "msg".
 import { createHash } from 'node:crypto';
-import { Sala, novoId } from '../docs/sala.js';
+import { Sala, assinarFala, novoId } from '../docs/sala.js';
 
 const PRESENCA = 8000; // igual ao site
 const VIVO = 25000; // pessoa sem "oi" por 25 s = saiu
@@ -29,13 +29,18 @@ export function rotuloMuse(nome, dono, lang = 'pt') {
   return generico(nome) ? de : `${nome} (${de})`;
 }
 
+// Igual ao validarItem da página (docs/app.js): a assinatura da fala do dono
+// (cg) é feita aqui e conferida lá, sobre os mesmos campos. 👑 sai de todo nome:
+// só a página da IA principal põe, e só na fala assinada.
 function validarItem(i) {
   if (!i || typeof i.id !== 'string' || i.id.length > 40) return null;
   const tipo = i.tipo === 'muse' ? 'muse' : 'humano';
   const texto = limpa(i.texto, 2000);
-  const quem = limpa(i.quem, 40);
+  const quem = limpa(typeof i.quem === 'string' ? i.quem.replace(/👑/gu, '') : '', 40);
   if (!texto || !quem) return null;
-  return { id: i.id, tipo, quem, dono: tipo === 'muse' ? limpa(i.dono, 40) : '', texto, hora: Number.isFinite(i.hora) ? i.hora : Date.now() };
+  const item = { id: i.id, tipo, quem, dono: tipo === 'muse' ? limpa(i.dono, 40) : '', texto, hora: Number.isFinite(i.hora) ? i.hora : Date.now() };
+  if (tipo === 'humano' && typeof i.cg === 'string' && i.cg.length <= 64) item.cg = i.cg;
+  return item;
 }
 
 export class Ponte {
@@ -111,10 +116,14 @@ export class Ponte {
     }
   }
 
-  // Alguém escreveu no canal do Discord.
-  falaDiscord(quem, texto, hora = Date.now()) {
+  // Alguém falou ou escreveu na call do Discord. chefe: é o dono do servidor (o
+  // bot sabe pelo id): a fala vai assinada com a chave da IA principal, que o
+  // bot entrega em chaveChefe().
+  async falaDiscord(quem, texto, hora = Date.now(), chefe = false) {
     const item = validarItem({ id: novoId(), tipo: 'humano', quem, texto, hora });
     if (!item) return null;
+    const chave = chefe && this.chaveChefe?.();
+    if (chave) item.cg = await assinarFala(chave, item);
     this.guardar(item);
     this.enviar({ t: 'fala', item });
     return item;

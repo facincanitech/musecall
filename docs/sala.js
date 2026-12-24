@@ -71,6 +71,13 @@ export function assinarComando(chave, c) {
   return hmac(chave, ['musecall/cmd', c.id, c.hora, c.quem, c.dono, c.u, c.texto].join('\n'));
 }
 
+// Fala do dono do servidor do Discord: o bot assina com a chave da IA principal
+// (o bot sabe quem falou pelo id da conta). Só a página dela confere e põe 👑 no
+// nome, então trocar o apelido pra "Arthur" não engana a IA.
+export function assinarFala(chave, i) {
+  return hmac(chave, ['musecall/chefe', i.id, i.hora, i.quem, i.texto].join('\n'));
+}
+
 export class Sala {
   // aoMsg(objeto) a cada mensagem nova; aoRede(n) com quantos canais estão de pé.
   // canais: quais usar (os testes desligam um pra simular rede bloqueada).

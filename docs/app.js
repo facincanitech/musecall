@@ -3,7 +3,7 @@
 // Muse: lê a transcrição e escreve na caixa dele. O site etiqueta quem falou.
 // Salas abertas aparecem numa lista pública; fechadas aparecem, mas pedem senha.
 import { t, mudarIdioma, aplicarTextos, langVoz, idioma } from './lang.js';
-import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, assinarComando, LOBBY } from './sala.js';
+import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, assinarComando, assinarFala, LOBBY } from './sala.js';
 import { Chamada } from './chamada.js';
 import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse } from './voz.js';
 
@@ -827,13 +827,16 @@ function varrer() {
   for (const [id, p] of pares) if (agora - p.visto > (p.papel === 'muse' ? VIVO_MUSE : VIVO)) esquecer(id);
 }
 
+// Igual ao validarItem do bot (bot/ponte.mjs): a fala do dono do servidor vem
+// assinada (cg) sobre estes campos. 👑 sai de todo nome: só volta na fala que
+// a IA principal confere (conferirChefe), então apelido com 👑 não engana.
 function validarItem(i) {
   if (!i || typeof i.id !== 'string' || i.id.length > 40) return null;
   const tipo = i.tipo === 'muse' ? 'muse' : 'humano';
   const texto = limpa(i.texto, 2000);
-  const quem = limpa(i.quem, 40);
+  const quem = limpa(typeof i.quem === 'string' ? i.quem.replace(/👑/gu, '') : '', 40);
   if (!texto || !quem) return null;
-  return {
+  const item = {
     id: i.id,
     tipo,
     quem,
@@ -841,6 +844,16 @@ function validarItem(i) {
     texto,
     hora: Number.isFinite(i.hora) ? i.hora : Date.now(),
   };
+  if (tipo === 'humano' && typeof i.cg === 'string' && i.cg.length <= 64) item.cg = i.cg;
+  return item;
+}
+
+// Só a IA principal tem a chave que confere a fala do dono do servidor: aí o
+// nome dele ganha 👑, e ela sabe que o pedido de comando é dele mesmo.
+async function conferirChefe(item) {
+  if (item.cg !== await assinarFala(donoG, item)) return;
+  item.chefe = true;
+  renderConversa();
 }
 
 function lembrarFora(texto, tts) {
@@ -852,6 +865,7 @@ function novoItem(bruto, aoVivo) {
   const item = validarItem(bruto);
   if (!item || itens.has(item.id)) return;
   itens.set(item.id, item);
+  if (item.cg && donoG) conferirChefe(item);
   if (itens.size > 400) {
     const velho = itens.keys().next().value;
     itens.delete(velho);
@@ -1044,7 +1058,7 @@ function renderComandos() {
   // Só uma IA por servidor usa os comandos: a página diz se é esta.
   $('#cmd-papel').hidden = !donoK;
   $('#cmd-papel').classList.toggle('principal', !!donoG);
-  $('#cmd-papel').textContent = t(donoG ? 'cmdPrincipal' : 'cmdNaoPrincipal');
+  $('#cmd-papel').textContent = t(donoG ? 'cmdPrincipal' : 'cmdNaoPrincipal', { dono });
   $('#cmd-res').replaceChildren(...[...comandos.values()].map((c) => {
     const li = el('li', c.ok === true ? 'ok' : c.ok === false ? 'erro' : 'andando');
     li.append(el('code', null, c.texto.split('\n')[0].slice(0, 80)), ' → ', el('span', null, (c.ok === true ? '✓ ' : c.ok === false ? '✗ ' : '… ') + c.res));
@@ -1119,7 +1133,7 @@ function renderConversa() {
   ordem.forEach((i, k) => {
     if (k === novoEm) linhas.push(el('li', 'sep', t('novo')));
     const li = el('li', i.tipo);
-    const quem = i.tipo === 'muse' ? rotuloMuse(i.quem, i.dono) : i.quem;
+    const quem = i.tipo === 'muse' ? rotuloMuse(i.quem, i.dono) : i.quem + (i.chefe ? ' 👑' : '');
     li.append(el('span', 'hora', hora(i.hora) + ' '), el('span', 'quem', quem + ':'), ' ', el('span', 'texto', i.texto));
     if (praMim(i)) {
       li.classList.add('pra-mim');
@@ -1151,7 +1165,7 @@ function renderPendente() {
     .sort((a, b) => chegadas.get(a.id) - chegadas.get(b.id))
     .slice(-3);
   // Só mexe na tela quando muda (isto roda a cada 3 s).
-  const chave = idioma + '|' + pede.map((i) => i.id).join();
+  const chave = idioma + '|' + pede.map((i) => i.id + (i.chefe ? '👑' : '')).join();
   if (chave === box.dataset.chave) return;
   box.dataset.chave = chave;
   box.hidden = !pede.length;
@@ -1159,7 +1173,7 @@ function renderPendente() {
     ...(pede.length ? [el('strong', null, t('praVoceAgora'))] : []),
     ...pede.map((i) => {
       const p = el('p', null);
-      p.append(el('span', 'autor', i.quem + ':'), ' ', el('span', 'texto', i.texto));
+      p.append(el('span', 'autor', i.quem + (i.chefe ? ' 👑' : '') + ':'), ' ', el('span', 'texto', i.texto));
       return p;
     }),
   );
