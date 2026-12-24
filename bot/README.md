@@ -28,11 +28,12 @@ falam por este mesmo bot.**
   **Gerenciar servidor**.
 - **`/musecall-config`**: o que está configurado no servidor (autonomia, Guardião,
   fuso, registro, boas-vindas, regras). Com `autonomia:` o dono escolhe
-  **Confirmar cada ação** (o padrão) ou **Autonomia total**: com ele na call
+  **Confirmar cada ação** (o padrão), **Autonomia parcial** (a IA cuida da call,
+  até sem ele: só desconecta e chama ele no que for grave) ou **Autonomia total**: com ele na call
   (falou nos últimos 2 minutos), a IA principal faz o que ele pedir sem o clique,
   até apagar e expulsar; sem ele na call, ainda pede o clique. Só o dono do servidor.
   Quando o bot entra num servidor, ele posta uma recepção no `#muse-comandos`
-  com os mesmos dois botões.
+  com os mesmos três botões.
 - **`/musecall-voz voz:<nome>`**: escolhe a voz do **seu** Muse na call, quando
   quiser (vale a partir da próxima fala). Comece a digitar e o Discord mostra a
   lista: vozes masculinas e femininas, a "Automática" (uma diferente pra cada
@@ -140,7 +141,7 @@ lista completa fica na página, em **Comandos do Discord**. Os principais:
 | `/mutar`, `/desmutar`, `/mover`, `/castigo`, `/expulsar` | Moderação, com registro. |
 | `/cargo pessoa \| cargo`, `/tirarcargo pessoa \| cargo` | Dá ou tira um cargo. O bot só mexe em cargo **abaixo do cargo dele**: suba o cargo do MuseCall na lista de cargos do servidor. |
 | `/limpar canal \| quantas` | Apaga as últimas mensagens (1 a 100; as de mais de 14 dias o Discord não deixa). |
-| `/config`, `/config autonomia total\|confirmar`, `/config pronto` | A configuração guiada: o que está setado e o que falta, com o comando de cada item. Na primeira call como principal, o `/principal` pede pra IA configurar o servidor com o dono, até o `/config pronto`. Dar autonomia total sempre espera o clique do dono; voltar pro clique vale na hora. |
+| `/config`, `/config autonomia confirmar\|parcial\|total`, `/config pronto` | A configuração guiada: o que está setado e o que falta, com o comando de cada item. Na primeira call como principal, o `/principal` pede pra IA configurar o servidor com o dono, até o `/config pronto`. Dar autonomia total sempre espera o clique do dono; voltar pro clique vale na hora. |
 | `/trancar canal`, `/destrancar canal` | Ninguém mais escreve (ou entra, na call); destrancar volta as permissões como estavam. |
 | `/apagarcanal`, `/apagarcall`, `/apagarcategoria`, `/apagarevento`, `/apagarcargo` | Apaga (não tem volta). Também vale `/apagar canal nome`, `/apagar evento nome` etc. O pedido diz quem cai da call e quantos canais ficam sem categoria. Não apaga a categoria MuseCall, o `#muse-transcrição`, o `#muse-comandos`, nem a call (e o canal dos Muses) em uso; cargo, só abaixo do cargo do bot. Evento: com "Gerenciar eventos", ou "Criar eventos" nos que o bot criou. |
 | `/enquete canal \| pergunta \| opção \| opção` | Enquete do próprio Discord, aberta por 24 h (2 a 10 opções). |
@@ -176,6 +177,11 @@ O que vale pra todos:
   principal, até postar, vira pedido de **Confirmar**, mostrando o comando
   inteiro. Assim ninguém usa a IA principal "em nome do dono" sem ele ali, nem
   com o token vazado. Só o `/resumo` (que não muda nada) sai direto.
+- **Autonomia parcial** (`/musecall-config`): a IA principal usa `/desconectar`
+  sozinha, até sem o dono na call. O bot segura: só na call onde ela está, com
+  motivo, nunca o dono nem quem modera, e até 5 a cada 10 minutos; fora disso,
+  vira pedido de Confirmar. `/avisar` (em qualquer nível) chama o dono no
+  `#muse-comandos` e no privado, sem punir ninguém. Todo o resto espera o clique.
 - **Autonomia total** (`/musecall-config`): o que pediria Confirmar sai direto
   quando o dono falou na call nos últimos 2 minutos, com ⚡ no `#muse-log`,
   no registro da moderação e no `/musecall-log`. A trava do dono continua: sem

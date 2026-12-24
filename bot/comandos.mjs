@@ -18,11 +18,11 @@ import {
 } from 'discord.js';
 import { assinarAtivacao, assinarComando, chavePessoal, conferirAparelho, novoId } from '../docs/sala.js';
 import {
-  DESLIGAR, LIGAR, LIVRES, MODERACAO, PEDE_CONFIRMACAO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
+  DESLIGAR, LIGAR, LIVRES, MODERACAO, PEDE_CONFIRMACAO, SEM_DONO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
   escolherEvento, escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
   lerApagar, quebrarRegras, ta,
 } from './acoes.mjs';
-import { lerConfig, tc } from './config.mjs';
+import { AUTONOMIAS, PARCIAL, lerConfig, tc } from './config.mjs';
 import { TEXTOS_GUARDIAO, falta as faltaGuardiao } from './guardiao.mjs';
 import { limpa, rotuloMuse } from './ponte.mjs';
 import { EDGE, opcoesDeVoz } from './vozes.mjs';
@@ -351,9 +351,9 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   // ---------- Configuração (autonomia e a configuração guiada) ----------
 
   // 'total' só se o dono escolheu; sem escolha, cada ação espera o clique.
-  const autonomiaDe = (gid) => (servidores[gid]?.autonomia === 'total' ? 'total' : 'confirmar');
+  const autonomiaDe = (gid) => (AUTONOMIAS.includes(servidores[gid]?.autonomia) ? servidores[gid].autonomia : 'confirmar');
   function mudarAutonomia(gid, valor) {
-    serv(gid).autonomia = valor === 'total' ? 'total' : 'confirmar';
+    serv(gid).autonomia = AUTONOMIAS.includes(valor) ? valor : 'confirmar';
     salvarServidores();
     log('autonomia da IA principal | servidor', gid, '|', serv(gid).autonomia);
   }
@@ -397,7 +397,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   }
 
   // /config: ver, marcar a configuração inicial como feita e a autonomia. Dar
-  // autonomia total sempre espera o clique do dono, até com autonomia total
+  // autonomia parcial ou total sempre espera o clique do dono, até com autonomia total
   // (a IA não se dá poder sozinha); voltar pro clique vale na hora.
   FAZ.config = async ({ args, guild, lang, cmd }) => {
     const t = tc(lang);
@@ -415,7 +415,8 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       mudarAutonomia(guild.id, 'confirmar');
       return { ok: true, texto: t.confirmarOk };
     }
-    return { confirmar: { acao: t.acaoTotal, sempre: true, fazer: () => { mudarAutonomia(guild.id, 'total'); return t.totalOk; } } };
+    const total = r.valor === 'total';
+    return { confirmar: { acao: total ? t.acaoTotal : t.acaoParcial, sempre: true, fazer: () => { mudarAutonomia(guild.id, r.valor); return (total ? t.totalOk : t.parcialOk) + t.nivelIa[r.valor]; } } };
   };
 
   // /plano: o plano do servidor (Grátis ou Full) e o que dá pra fazer. Livre.
@@ -624,6 +625,52 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       if (!c.permissionsFor(guild.members.me)?.has([P.MoveMembers, P.ViewChannel, P.Connect])) return { ok: false, texto: a.botNaoPode(nomeCanal(c)) };
     }
     return { confirmar: { acao: a.acao.mover(membro.displayName, nomeCanal(para)), fazer: () => membro.voice.setChannel(para, ctx.motivo) } };
+  };
+
+  // Quantas vezes a IA agiu sozinha nos últimos 10 min: ninguém enrola ela pra
+  // esvaziar a call nem pra encher o dono de mensagem.
+  const sozinhas = new Map(); // 'o quê|servidor' -> horas
+  const recentes = (k) => (sozinhas.get(k) || []).filter((h) => Date.now() - h < 10 * 60000);
+  const contar = (k) => sozinhas.set(k, [...recentes(k), Date.now()]);
+  const MAX_SOZINHA = 5;
+
+  // Tira da call (a pessoa pode voltar). Na autonomia parcial a IA faz sozinha,
+  // mas só na call onde ela está, com motivo, nunca com quem modera, e até 5 a
+  // cada 10 min. Fora disso, espera o clique do dono.
+  FAZ.desconectar = async (ctx) => {
+    const { args, a, dono, guild, est } = ctx;
+    const { membro, r } = await alvoModeracao(ctx);
+    if (r) return r;
+    const call = membro.voice.channel;
+    if (!call) return { ok: false, texto: a.foraDaCall(membro.displayName) };
+    if (!call.permissionsFor(dono)?.has(P.MoveMembers)) return { ok: false, texto: a.donoNaoPode(dono.displayName, nomeCanal(call)) };
+    if (!call.permissionsFor(guild.members.me)?.has(P.MoveMembers)) return { ok: false, texto: a.botNaoPode(nomeCanal(call)) };
+    const motivo = limpa(args.slice(1).join(' | '), 300);
+    const k = 'desconectar|' + guild.id;
+    const modera = membro.id === guild.ownerId || [P.Administrator, P.ManageGuild, P.ModerateMembers, P.KickMembers, P.BanMembers, P.MoveMembers].some((x) => membro.permissions.has(x));
+    const podeSozinha = call.id === est.voz.id && !modera && recentes(k).length < MAX_SOZINHA;
+    if (autonomiaDe(guild.id) === 'parcial' && podeSozinha && !motivo) return { ok: false, texto: a.precisaMotivo };
+    return {
+      confirmar: {
+        acao: a.acao.desconectar(membro.displayName, motivo), podeSozinha, contar: () => contar(k),
+        fazer: () => membro.voice.disconnect((motivo ? motivo + ' · ' : '') + ctx.motivo),
+      },
+    };
+  };
+
+  // Chama o dono pra ver algo grave: no #muse-comandos e no privado dele. Não
+  // pune ninguém. O texto vai como a IA escreveu, sem marcar mais ninguém.
+  FAZ.avisar = async (ctx) => {
+    const { args, a, dono, guild, est, rotulo } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.avisar };
+    const k = 'avisar|' + guild.id;
+    if (recentes(k).length >= MAX_SOZINHA) return { ok: false, texto: a.muitosAvisos };
+    const o = { content: a.avisoDono(dono.id, limpa(args[0], 80), limpa(rotulo, 80), limpa(args.slice(1).join(' | '), 1000)).slice(0, 2000), allowedMentions: { users: [dono.id] } };
+    // Sem o #muse-comandos (privado), só no privado: o canal da call todo mundo vê.
+    const foi = await Promise.all([canalComandos(guild)?.send(o), dono.send(o)].map((p) => Promise.resolve(p).then((x) => !!x, () => false)));
+    if (!foi.includes(true)) return { ok: false, texto: a.naoAvisei };
+    contar(k);
+    return { ok: true, texto: a.avisei(dono.displayName) };
   };
 
   FAZ.castigo = async (ctx) => {
@@ -1166,7 +1213,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     if (c.nome === 'principal') {
       // Configuração inicial ainda não feita: a resposta chama a IA pra fazer
       // com o dono (é a primeira call dela como principal).
-      const dica = !full(guild.id) ? a.dicaPlano : servidores[guild.id]?.configPronta ? '' : tc(est.lang).dica;
+      const dica = !full(guild.id) ? a.dicaPlano : tc(est.lang).nivelIa[autonomiaDe(guild.id)] + (servidores[guild.id]?.configPronta ? '' : tc(est.lang).dica);
       if (como === 'ativar' && await ativarPrincipal(guild, cmd)) return resp(true, a.principalAtivada(principalDe(guild).ia) + dica);
       if (como === 'ok') return resp(true, a.principalOk(principalDe(guild).ia) + dica); // a página confere a cada vez que abre: não enche o histórico
       if (como === 'usado' && await navegadorNovoOk(guild, cmd)) return pedirNavegadorNovo({ est, a, guild, dono, rotulo, cmd, de, nome: 'principal' }, dica);
@@ -1188,7 +1235,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     // clicar em Confirmar. Ninguém usa a IA principal "em nome dele" sem ele ali.
     const leSo = c.nome === 'resumo' && !c.args[0]; // resumo só pra IA: não muda nada
     const donoAqui = Date.now() - (est.falaDono || 0) < DONO_RECENTE;
-    if (!LIVRES.has(c.nome) && !leSo && !PEDE_CONFIRMACAO.has(c.nome) && !donoAqui) {
+    if (!LIVRES.has(c.nome) && !SEM_DONO.has(c.nome) && !leSo && !PEDE_CONFIRMACAO.has(c.nome) && !donoAqui) {
       const acao = a.acao.semDono(limpa(cmd.texto, 300));
       auditar(est, rotulo, nome, 'aguardando', acao);
       return pedirConfirmacao(ctx, {
@@ -1212,7 +1259,13 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     if (r.confirmar) {
       // Autonomia total (o dono escolheu): com ele na call, faz sem o clique.
       // Sem ele na call, ou no que é "sempre" (dar autonomia), espera o clique.
-      if (autonomiaDe(guild.id) === 'total' && donoAqui && !r.confirmar.sempre) return fazerJa(ctx, r.confirmar, resp);
+      const nivel = autonomiaDe(guild.id);
+      if (nivel === 'total' && donoAqui && !r.confirmar.sempre) return fazerJa(ctx, r.confirmar, resp);
+      // Parcial: só o que está em PARCIAL, e dentro dos limites do comando.
+      if (nivel === 'parcial' && PARCIAL.has(c.nome) && r.confirmar.podeSozinha) {
+        r.confirmar.contar();
+        return fazerJa(ctx, r.confirmar, resp);
+      }
       auditar(est, rotulo, nome, 'aguardando', r.confirmar.acao);
       return pedirConfirmacao(ctx, r.confirmar);
     }
@@ -1221,12 +1274,12 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     return resp(r.ok, r.texto);
   }
 
-  // Com autonomia total: faz na hora, registra (⚡ no #muse-log e no
+  // Com autonomia (total, ou parcial no que ela deixa): faz na hora, registra (⚡ no #muse-log e no
   // /musecall-log) e responde. O que o Discord segura (renomear canal, umas 2 a
   // cada 10 min) avisa a IA e responde de novo quando terminar.
   async function fazerJa(ctx, { acao, fazer }, resp) {
     const { est, a, rotulo, nome, dono } = ctx;
-    const p = { est, nome, rotulo, acao, donoNome: dono.displayName, auto: true };
+    const p = { est, nome, rotulo, acao, donoNome: dono.displayName, auto: autonomiaDe(est.voz.guild.id) };
     const pronto = (t) => {
       const texto = typeof t === 'string' ? t : a.feito(acao.split('\n')[0]);
       auditar(est, rotulo, nome, 'auto', texto);
@@ -1280,7 +1333,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const id = servidores[guild.id]?.registro;
     const canal = id ? guild.channels.cache.get(id) : (!canalComandos(guild) && MODERACAO.has(p.nome) ? p.est.texto : null);
     if (!canal) return;
-    const linha = p.auto ? tc(p.est.lang).registroAuto(p.acao, p.rotulo) : a.registroLinha(p.acao, p.rotulo, p.donoNome);
+    const linha = p.auto ? tc(p.est.lang).registroAuto(p.acao, p.rotulo, p.auto) : a.registroLinha(p.acao, p.rotulo, p.donoNome);
     await canal.send({ content: linha.slice(0, 2000), allowedMentions: { parse: [] } })
       .catch((e) => log('registro falhou', e.message));
   }

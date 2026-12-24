@@ -1187,6 +1187,7 @@ client.on(Events.GuildCreate, (g) => {
 
 const botoesAutonomia = (t) => new ActionRowBuilder().addComponents(
   new ButtonBuilder().setCustomId('cfg:aut:confirmar').setLabel(t.escolha.confirmar).setStyle(ButtonStyle.Success),
+  new ButtonBuilder().setCustomId('cfg:aut:parcial').setLabel(t.escolha.parcial).setStyle(ButtonStyle.Primary),
   new ButtonBuilder().setCustomId('cfg:aut:total').setLabel(t.escolha.total).setStyle(ButtonStyle.Danger),
 );
 
