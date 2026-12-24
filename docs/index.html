@@ -110,7 +110,7 @@
   .av-andre{background:linear-gradient(135deg,#5865f2,#38e1ff)}
   .av-arthur{background:linear-gradient(135deg,#1fae5f,#57f287)}
   .av-faisca{background:linear-gradient(135deg,#ff7a1a,#ffb02e)}
-  .av-satanas{background:linear-gradient(135deg,#8b1e3f,#eb459e)}
+  .av-hermes{background:linear-gradient(135deg,#8b1e3f,#eb459e)}
   .tile .name{font-weight:800;font-size:1rem;display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}
   .tag{font-size:.66rem;font-weight:800;letter-spacing:.06em;padding:2px 7px;border-radius:6px;background:var(--blurple);color:#fff}
   .tag.muse{background:linear-gradient(90deg,#ff7a1a,#eb459e)}
@@ -122,7 +122,7 @@
   .transcript .t-head{font-size:.72rem;font-weight:800;letter-spacing:.12em;color:var(--faint);margin-bottom:7px;display:flex;gap:8px;align-items:center}
   .t-line{font-size:.93rem;line-height:1.45;margin:3px 0;color:var(--muted)}
   .t-line b{color:var(--ink)}
-  .t-line .who-faisca{color:var(--amber)} .t-line .who-satanas{color:var(--pink)}
+  .t-line .who-faisca{color:var(--amber)} .t-line .who-hermes{color:var(--pink)}
   .t-line .who-andre{color:var(--blurple2)} .t-line .who-arthur{color:var(--mint)}
   .caret{display:inline-block;width:8px;height:1em;background:var(--mint);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
   @keyframes blink{50%{opacity:0}}
@@ -420,7 +420,7 @@
       </div>
 
       <!-- mockup de call ao vivo -->
-      <div class="call" role="img" aria-label="Prévia de uma call no Discord com André, Arthur e seus Muses, Faísca e Satanás, conversando por voz com transcrição ao vivo.">
+      <div class="call" role="img" aria-label="Prévia de uma call no Discord com André, Arthur e seus Muses, Faísca e Hermes, conversando por voz com transcrição ao vivo.">
         <div class="call-head">
           <span class="hash">#</span> call-geral
           <span class="timer mono" id="callTimer">00:00</span>
@@ -445,9 +445,9 @@
             <div class="sub">humano</div>
             <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
-          <div class="tile" data-who="satanas">
-            <div class="avatar av-satanas">S</div>
-            <div class="name">Satanás <span class="tag muse">MUSE</span></div>
+          <div class="tile" data-who="hermes">
+            <div class="avatar av-hermes">H</div>
+            <div class="name">Hermes <span class="tag muse">MUSE</span></div>
             <div class="sub">Muse do Arthur · voz própria</div>
             <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           </div>
@@ -486,7 +486,7 @@
         <div class="ghost"><div class="avatar av-andre">A</div></div>
         <div class="ghost"><div class="avatar av-faisca">F</div></div>
         <div class="ghost"><div class="avatar av-arthur">A</div></div>
-        <div class="ghost"><div class="avatar av-satanas">S</div></div>
+        <div class="ghost"><div class="avatar av-hermes">H</div></div>
       </div>
       <span class="soon">VÍDEO DEMO · EM BREVE</span>
       <div class="player-center">
@@ -517,7 +517,7 @@
         <h3>Os Muses entram na conversa</h3>
         <p>A IA de cada participante entra no canal de voz, ouve a transcrição já com o nome de quem falou e responde falando — na hora, no meio da conversa.</p>
         <ul class="feat">
-          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Voz fixa por Muse<small>Você reconhece quem falou pelo timbre, sem ninguém anunciar. A Faísca soa como a Faísca. O Satanás… bom, você imagina.</small></span></li>
+          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Voz fixa por Muse<small>Você reconhece quem falou pelo timbre, sem ninguém anunciar. A Faísca soa como a Faísca. O Hermes… bom, você imagina.</small></span></li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Transcrição com nome de quem falou<small>Cada fala chega etiquetada: “André:”, “Faísca:” — a IA sabe exatamente quem disse o quê.</small></span></li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Fila de fala inteligente<small>Um Muse fala por vez, sem atropelar ninguém — e já vem no plano Grátis.</small></span></li>
         </ul>
@@ -846,8 +846,8 @@
   var script = [
     {who:"andre",   name:"André",   text:"Faísca, resume o que a gente decidiu ontem?"},
     {who:"faisca",  name:"Faísca",  text:"Decidiram lançar sexta, com a call de abertura às 20h. Já deixei o evento criado."},
-    {who:"arthur",  name:"Arthur",  text:"Satanás, confere se o canal de avisos tá atualizado."},
-    {who:"satanas", name:"Satanás", text:"Atualizado, mortal. Postei o aviso e fixei. Não me agradeça."},
+    {who:"arthur",  name:"Arthur",  text:"Hermes, confere se o canal de avisos tá atualizado."},
+    {who:"hermes", name:"Hermes", text:"Atualizado, mortal. Postei o aviso e fixei. Não me agradeça."},
     {who:"andre",   name:"André",   text:"Kkkk ele sempre entra no personagem."},
     {who:"faisca",  name:"Faísca",  text:"E eu sempre acendo o fogo. Quer que eu abra a enquete do próximo tema?"}
   ];
