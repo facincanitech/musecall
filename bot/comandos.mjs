@@ -19,8 +19,8 @@ import {
 import { assinarAtivacao, assinarComando, chavePessoal, conferirAparelho, novoId } from '../docs/sala.js';
 import {
   DESLIGAR, LIGAR, LIVRES, MODERACAO, PEDE_CONFIRMACAO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
-  escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
-  quebrarRegras, ta,
+  escolherEvento, escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
+  lerApagar, quebrarRegras, ta,
 } from './acoes.mjs';
 import { limpa, rotuloMuse } from './ponte.mjs';
 import { EDGE, opcoesDeVoz } from './vozes.mjs';
@@ -190,7 +190,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     if (r.especial === 'call') return { canal: est.voz };
     if (r.id) return { canal: ctx.guild.channels.cache.get(r.id) };
     if (r.erro === 'varios') return { erro: a.canalVarios(r.nomes) };
-    return { erro: a.canalNenhum(limpa(alvo, 60)) };
+    return { erro: a.canalNenhum(limpa(alvo, 60)), nenhum: true };
   }
 
   // A pessoa pelo nome: primeiro quem o bot já conhece (quem está em call, quem
@@ -679,6 +679,141 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   }
   FAZ.trancar = (ctx) => trancar(ctx, true);
   FAZ.destrancar = (ctx) => trancar(ctx, false);
+
+  // ---------- Apagar ----------
+  // Canal, call, categoria, evento e cargo. Tudo espera o dono clicar em
+  // Confirmar (PEDE_CONFIRMACAO), e o pedido avisa que não tem volta.
+
+  const DE_TEXTO = new Set([ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildForum, ChannelType.GuildMedia]);
+  const DE_VOZ = new Set([ChannelType.GuildVoice, ChannelType.GuildStageVoice]);
+  const TIPO_CANAL = {
+    apagarcanal: (c) => DE_TEXTO.has(c.type),
+    apagarcall: (c) => DE_VOZ.has(c.type),
+    apagarcategoria: (c) => c.type === ChannelType.GuildCategory,
+  };
+  const tipoDoCanal = (c) => Object.keys(TIPO_CANAL).find((k) => TIPO_CANAL[k](c));
+
+  // O que o MuseCall usa não se apaga por comando: a categoria MuseCall, o
+  // #muse-transcrição e o #muse-comandos ('musecall'), e a call e o canal dos
+  // Muses de toda call com o bot agora ('emUso').
+  function protegido(guild, id) {
+    const c = servidores[guild.id]?.canais || {};
+    if ([c.categoria, c.transcricao, c.comandos].includes(id)) return 'musecall';
+    for (const e of pontes.values()) {
+      if (e.voz?.guild.id === guild.id && (e.voz.id === id || e.texto?.id === id)) return 'emUso';
+    }
+    return null;
+  }
+
+  // Canal apagado: sai das configs que apontavam pra ele.
+  function esquecerCanal(gid, id) {
+    const s = serv(gid);
+    if (s.registro === id) s.registro = null;
+    if (s.boasVindas?.canal === id) s.boasVindas = null;
+    if (s.trancados?.[id]) delete s.trancados[id];
+    webhooks.delete(id);
+    salvarServidores();
+  }
+
+  // /apagarcanal, /apagarcall e /apagarcategoria (ctx.nome diz qual).
+  async function apagarCanal(ctx) {
+    const { args, a, dono, guild, nome: tipo } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso[tipo] };
+    const fora = (c) => !c.isThread?.();
+    const { canal, erro, nenhum } = canalPedido(ctx, args[0], (c) => fora(c) && TIPO_CANAL[tipo](c));
+    if (erro) {
+      // É de outro tipo (pediu canal e era call): diz qual comando usar.
+      const outro = nenhum ? canalPedido(ctx, args[0], (c) => fora(c) && !!tipoDoCanal(c)).canal : null;
+      const t = outro && tipoDoCanal(outro);
+      if (t && t !== tipo) return { ok: false, texto: a.outroTipo(outro.name, a.tipos[t], a.cmdApagar[t]) };
+      return { ok: false, texto: nenhum && tipo === 'apagarcategoria' ? a.categoriaNenhuma(limpa(args[0], 60)) : erro };
+    }
+    const onde = tipo === 'apagarcategoria' ? canal.name : nomeCanal(canal);
+    const prot = protegido(guild, canal.id); // "aqui" e "call" sempre caem aqui
+    if (prot) return { ok: false, texto: prot === 'musecall' ? a.canalDoMuseCall(onde) : a.canalEmUso(onde) };
+    if ([guild.rulesChannelId, guild.publicUpdatesChannelId, guild.safetyAlertsChannelId].includes(canal.id)) return { ok: false, texto: a.canalComunidade(onde) };
+    if (!canal.permissionsFor(dono)?.has(P.ManageChannels)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    if (!canal.permissionsFor(guild.members.me)?.has([P.ViewChannel, P.ManageChannels])) return { ok: false, texto: a.botNaoPode(onde) };
+    // Quem cai da call, ou quantos canais ficam sem categoria.
+    const n = tipo === 'apagarcall' ? canal.members?.filter((m) => !m.user.bot).size || 0
+      : tipo === 'apagarcategoria' ? canal.children?.cache.size || 0 : 0;
+    const feito = tipo === 'apagarcall' ? a.callApagada : tipo === 'apagarcategoria' ? a.categoriaApagada : a.canalApagado;
+    return {
+      confirmar: {
+        acao: a.acao[tipo](onde, n),
+        fazer: async () => {
+          // Alguém pode ter ligado o MuseCall nessa call enquanto o dono não confirmava.
+          if (protegido(guild, canal.id)) throw new Error(a.canalEmUso(onde));
+          await canal.delete(ctx.motivo);
+          esquecerCanal(guild.id, canal.id);
+          return feito(onde);
+        },
+      },
+    };
+  }
+  FAZ.apagarcanal = apagarCanal;
+  FAZ.apagarcall = apagarCanal;
+  FAZ.apagarcategoria = apagarCanal;
+
+  FAZ.apagarevento = async (ctx) => {
+    const { args, a, dono, guild, lang } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso.apagarevento };
+    const todos = await guild.scheduledEvents.fetch();
+    const fuso = fusoDe(guild);
+    const hora = (e) => mostrarHora(e.scheduledStartTimestamp, fuso, lang);
+    const nomeEv = (e) => limpa(e.name, 100);
+    const lista = [...todos.values()].map((e) => ({ id: e.id, nome: e.name, mostra: `${nomeEv(e)} (${hora(e)})` }));
+    const r = escolherEvento(lista, args[0]);
+    if (r.erro) return { ok: false, texto: r.erro === 'varios' ? a.eventoVarios(r.nomes) : a.eventoNenhum(limpa(args[0], 60)) };
+    const ev = todos.get(r.id);
+    const eu = guild.members.me;
+    // "Gerenciar eventos", ou "Criar eventos" pra quem criou (o que a IA marcou
+    // com /evento foi o bot que criou, a pedido do dono).
+    const perms = (m) => (ev.channel ? ev.channel.permissionsFor(m) : m.permissions);
+    const pode = (m, criou) => !!(perms(m)?.has(P.ManageEvents) || (criou && perms(m)?.has(P.CreateEvents)));
+    const onde = ev.channel ? nomeCanal(ev.channel) : a.servidor;
+    if (!pode(dono, ev.creatorId === dono.id || ev.creatorId === eu.id)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    if (!pode(eu, ev.creatorId === eu.id)) return { ok: false, texto: a.botNaoPode(onde) };
+    return {
+      confirmar: {
+        acao: a.acao.apagarevento(nomeEv(ev), hora(ev), ev.userCount || 0),
+        fazer: async () => {
+          await guild.scheduledEvents.delete(ev.id);
+          return a.eventoApagado(nomeEv(ev));
+        },
+      },
+    };
+  };
+
+  // Mesmas regras de dar cargo: abaixo do maior cargo do dono e do bot.
+  FAZ.apagarcargo = async (ctx) => {
+    const { args, a, dono, guild } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso.apagarcargo };
+    const { cargo, erro } = acharCargo(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    if (cargo.managed) return { ok: false, texto: a.cargoDeBotApagar(cargo.name) };
+    if (!dono.permissions.has(P.ManageRoles)) return { ok: false, texto: a.donoNaoPode(dono.displayName, a.servidor) };
+    if (dono.id !== guild.ownerId && cargo.comparePositionTo(dono.roles.highest) >= 0) return { ok: false, texto: a.cargoAcimaDoDono(dono.displayName, cargo.name) };
+    const eu = guild.members.me;
+    if (!eu.permissions.has(P.ManageRoles)) return { ok: false, texto: a.botNaoPode(a.servidor) };
+    if (cargo.comparePositionTo(eu.roles.highest) >= 0) return { ok: false, texto: a.cargoAcimaDoBot(cargo.name) };
+    return {
+      confirmar: {
+        acao: a.acao.apagarcargo(cargo.name),
+        fazer: async () => {
+          await cargo.delete(ctx.motivo);
+          return a.cargoApagado(cargo.name);
+        },
+      },
+    };
+  };
+
+  // /apagar com o tipo na frente: "/apagar canal geral", "/apagar evento | Live".
+  FAZ.apagar = (ctx) => {
+    const r = lerApagar(ctx.args);
+    if (!r) return { ok: false, texto: ctx.a.uso.apagar };
+    return FAZ[r.nome]({ ...ctx, nome: r.nome, args: r.args });
+  };
 
   // ---------- Backup ----------
 

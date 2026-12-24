@@ -123,6 +123,7 @@ lista completa fica na página, em **Comandos do Discord**. Os principais:
 | `/cargo pessoa \| cargo`, `/tirarcargo pessoa \| cargo` | Dá ou tira um cargo. O bot só mexe em cargo **abaixo do cargo dele**: suba o cargo do MuseCall na lista de cargos do servidor. |
 | `/limpar canal \| quantas` | Apaga as últimas mensagens (1 a 100; as de mais de 14 dias o Discord não deixa). |
 | `/trancar canal`, `/destrancar canal` | Ninguém mais escreve (ou entra, na call); destrancar volta as permissões como estavam. |
+| `/apagarcanal`, `/apagarcall`, `/apagarcategoria`, `/apagarevento`, `/apagarcargo` | Apaga (não tem volta). Também vale `/apagar canal nome`, `/apagar evento nome` etc. O pedido diz quem cai da call e quantos canais ficam sem categoria. Não apaga a categoria MuseCall, o `#muse-transcrição`, o `#muse-comandos`, nem a call (e o canal dos Muses) em uso; cargo, só abaixo do cargo do bot. Evento: com "Gerenciar eventos", ou "Criar eventos" nos que o bot criou. |
 | `/enquete canal \| pergunta \| opção \| opção` | Enquete do próprio Discord, aberta por 24 h (2 a 10 opções). |
 | `/sorteio prêmio` | Sorteia entre quem está na call (ou `/sorteio prêmio \| Ana, Bruno`), posta e fala o vencedor. |
 | `/backup` | A estrutura do servidor (cargos, canais e permissões, sem mensagens) num arquivo no `#muse-comandos`. |
@@ -153,7 +154,7 @@ O que vale pra todos:
   inteiro. Assim ninguém usa a IA principal "em nome do dono" sem ele ali, nem
   com o token vazado. Só o `/resumo` (que não muda nada) sai direto.
 - **O que mexe no servidor pede confirmação.** Canais, descrição, regras,
-  boas-vindas, registro, cargos, limpar, trancar e moderação aparecem no
+  boas-vindas, registro, cargos, limpar, trancar, apagar e moderação aparecem no
   `#muse-comandos` (ou, sem ele, no canal dos Muses) com os botões
   **Confirmar** e **Cancelar**, e só o dono pode clicar. Sem clique em 5
   minutos, o pedido some. Postar, imagem, resumo, evento e lembrete saem direto.

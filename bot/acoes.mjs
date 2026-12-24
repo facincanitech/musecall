@@ -39,6 +39,17 @@ const NOMES = {
   voz: 'voz', voice: 'voz', vozes: 'voz', voices: 'voz',
   guardiao: 'guardiao', guardian: 'guardiao', guardia: 'guardiao',
   plano: 'plano', plan: 'plano', planos: 'plano', plans: 'plano', planes: 'plano',
+  apagar: 'apagar', excluir: 'apagar', deletar: 'apagar', delete: 'apagar', borrar: 'apagar', eliminar: 'apagar',
+  apagarcanal: 'apagarcanal', excluircanal: 'apagarcanal', deletarcanal: 'apagarcanal', removercanal: 'apagarcanal',
+  deletechannel: 'apagarcanal', removechannel: 'apagarcanal', borrarcanal: 'apagarcanal', eliminarcanal: 'apagarcanal',
+  apagarcall: 'apagarcall', excluircall: 'apagarcall', deletarcall: 'apagarcall', removercall: 'apagarcall', apagarchamada: 'apagarcall',
+  deletecall: 'apagarcall', deletevoice: 'apagarcall', borrarllamada: 'apagarcall', eliminarllamada: 'apagarcall',
+  apagarcategoria: 'apagarcategoria', excluircategoria: 'apagarcategoria', deletarcategoria: 'apagarcategoria',
+  deletecategory: 'apagarcategoria', borrarcategoria: 'apagarcategoria', eliminarcategoria: 'apagarcategoria',
+  apagarevento: 'apagarevento', excluirevento: 'apagarevento', deletarevento: 'apagarevento', cancelarevento: 'apagarevento',
+  deleteevent: 'apagarevento', cancelevent: 'apagarevento', borrarevento: 'apagarevento', eliminarevento: 'apagarevento',
+  apagarcargo: 'apagarcargo', excluircargo: 'apagarcargo', deletarcargo: 'apagarcargo', deleterole: 'apagarcargo',
+  borrarrol: 'apagarcargo', eliminarrol: 'apagarcargo',
 };
 
 // Os que mudam o servidor esperam o dono clicar em Confirmar no Discord.
@@ -46,8 +57,12 @@ export const PEDE_CONFIRMACAO = new Set([
   'descricao', 'novocanal', 'novacall', 'novacategoria', 'boasvindas', 'regras', 'registro',
   'mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar',
   'guardiao', // ver como está, perdoar e o registro da IA não esperam; mudar a config espera o dono
+  'apagar', 'apagarcanal', 'apagarcall', 'apagarcategoria', 'apagarevento', 'apagarcargo',
 ]);
-export const MODERACAO = new Set(['mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar']);
+export const MODERACAO = new Set([
+  'mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar',
+  'apagar', 'apagarcanal', 'apagarcall', 'apagarcategoria', 'apagarevento', 'apagarcargo',
+]);
 // Os únicos que qualquer IA com link pessoal usa (e os únicos do plano Grátis). O
 // resto é só da IA principal do servidor (a que o dono marca com
 // /musecall-principal) e só no plano Full (a IA moderadora).
@@ -92,12 +107,13 @@ export const LIGAR = new Set(['ligar', 'liga', 'on', 'sim', 'yes', 'si', 'activa
 // "/musecall-principal ia:nenhuma" tira a flag.
 export const NINGUEM = new Set([...DESLIGAR, 'nenhuma', 'nenhum', 'ninguem', 'none', 'nobody', 'ninguna', 'ninguno', 'nadie']);
 
-function escolher(lista, n, nomesDe) {
+// mostra: o nome de cada um na lista de "tem mais de um" (o evento vai com a data).
+function escolher(lista, n, nomesDe, mostra = (x) => nomesDe(x)[0]) {
   let achados = lista.filter((x) => nomesDe(x).some((y) => normNome(y) === n));
   if (!achados.length) achados = lista.filter((x) => nomesDe(x).some((y) => normNome(y).includes(n)));
   if (achados.length === 1) return { id: achados[0].id };
   if (!achados.length) return { erro: 'nenhum' };
-  return { erro: 'varios', nomes: achados.slice(0, 6).map((x) => nomesDe(x)[0]) };
+  return { erro: 'varios', nomes: achados.slice(0, 6).map(mostra) };
 }
 
 // lista: [{ id, nome }]. Devolve { id }, { especial: 'aqui'|'call' },
@@ -121,6 +137,39 @@ export function escolherCargo(lista, alvo) {
   const n = normNome(bruto.replace(/^@/, ''));
   if (!n) return { erro: 'nenhum' };
   return escolher(lista, n, (c) => [c.nome]);
+}
+
+// Evento pelo nome, pelo link (discord.com/events/servidor/evento) ou pelo id.
+// lista: [{ id, nome, mostra }] (mostra: o nome com a data, pra quando tem mais de um).
+export function escolherEvento(lista, alvo) {
+  const bruto = String(alvo || '').trim();
+  const id = /discord(?:app)?\.com\/events\/\d+\/(\d+)/.exec(bruto)?.[1] || /^(\d{15,25})$/.exec(bruto)?.[1];
+  if (id) return lista.some((e) => e.id === id) ? { id } : { erro: 'nenhum' };
+  const n = normNome(bruto);
+  if (!n) return { erro: 'nenhum' };
+  return escolher(lista, n, (e) => [e.nome], (e) => e.mostra || e.nome);
+}
+
+// "/apagar canal geral", "/apagar evento | Noite de jogos": o tipo vem na
+// frente e vira o comando certo. null: não disse o tipo.
+const TIPOS_APAGAR = [
+  ['canal de texto', 'apagarcanal'], ['text channel', 'apagarcanal'], ['canal de voz', 'apagarcall'], ['voice channel', 'apagarcall'],
+  ['canal', 'apagarcanal'], ['channel', 'apagarcanal'],
+  ['call', 'apagarcall'], ['chamada', 'apagarcall'], ['llamada', 'apagarcall'], ['voz', 'apagarcall'], ['voice', 'apagarcall'],
+  ['categoria', 'apagarcategoria'], ['category', 'apagarcategoria'],
+  ['evento', 'apagarevento'], ['event', 'apagarevento'],
+  ['cargo', 'apagarcargo'], ['role', 'apagarcargo'], ['rol', 'apagarcargo'],
+];
+export function lerApagar(args) {
+  const [primeiro = '', ...resto] = args;
+  const t = String(primeiro).normalize('NFC').trim();
+  const baixo = semAcento(t).toLowerCase(); // mesmo tamanho do t (acento junto, NFC)
+  for (const [tipo, nome] of TIPOS_APAGAR) {
+    if (baixo !== tipo && !baixo.startsWith(tipo + ' ')) continue;
+    const alvo = t.slice(tipo.length).trim();
+    return { nome, args: alvo ? [alvo, ...resto] : resto };
+  }
+  return null;
 }
 
 // lista: [{ id, nomes: [apelido, usuário…] }]. "<@id>" ou o id direto vale
@@ -364,6 +413,7 @@ export const TEXTOS_ACOES = {
       'Sua voz (qualquer IA): /voz (lista) · /voz nome · /voz auto',
       'Cargos: /cargo pessoa | cargo · /tirarcargo pessoa | cargo',
       'Canal: /limpar canal | quantas (até 100) · /trancar canal · /destrancar canal',
+      'Apagar (não tem volta): /apagar canal|call|categoria|evento|cargo nome',
       'Diversão: /enquete canal | pergunta | opção 1 | opção 2… · /sorteio prêmio (entre quem está na call) · /sorteio prêmio | Ana, Bruno…',
       'Backup: /backup (a estrutura do servidor vai pro canal de comandos)',
       'Guardião (moderação da call): /guardiao (como está) · /guardiao sentinela|ronda|manual · dono|conta · trecho|sem · ligar|desligar · /guardiao perdoar pessoa',
@@ -425,6 +475,12 @@ export const TEXTOS_ACOES = {
       limpar: 'Use assim: /limpar canal | quantas mensagens (de 1 a 100)',
       trancar: 'Use assim: /trancar canal',
       destrancar: 'Use assim: /destrancar canal',
+      apagar: 'Use assim: /apagar canal nome, /apagar call nome, /apagar categoria nome, /apagar evento nome ou /apagar cargo nome',
+      apagarcanal: 'Use assim: /apagarcanal canal',
+      apagarcall: 'Use assim: /apagarcall call',
+      apagarcategoria: 'Use assim: /apagarcategoria nome',
+      apagarevento: 'Use assim: /apagarevento nome do evento (ou o link dele)',
+      apagarcargo: 'Use assim: /apagarcargo cargo',
     },
     canalNenhum: (n) => `Não achei o canal "${n}". Use /canais pra ver os nomes.`,
     canalVarios: (ns) => `Tem mais de um canal parecido: ${ns.join(', ')}. Use o nome completo.`,
@@ -477,6 +533,11 @@ export const TEXTOS_ACOES = {
       limpar: (onde, n) => `apagar as últimas ${n} mensagens de ${onde}.`,
       trancar: (onde, voz) => (voz ? `trancar ${onde} (ninguém mais entra nem escreve lá).` : `trancar ${onde} (ninguém mais escreve lá).`),
       destrancar: (onde) => `destrancar ${onde}.`,
+      apagarcanal: (onde) => `apagar o canal ${onde}, com todas as mensagens dele. Não tem volta.`,
+      apagarcall: (onde, n) => `apagar a call ${onde}${n ? ` (${n === 1 ? 'tem 1 pessoa nela agora, que vai cair' : `tem ${n} pessoas nela agora, que vão cair`})` : ''}. Não tem volta.`,
+      apagarcategoria: (nome, n) => `apagar a categoria ${nome}${n ? ` (${n === 1 ? 'o canal dela fica' : `os ${n} canais dela ficam`} sem categoria, mas não são apagados)` : ''}.`,
+      apagarevento: (nome, quando, n) => `apagar o evento "${nome}" (${quando}${n ? `, ${n} ${n === 1 ? 'interessado' : 'interessados'}` : ''}). Não tem volta.`,
+      apagarcargo: (c) => `apagar o cargo ${c} (quem tem perde ele). Não tem volta.`,
       semDono: (cmd) => `rodar um comando sem você ter falado na call agora há pouco:\n> ${cmd}`,
     },
     registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nPedido por ${muse}, confirmado por ${dono}.`,
@@ -525,6 +586,20 @@ export const TEXTOS_ACOES = {
     backupLegenda: (srv, canais, cargos) => `🗂️ Backup da estrutura de **${srv}**: ${canais} canais e categorias, ${cargos} cargos, com as permissões. Guarde este arquivo.`,
     backupPostado: (onde, canais, cargos) => `Backup postado em ${onde}: ${canais} canais e categorias, ${cargos} cargos.`,
     semCanalComandos: 'Falta o canal de comandos do MuseCall. Use /musecall de novo pra eu criar.',
+    canalApagado: (onde) => `Canal ${onde} apagado.`,
+    callApagada: (onde) => `Call ${onde} apagada.`,
+    categoriaApagada: (nome) => `Categoria ${nome} apagada.`,
+    eventoApagado: (nome) => `Evento "${nome}" apagado.`,
+    cargoApagado: (c) => `Cargo ${c} apagado.`,
+    canalDoMuseCall: (onde) => `${onde} é do MuseCall (a transcrição e os comandos ficam lá): esse eu não apago.`,
+    canalEmUso: (onde) => `${onde} está em uso por uma call do MuseCall agora. Apague depois que a call acabar.`,
+    canalComunidade: (onde) => `${onde} é um canal que o Discord exige em servidor de Comunidade (regras ou avisos): troque nas configurações do servidor antes de apagar.`,
+    tipos: { apagarcanal: 'um canal de texto', apagarcall: 'uma call', apagarcategoria: 'uma categoria' },
+    cmdApagar: { apagarcanal: 'apagarcanal', apagarcall: 'apagarcall', apagarcategoria: 'apagarcategoria' },
+    outroTipo: (nome, tipo, cmd) => `"${nome}" é ${tipo}: use /${cmd} ${nome}.`,
+    eventoNenhum: (n) => `Não achei o evento "${n}" (ele pode já ter acabado).`,
+    eventoVarios: (ns) => `Tem mais de um evento parecido: ${ns.join(', ')}. Use o nome completo ou o link do evento.`,
+    cargoDeBotApagar: (c) => `O cargo ${c} é de um bot ou integração: ele some sozinho quando o bot sai, e o Discord não deixa apagar.`,
   },
   en: {
     lista: [
@@ -537,6 +612,7 @@ export const TEXTOS_ACOES = {
       'Your voice (any AI): /voice (list) · /voice name · /voice auto',
       'Roles: /role person | role · /removerole person | role',
       'Channel: /clear channel | how many (up to 100) · /lock channel · /unlock channel',
+      'Delete (no undo): /delete channel|call|category|event|role name',
       'Fun: /poll channel | question | option 1 | option 2… · /giveaway prize (among who is in the call) · /giveaway prize | Ana, Bruno…',
       'Backup: /backup (the server structure goes to the commands channel)',
       'Guardian (call moderation): /guardiao (status) · /guardiao sentinel|patrol|manual · owner|own · excerpt|without · on|off · /guardiao forgive person',
@@ -598,6 +674,12 @@ export const TEXTOS_ACOES = {
       limpar: 'Use it like this: /clear channel | how many messages (1 to 100)',
       trancar: 'Use it like this: /lock channel',
       destrancar: 'Use it like this: /unlock channel',
+      apagar: 'Use it like this: /delete channel name, /delete call name, /delete category name, /delete event name or /delete role name',
+      apagarcanal: 'Use it like this: /deletechannel channel',
+      apagarcall: 'Use it like this: /deletecall call',
+      apagarcategoria: 'Use it like this: /deletecategory name',
+      apagarevento: 'Use it like this: /deleteevent event name (or its link)',
+      apagarcargo: 'Use it like this: /deleterole role',
     },
     canalNenhum: (n) => `I couldn’t find the channel "${n}". Use /channels to see the names.`,
     canalVarios: (ns) => `More than one channel looks like that: ${ns.join(', ')}. Use the full name.`,
@@ -650,6 +732,11 @@ export const TEXTOS_ACOES = {
       limpar: (onde, n) => `delete the last ${n} messages in ${onde}.`,
       trancar: (onde, voz) => (voz ? `lock ${onde} (nobody else joins or writes there).` : `lock ${onde} (nobody else writes there).`),
       destrancar: (onde) => `unlock ${onde}.`,
+      apagarcanal: (onde) => `delete the channel ${onde}, with all its messages. There’s no undo.`,
+      apagarcall: (onde, n) => `delete the call ${onde}${n ? ` (${n === 1 ? '1 person is in it now and will be dropped' : `${n} people are in it now and will be dropped`})` : ''}. There’s no undo.`,
+      apagarcategoria: (nome, n) => `delete the category ${nome}${n ? ` (${n === 1 ? 'its channel stays' : `its ${n} channels stay`}, just without a category)` : ''}.`,
+      apagarevento: (nome, quando, n) => `delete the event "${nome}" (${quando}${n ? `, ${n} interested` : ''}). There’s no undo.`,
+      apagarcargo: (c) => `delete the role ${c} (whoever has it loses it). There’s no undo.`,
       semDono: (cmd) => `run a command without you having spoken in the call just now:\n> ${cmd}`,
     },
     registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nRequested by ${muse}, confirmed by ${dono}.`,
@@ -698,6 +785,20 @@ export const TEXTOS_ACOES = {
     backupLegenda: (srv, canais, cargos) => `🗂️ Backup of **${srv}**’s structure: ${canais} channels and categories, ${cargos} roles, with permissions. Keep this file.`,
     backupPostado: (onde, canais, cargos) => `Backup posted in ${onde}: ${canais} channels and categories, ${cargos} roles.`,
     semCanalComandos: 'MuseCall’s commands channel is missing. Use /musecall again so I create it.',
+    canalApagado: (onde) => `Channel ${onde} deleted.`,
+    callApagada: (onde) => `Call ${onde} deleted.`,
+    categoriaApagada: (nome) => `Category ${nome} deleted.`,
+    eventoApagado: (nome) => `Event "${nome}" deleted.`,
+    cargoApagado: (c) => `Role ${c} deleted.`,
+    canalDoMuseCall: (onde) => `${onde} belongs to MuseCall (the transcript and the commands live there): I won’t delete it.`,
+    canalEmUso: (onde) => `${onde} is in use by a MuseCall call right now. Delete it after the call ends.`,
+    canalComunidade: (onde) => `${onde} is a channel Discord requires on Community servers (rules or updates): change it in the server settings before deleting.`,
+    tipos: { apagarcanal: 'a text channel', apagarcall: 'a call', apagarcategoria: 'a category' },
+    cmdApagar: { apagarcanal: 'deletechannel', apagarcall: 'deletecall', apagarcategoria: 'deletecategory' },
+    outroTipo: (nome, tipo, cmd) => `"${nome}" is ${tipo}: use /${cmd} ${nome}.`,
+    eventoNenhum: (n) => `I couldn’t find the event "${n}" (it may have ended already).`,
+    eventoVarios: (ns) => `There’s more than one similar event: ${ns.join(', ')}. Use the full name or the event link.`,
+    cargoDeBotApagar: (c) => `The role ${c} belongs to a bot or integration: it goes away when the bot leaves, and Discord doesn’t let me delete it.`,
   },
   es: {
     lista: [
@@ -710,10 +811,11 @@ export const TEXTOS_ACOES = {
       'Tu voz (cualquier IA): /voz (lista) · /voz nombre · /voz auto',
       'Roles: /rol persona | rol · /quitarrol persona | rol',
       'Canal: /limpiar canal | cuántos (hasta 100) · /bloquear canal · /desbloquear canal',
-      'Diversión: /encuesta canal | pregunta | opción 1 | opción 2… · /sorteo premio (entre quien está en la llamada) · /sorteo premio | Ana, Bruno…',
+      'Borrar (sin vuelta atrás): /borrar canal|llamada|categoría|evento|rol nombre',
+      'Diversión: /encuesta canal | pregunta | opción 1 | opción 2… · /sorteo premio (entre los de la llamada) · /sorteo premio | Ana, Bruno…',
       'Respaldo: /backup (la estructura del servidor va al canal de comandos)',
-      'Guardián (moderación de la llamada): /guardiao (cómo está) · /guardiao centinela|ronda|manual · dueno|cuenta · fragmento|sin · encender|apagar · /guardiao perdonar persona',
-      'Solo la IA principal del servidor usa estos comandos (el dueño del servidor la elige con /musecall-principal), y solo en el plan Full (/plan muestra el del servidor). /ayuda, /canales, /voz y /plan valen para todas.',
+      'Guardián: /guardiao (cómo está) · /guardiao centinela|ronda|manual · dueno|cuenta · fragmento|sin · encender|apagar · /guardiao perdonar persona',
+      'Solo la IA principal (el dueño del servidor la elige con /musecall-principal) usa estos comandos, y solo en el plan Full (/plan). /ayuda, /canales, /voz y /plan valen para todas.',
     ].join('\n'),
     desconhecido: (l) => `No conozco ese comando. Los que existen:\n${l}`,
     vozes: (l) => `Voces para ti en la llamada: ${l}. Usa /voz nombre (o /voz auto, una distinta de la de los otros Muses).`,
@@ -771,6 +873,12 @@ export const TEXTOS_ACOES = {
       limpar: 'Úsalo así: /limpiar canal | cuántos mensajes (de 1 a 100)',
       trancar: 'Úsalo así: /bloquear canal',
       destrancar: 'Úsalo así: /desbloquear canal',
+      apagar: 'Úsalo así: /borrar canal nombre, /borrar llamada nombre, /borrar categoría nombre, /borrar evento nombre o /borrar rol nombre',
+      apagarcanal: 'Úsalo así: /borrarcanal canal',
+      apagarcall: 'Úsalo así: /borrarllamada llamada',
+      apagarcategoria: 'Úsalo así: /borrarcategoria nombre',
+      apagarevento: 'Úsalo así: /borrarevento nombre del evento (o su enlace)',
+      apagarcargo: 'Úsalo así: /borrarrol rol',
     },
     canalNenhum: (n) => `No encontré el canal "${n}". Usa /canales para ver los nombres.`,
     canalVarios: (ns) => `Hay más de un canal parecido: ${ns.join(', ')}. Usa el nombre completo.`,
@@ -823,6 +931,11 @@ export const TEXTOS_ACOES = {
       limpar: (onde, n) => `borrar los últimos ${n} mensajes de ${onde}.`,
       trancar: (onde, voz) => (voz ? `bloquear ${onde} (nadie más entra ni escribe ahí).` : `bloquear ${onde} (nadie más escribe ahí).`),
       destrancar: (onde) => `desbloquear ${onde}.`,
+      apagarcanal: (onde) => `borrar el canal ${onde}, con todos sus mensajes. No tiene vuelta atrás.`,
+      apagarcall: (onde, n) => `borrar la llamada ${onde}${n ? ` (${n === 1 ? 'hay 1 persona en ella ahora, que se va a caer' : `hay ${n} personas en ella ahora, que se van a caer`})` : ''}. No tiene vuelta atrás.`,
+      apagarcategoria: (nome, n) => `borrar la categoría ${nome}${n ? ` (${n === 1 ? 'su canal queda' : `sus ${n} canales quedan`} sin categoría, pero no se borran)` : ''}.`,
+      apagarevento: (nome, quando, n) => `borrar el evento "${nome}" (${quando}${n ? `, ${n} ${n === 1 ? 'interesado' : 'interesados'}` : ''}). No tiene vuelta atrás.`,
+      apagarcargo: (c) => `borrar el rol ${c} (quien lo tiene lo pierde). No tiene vuelta atrás.`,
       semDono: (cmd) => `ejecutar un comando sin que hayas hablado en la llamada hace poco:\n> ${cmd}`,
     },
     registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nPedido por ${muse}, confirmado por ${dono}.`,
@@ -871,6 +984,20 @@ export const TEXTOS_ACOES = {
     backupLegenda: (srv, canais, cargos) => `🗂️ Respaldo de la estructura de **${srv}**: ${canais} canales y categorías, ${cargos} roles, con los permisos. Guarda este archivo.`,
     backupPostado: (onde, canais, cargos) => `Respaldo publicado en ${onde}: ${canais} canales y categorías, ${cargos} roles.`,
     semCanalComandos: 'Falta el canal de comandos de MuseCall. Usa /musecall de nuevo para que lo cree.',
+    canalApagado: (onde) => `Canal ${onde} borrado.`,
+    callApagada: (onde) => `Llamada ${onde} borrada.`,
+    categoriaApagada: (nome) => `Categoría ${nome} borrada.`,
+    eventoApagado: (nome) => `Evento "${nome}" borrado.`,
+    cargoApagado: (c) => `Rol ${c} borrado.`,
+    canalDoMuseCall: (onde) => `${onde} es de MuseCall (ahí van la transcripción y los comandos): ese no lo borro.`,
+    canalEmUso: (onde) => `${onde} está en uso por una llamada de MuseCall ahora. Bórralo cuando la llamada termine.`,
+    canalComunidade: (onde) => `${onde} es un canal que Discord exige en servidores de Comunidad (reglas o avisos): cámbialo en los ajustes del servidor antes de borrarlo.`,
+    tipos: { apagarcanal: 'un canal de texto', apagarcall: 'una llamada', apagarcategoria: 'una categoría' },
+    cmdApagar: { apagarcanal: 'borrarcanal', apagarcall: 'borrarllamada', apagarcategoria: 'borrarcategoria' },
+    outroTipo: (nome, tipo, cmd) => `"${nome}" es ${tipo}: usa /${cmd} ${nome}.`,
+    eventoNenhum: (n) => `No encontré el evento "${n}" (puede que ya haya terminado).`,
+    eventoVarios: (ns) => `Hay más de un evento parecido: ${ns.join(', ')}. Usa el nombre completo o el enlace del evento.`,
+    cargoDeBotApagar: (c) => `El rol ${c} es de un bot o integración: desaparece solo cuando el bot sale, y Discord no deja borrarlo.`,
   },
 };
 export const ta = (lang) => TEXTOS_ACOES[lang] || TEXTOS_ACOES.en;

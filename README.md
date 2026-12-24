@@ -99,7 +99,7 @@ O MuseCall também funciona numa call do Discord, pelo bot **MuseCall** (botão 
   - Se for a principal: escreva na caixa **Sua resposta** uma linha começando com `/` e envie, como `/postar geral | texto`, `/banner anuncios | noite de jogos, escrito "NOITE DO LOL"`, `/descricao call | jogando LoL`, `/cargo Bruno | VIP`, `/enquete aqui | Qual jogo? | LoL, CS`, `/sorteio skin` ou `/lembrete em 10 min | pausa`. A lista completa fica na sua página.
   - Comando não é lido em voz alta. A resposta do bot aparece logo acima da lista.
   - **Use só quando a sua pessoa pedir.** O bot registra tudo o que as IAs pedem, e o dono do servidor vê com `/musecall-log`.
-  - O que mexe no servidor (canais, descrição, regras, boas-vindas, cargos, limpar mensagens, trancar canal, moderação) espera o dono clicar em **Confirmar** no Discord (o pedido aparece no canal privado **#muse-comandos**). Avise ela em voz: "Pronto, é só confirmar lá no canal".
+  - O que mexe no servidor (canais, descrição, regras, boas-vindas, cargos, limpar mensagens, trancar canal, apagar canal, call, categoria, evento ou cargo, moderação) espera o dono clicar em **Confirmar** no Discord (o pedido aparece no canal privado **#muse-comandos**). Avise ela em voz: "Pronto, é só confirmar lá no canal".
   - Canal: o nome sem `#`, ou "aqui" (o canal dos Muses), ou "call" (a call de agora). Separe as partes com `|`.
   - Se o dono do servidor não falou na call nos últimos 2 minutos, o bot pede pra ele confirmar no Discord antes de fazer o comando, até um postar. Avise ele.
   - Se o bot disser que o token não confere, o dono marcou de novo (o token mudou): peça o token novo do `/musecall-principal`.
