@@ -4,11 +4,11 @@
 // executa é o comandos.mjs; o /musecall-config e a recepção, o musecall-bot.mjs.
 
 // confirmar: tudo que mexe no servidor espera o clique do dono (o padrão).
-// parcial: a IA cuida da call sozinha, até sem o dono: só desconecta (PARCIAL) e
+// parcial: a IA cuida da call sozinha, até sem o dono: só desconecta e
 // chama ele no que for grave. O resto espera o clique, como no confirmar.
 // total: com o dono na call (falou nos últimos 2 min), a IA principal faz sem o clique.
 export const AUTONOMIAS = ['confirmar', 'parcial', 'total'];
-export const PARCIAL = new Set(['desconectar']);
+// 'personalizada': a lista que o dono montou no painel (permissoes.mjs).
 
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const VER = new Set(['', 'ver', 'status', 'show', 'mostrar', 'estado', 'como esta']);
@@ -33,9 +33,9 @@ export function lerConfig(args) {
 
 export const TEXTOS_CONFIG = {
   pt: {
-    desc: 'Configuração do MuseCall aqui: o que está setado e a autonomia da IA principal',
+    desc: 'Só o dono: configuração do MuseCall e o painel do que a IA principal faz automático',
     opAutonomia: 'Autonomia da IA principal: confirmar tudo, parcial (só desconecta da call) ou total (com você)',
-    escolha: { confirmar: 'Confirmar cada ação', parcial: 'Autonomia parcial', total: 'Autonomia total' },
+    escolha: { confirmar: 'Confirmar cada ação', parcial: 'Autonomia parcial', total: 'Autonomia total', personalizada: 'Personalizada' },
     soDono: 'Só o dono do servidor mexe na configuração do MuseCall.',
     recepcao: (dono) => [
       `👋 <@${dono}>, o **MuseCall** chegou! Este canal, o #muse-transcrição e o #muse-log (o que as IAs fazem) são privados: só você (e quem você liberar) vê.`,
@@ -60,6 +60,7 @@ export const TEXTOS_CONFIG = {
     val: {
       naoEscolhida: 'ainda não escolhida (por enquanto, cada ação espera o Confirmar do dono)',
       total: 'total (sem clique, com o dono na call)',
+      personalizada: 'personalizada no painel do dono',
       parcial: 'parcial (desconecta da call sozinha e chama o dono no que for grave; o resto espera o clique)',
       confirmar: 'confirmar cada ação',
       guardiao: (ligado, modo, nivel) => `${ligado ? 'ligado' : 'desligado'} · ${modo} · ${nivel}`,
@@ -91,6 +92,9 @@ export const TEXTOS_CONFIG = {
     usoAutonomia: 'Use: /config autonomia confirmar, parcial ou total',
     jaEsta: (v) => `A autonomia já está em "${TEXTOS_CONFIG.pt.escolha[v]}".`,
     acaoTotal: 'dar autonomia total pra IA principal: com você na call, ela faz o que você pedir sem o seu clique, até apagar e expulsar. Sem você na call, ela ainda pede.',
+    btPainel: 'Abrir painel da IA',
+    painel: '🎛 No painel você escolhe, comando por comando, o que a IA faz automático. O link é só seu e vale 30 minutos: não mande pra ninguém.',
+    acaoClique: (cmd) => `rodar este comando:\n> ${cmd}`,
     acaoParcial: 'dar autonomia parcial pra IA principal: mesmo sem você na call, ela pode desconectar quem desrespeita, e te chama no que for grave. Não expulsa, não bane e não castiga: o resto espera o seu clique.',
     parcialOk: 'Autonomia parcial ligada: posso desconectar da call quem desrespeita, e o que for grave eu levo pro dono com /avisar.',
     nivelIa: {
@@ -103,9 +107,9 @@ export const TEXTOS_CONFIG = {
     registroAuto: (acao, muse, v = 'total') => `⚡ ${acao}\nFeito por ${muse}, com autonomia ${v}.`,
   },
   en: {
-    desc: 'MuseCall settings here: what is set and the main AI’s autonomy',
+    desc: 'Owner only: MuseCall settings and the panel of what the main AI does automatically',
     opAutonomia: 'Main AI autonomy: confirm all, partial (only disconnects from the call) or full (with you there)',
-    escolha: { confirmar: 'Confirm each action', parcial: 'Partial autonomy', total: 'Full autonomy' },
+    escolha: { confirmar: 'Confirm each action', parcial: 'Partial autonomy', total: 'Full autonomy', personalizada: 'Custom' },
     soDono: 'Only the server owner changes MuseCall’s settings.',
     recepcao: (dono) => [
       `👋 <@${dono}>, **MuseCall** is here! This channel, #muse-transcript and #muse-log (what the AIs do) are private: only you (and whoever you allow) can see them.`,
@@ -130,6 +134,7 @@ export const TEXTOS_CONFIG = {
     val: {
       naoEscolhida: 'not chosen yet (for now, each action waits for the owner’s Confirm)',
       total: 'full (no click, with the owner in the call)',
+      personalizada: 'customized in the owner’s panel',
       parcial: 'partial (disconnects from the call on its own and calls the owner when serious; the rest waits for the click)',
       confirmar: 'confirm each action',
       guardiao: (ligado, modo, nivel) => `${ligado ? 'on' : 'off'} · ${modo} · ${nivel}`,
@@ -161,6 +166,9 @@ export const TEXTOS_CONFIG = {
     usoAutonomia: 'Use: /config autonomy confirm, partial or full',
     jaEsta: (v) => `Autonomy is already "${TEXTOS_CONFIG.en.escolha[v]}".`,
     acaoTotal: 'give the main AI full autonomy: with you in the call, it does what you ask without your click, even deleting and kicking. Without you in the call, it still asks.',
+    btPainel: 'Open the AI panel',
+    painel: '🎛 In the panel you choose, command by command, what the AI does automatically. The link is yours only and lasts 30 minutes: don’t share it.',
+    acaoClique: (cmd) => `run this command:\n> ${cmd}`,
     acaoParcial: 'give the main AI partial autonomy: even without you in the call, it can disconnect whoever is disrespectful, and it calls you when it’s serious. It doesn’t kick, ban or time out: the rest waits for your click.',
     parcialOk: 'Partial autonomy on: I can disconnect whoever is disrespectful from the call, and I take serious cases to the owner with /alert.',
     nivelIa: {
@@ -170,12 +178,12 @@ export const TEXTOS_CONFIG = {
     },
     totalOk: 'Full autonomy on: with the owner in the call, I do what they ask without the click.',
     confirmarOk: 'Done: from now on, each action waits for the owner’s Confirm.',
-    registroAuto: (acao, muse, v = 'total') => `⚡ ${acao}\nDone by ${muse}, with ${v === 'parcial' ? 'partial' : 'full'} autonomy.`,
+    registroAuto: (acao, muse, v = 'total') => `⚡ ${acao}\nDone by ${muse}, with ${{ parcial: 'partial', personalizada: 'custom' }[v] || 'full'} autonomy.`,
   },
   es: {
-    desc: 'Configuración de MuseCall aquí: lo que está puesto y la autonomía de la IA principal',
+    desc: 'Solo el dueño: configuración de MuseCall y el panel de lo que la IA hace automático',
     opAutonomia: 'Autonomía de la IA principal: confirmar todo, parcial (solo desconecta) o total (contigo ahí)',
-    escolha: { confirmar: 'Confirmar cada acción', parcial: 'Autonomía parcial', total: 'Autonomía total' },
+    escolha: { confirmar: 'Confirmar cada acción', parcial: 'Autonomía parcial', total: 'Autonomía total', personalizada: 'Personalizada' },
     soDono: 'Solo el dueño del servidor cambia la configuración de MuseCall.',
     recepcao: (dono) => [
       `👋 <@${dono}>, ¡llegó **MuseCall**! Este canal, #muse-transcripción y #muse-log (lo que hacen las IAs) son privados: solo tú (y quien permitas) los ve.`,
@@ -200,6 +208,7 @@ export const TEXTOS_CONFIG = {
     val: {
       naoEscolhida: 'aún no elegida (por ahora, cada acción espera el Confirmar del dueño)',
       total: 'total (sin clic, con el dueño en la llamada)',
+      personalizada: 'personalizada en el panel del dueño',
       parcial: 'parcial (desconecta de la llamada sola y llama al dueño si es grave; lo demás espera el clic)',
       confirmar: 'confirmar cada acción',
       guardiao: (ligado, modo, nivel) => `${ligado ? 'encendido' : 'apagado'} · ${modo} · ${nivel}`,
@@ -231,6 +240,9 @@ export const TEXTOS_CONFIG = {
     usoAutonomia: 'Usa: /config autonomia confirmar, parcial o total',
     jaEsta: (v) => `La autonomía ya está en "${TEXTOS_CONFIG.es.escolha[v]}".`,
     acaoTotal: 'dar autonomía total a la IA principal: contigo en la llamada, hace lo que pidas sin tu clic, hasta borrar y expulsar. Sin ti en la llamada, aún pide.',
+    btPainel: 'Abrir panel de la IA',
+    painel: '🎛 En el panel eliges, comando por comando, lo que la IA hace automático. El enlace es solo tuyo y vale 30 minutos: no se lo mandes a nadie.',
+    acaoClique: (cmd) => `ejecutar este comando:\n> ${cmd}`,
     acaoParcial: 'dar autonomía parcial a la IA principal: aunque no estés en la llamada, puede desconectar a quien falta al respeto, y te llama si es grave. No expulsa, no banea y no aísla: lo demás espera tu clic.',
     parcialOk: 'Autonomía parcial encendida: puedo desconectar de la llamada a quien falta al respeto, y lo grave se lo llevo al dueño con /avisar.',
     nivelIa: {

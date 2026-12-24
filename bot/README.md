@@ -34,6 +34,10 @@ falam por este mesmo bot.**
   até apagar e expulsar; sem ele na call, ainda pede o clique. Só o dono do servidor.
   Quando o bot entra num servidor, ele posta uma recepção no `#muse-comandos`
   com os mesmos três botões.
+- **Painel do dono** (botão **Abrir painel da IA** no `/musecall-config`): o que
+  a IA principal faz automático, comando por comando: com clique, só se o dono
+  pedir na call, ou sozinha. O link é pessoal, vale 30 minutos e só funciona pro
+  dono. Castigo, expulsar, limpar, cargos e apagar nunca vão sozinhos.
 - **`/musecall-voz voz:<nome>`**: escolhe a voz do **seu** Muse na call, quando
   quiser (vale a partir da próxima fala). Comece a digitar e o Discord mostra a
   lista: vozes masculinas e femininas, a "Automática" (uma diferente pra cada
@@ -349,6 +353,9 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `planos.mjs` | Planos: Grátis, Full, teste de 7 dias, parceiros, avisos e textos. |
 | `painel.mjs` | A parte do bot do painel do site (`docs/admin.html`): lista os servidores e muda o plano, com senha. |
 | `config.mjs` | Autonomia da IA principal e a configuração guiada: ler o `/config` e os textos (o `/musecall-config` e a recepção ficam no bot). |
+| `permissoes.mjs` | O que a IA principal faz automático, por comando, e os níveis prontos. |
+| `painel-dono.mjs` | A parte do bot do painel de cada dono (`docs/painel.html`): link de 30 min e gravar as permissões. |
+| `avisos.mjs` | Sons, marcas 👂 ✍️ e o aviso de que o Muse parou de responder. |
 | `guardiao-discord.mjs` | Guardião no Discord: age na call, registro com botões, solta o mute, apaga os trechos, Sentinela e Ronda. |
 | `ponte.mjs` | A ponte com a sala do MuseCall (mesmo protocolo e criptografia do site, `../docs/sala.js`). |
 | `armazem.mjs` | Onde ficam os canais ligados: Supabase Storage (com as chaves no `.env`) ou só o `canais.json`. |

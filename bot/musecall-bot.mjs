@@ -36,6 +36,7 @@ import { AUTONOMIAS, TEXTOS_CONFIG, tc } from './config.mjs';
 import { TEXTOS_AVISOS, criarAvisos, tAvisos } from './avisos.mjs';
 import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
 import { criarPainel } from './painel.mjs';
+import { criarPainelDono } from './painel-dono.mjs';
 import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
@@ -431,6 +432,19 @@ function ligarLinha(est, fala, msg, canal = est.texto) {
     .catch((e) => log('ligar a linha falhou', e.message));
 }
 
+// A cota grátis de transcrição acabou: a call precisa saber, senão parece que o
+// Muse travou. Uma vez por call, até a cota virar (meia-noite UTC).
+function avisarSurdo(est) {
+  if (!ouvido?.parado()) { est.avisouSurdo = false; return; }
+  if (est.avisouSurdo || est.soGuarda || pontes.get(est.voz.id) !== est) return;
+  est.avisouSurdo = true;
+  const vira = new Date(); vira.setUTCHours(24, 1, 0, 0);
+  const texto = tAvisos(est.lang).surdo(vira.toLocaleTimeString(est.lang, { hour: '2-digit', minute: '2-digit', timeZone: fusoDo(est.voz.guild) }));
+  log('avisei a call que a transcrição parou', est.voz.id);
+  est.texto.send({ content: '🔇 ' + texto, allowedMentions: { parse: [] } }).catch(() => {});
+  falar(est, texto);
+}
+
 // Som curto na call, só com o bot calado e sem nada na fila.
 function tocarSom(est, som) {
   if (est.tocando || est.fila.length || !est.conexao || est.player?.state.status !== AudioPlayerStatus.Idle) return false;
@@ -745,6 +759,7 @@ async function transcrever(est, uid, pacotes, hora) {
   } catch (e) {
     log('transcrever falhou', e.message);
   } finally {
+    avisarSurdo(est);
     transcrevendo--;
     const prox = esperaTranscrever.shift();
     if (prox) transcrever(...prox);
@@ -1023,7 +1038,7 @@ async function aoComando(i) {
     if (AUTONOMIAS.includes(v)) cmds.mudarAutonomia(i.guild.id, v);
     const sons = i.options.getString('sons');
     if (sons) { (servidores[i.guild.id] ||= {}).sons = sons === 'ligar'; salvarServidores(); }
-    return responder(i, (v ? tc(lang).mudou[v] + '\n\n' : '') + (sons ? tAvisos(lang).mudou[sons] + '\n\n' : '') + cmds.resumoConfig(i.guild, lang));
+    return abrirPainel(i, lang, (v ? tc(lang).mudou[v] + '\n\n' : '') + (sons ? tAvisos(lang).mudou[sons] + '\n\n' : '') + cmds.resumoConfig(i.guild, lang));
   }
 
   if (i.commandName === 'musecall-log') {
@@ -1059,6 +1074,12 @@ async function aoComando(i) {
     if (est) est.texto.send({ content: tx(est.lang).avisoNovo, allowedMentions: { parse: [] } }).catch(() => {});
     return i.editReply({ content: t.novoLink });
   }
+}
+
+// Botão com o link pessoal do painel. Só depois de conferir que é o dono, e só ele vê.
+function abrirPainel(i, lang, antes = '') {
+  const botao = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(tc(lang).btPainel).setURL(painelDono.link(i.guild.id, i.user.id, lang));
+  return i.reply({ content: (antes ? antes + '\n\n' : '') + tc(lang).painel, components: [new ActionRowBuilder().addComponents(botao)], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
 // O plano do servidor, com o botão do teste de 7 dias quando ele ainda não foi usado.
@@ -1140,6 +1161,7 @@ const guardiao = criarGuardiao({
 
 // Painel do dono do MuseCall (docs/admin.html): servidores e plano, com a senha do .env.
 const painel = criarPainel({ senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
+const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 
 const cmds = criarComandos({
@@ -1189,6 +1211,7 @@ const botoesAutonomia = (t) => new ActionRowBuilder().addComponents(
   new ButtonBuilder().setCustomId('cfg:aut:confirmar').setLabel(t.escolha.confirmar).setStyle(ButtonStyle.Success),
   new ButtonBuilder().setCustomId('cfg:aut:parcial').setLabel(t.escolha.parcial).setStyle(ButtonStyle.Primary),
   new ButtonBuilder().setCustomId('cfg:aut:total').setLabel(t.escolha.total).setStyle(ButtonStyle.Danger),
+  new ButtonBuilder().setCustomId('cfg:painel').setLabel(t.btPainel).setStyle(ButtonStyle.Secondary),
 );
 
 async function receberDono(guild, canal) {
@@ -1205,8 +1228,10 @@ async function receberDono(guild, canal) {
 async function aoBotaoConfig(i) {
   const v = i.customId.split(':')[2];
   const t = tc(idiomaDe(i.locale));
-  if (!i.guild || !AUTONOMIAS.includes(v)) return i.update({ components: [] });
+  const painelPedido = i.customId === 'cfg:painel';
+  if (!i.guild || (!painelPedido && !AUTONOMIAS.includes(v))) return i.update({ components: [] });
   if (i.user.id !== i.guild.ownerId) return responder(i, t.soDono);
+  if (painelPedido) return abrirPainel(i, idiomaDe(i.locale));
   cmds.mudarAutonomia(i.guild.id, v);
   const tsv = tc(idiomaDe(i.guild.preferredLocale)); // a mensagem fica no idioma do servidor
   await i.update({ content: tsv.recepcao(i.guild.ownerId) + '\n\n' + tsv.escolhido(v), components: [botoesAutonomia(tsv)], allowedMentions: { parse: [] } });
@@ -1271,6 +1296,7 @@ client.on(Events.Error, (e) => log('erro do Discord', e.message));
 if (process.env.PORT) {
   http.createServer(async (req, res) => {
     try {
+      if (await painelDono.atender(req, res)) return;
       if (painel && await painel(req, res)) return;
     } catch (e) {
       log('painel falhou', e.message);

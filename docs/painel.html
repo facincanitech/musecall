@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" /><meta name="referrer" content="no-referrer" /><meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," /><title>MuseCall</title>
+<style>
+:root{--bg:#070812;--panel:#12132a;--panel2:#171936;--line:rgba(148,155,255,.16);--line2:rgba(148,155,255,.28);--ink:#f2f3ff;--muted:#a7aad0;--blurple:#5865f2;--mint:#57f287;--amber:#ffb02e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Manrope",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 18px 110px}
+.previa{border:1px solid rgba(255,176,46,.4);color:var(--amber);border-radius:10px;padding:8px 12px;margin-bottom:22px;font-size:.9rem}
+h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1rem;margin:26px 0 8px}
+.sub{color:var(--muted);margin:0 0 18px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.niveis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.nivel{text-align:left;background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:12px 14px}
+.nivel b{display:block}.nivel span{color:var(--muted);font-size:.88rem}
+.nivel[aria-pressed=true]{border-color:var(--blurple);background:#1c1f4a}
+#nivel-txt{color:var(--muted);margin:10px 0 0;min-height:1.5em}
+.legenda{color:var(--muted);font-size:.9rem;margin:22px 0 0;padding:0;list-style:none}.legenda b{color:var(--ink)}
+.grupo{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cmd{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 14px;border-top:1px solid var(--line)}
+.cmd:first-child{border-top:0}
+.cmd small{display:block;color:var(--muted)}
+.seg{display:flex;flex:none;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:3px;gap:2px}
+.seg button{background:none;border:0;border-radius:7px;padding:6px 10px;min-width:86px;color:var(--muted);font-size:.88rem;font-weight:600}
+.seg button[aria-pressed=true][data-v=clique]{background:#33365f;color:var(--ink)}
+.seg button[aria-pressed=true][data-v=pedir]{background:var(--blurple);color:#fff}
+.seg button[aria-pressed=true][data-v=sozinha]{background:var(--mint);color:#06210f}
+.seg button:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.barra{position:fixed;inset:auto 0 0;background:var(--panel2);border-top:1px solid var(--line2);padding:12px 18px}
+.barra div{max-width:824px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#salvar{background:var(--blurple);border:0;border-radius:10px;padding:9px 18px;font-weight:700;color:#fff;flex:none}#salvar:disabled{opacity:.45;cursor:default}
+@media(max-width:640px){.niveis{grid-template-columns:1fr}.cmd{flex-direction:column;align-items:stretch}.seg button{flex:1;min-width:0;padding:8px 4px}}
+[hidden]{display:none!important}
+#msg{background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:18px}
+</style>
+</head>
+<body>
+<main>
+  <div class="previa" id="aviso" hidden></div>
+  <h1 id="titulo"></h1>
+  <p class="sub" id="sub"></p>
+  <p id="msg" role="status"></p>
+  <section id="painel" hidden>
+    <div class="niveis" id="niveis"></div><p id="nivel-txt" aria-live="polite"></p>
+    <ul class="legenda" id="legenda"></ul>
+    <div id="lista"></div>
+  </section>
+</main>
+<div class="barra" id="barra" hidden><div><span id="estado" aria-live="polite"></span><button id="salvar" disabled></button></div></div>
+<script>
+// Painel do dono do servidor: o que a IA principal faz automático. O link vem do
+// /musecall-config e vale 30 min; quem confere tudo é o bot (bot/painel-dono.mjs).
+const BOT = (() => {
+  const q = new URLSearchParams(location.search).get('bot') || '';
+  return /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(q) ? q : 'https://musecall-bot.onrender.com';
+})();
+const T = {
+  pt: { titulo: 'O que a sua IA pode fazer', carregando: 'Carregando…', sub: (s, ia) => s + ' · ' + (ia ? 'IA principal: ' + ia : 'ainda sem IA principal (use /musecall-principal)') + '. Só você, dono do servidor, abre este painel. Os comandos são só seus e da sua IA principal, com a sua autorização.',
+    link: 'Este link venceu ou não vale mais. Use /musecall-config no Discord pra abrir o painel de novo.', bot: 'Não consegui falar com o bot (ele pode estar reiniciando). Recarregue em 1 minuto.', gratis: 'Seu servidor está no plano Grátis: você pode deixar tudo escolhido, mas a IA só usa os comandos no plano Full (/musecall-plano).',
+    niveis: { confirmar: ['Confirmar', 'Você clica em tudo que mexe no servidor'], parcial: ['Parcial', 'Cuida da call sozinha, sem expulsar'], total: ['Total', 'Com você na call, faz tudo o que pedir'] }, pers: 'Personalizado: você mudou a lista. Clique num nível pra voltar pro padrão dele.',
+    modos: { clique: ['Com clique', 'espera você confirmar no Discord.'], pedir: ['Se eu pedir', 'você está na call e pede, ela faz na hora. Sem você na call, espera o clique.'], sozinha: ['Sozinha', 'ela decide e faz, mesmo sem você na call. Até 5 de cada a cada 10 minutos, e nunca contra você ou quem modera.'] },
+    trava: 'Travado: sem você na call, sempre pede o clique', nada: 'Nenhuma mudança', n: (n) => n + (n > 1 ? ' mudanças não salvas' : ' mudança não salva'), salvar: 'Salvar', salvando: 'Salvando…', salvo: 'Salvo. Já vale. Peça pra sua IA mandar /config pra ela ver o que mudou.' },
+  en: { titulo: 'What your AI can do', carregando: 'Loading…', sub: (s, ia) => s + ' · ' + (ia ? 'Main AI: ' + ia : 'no main AI yet (use /musecall-principal)') + '. Only you, the server owner, can open this panel. Commands are only for you and your main AI, with your permission.',
+    link: 'This link has expired or is no longer valid. Use /musecall-config on Discord to open the panel again.', bot: 'I couldn’t reach the bot (it may be restarting). Reload in 1 minute.', gratis: 'Your server is on the Free plan: you can set everything up, but the AI only uses commands on the Full plan (/musecall-plano).',
+    niveis: { confirmar: ['Confirm', 'You click on everything that changes the server'], parcial: ['Partial', 'Looks after the call on its own, never kicks'], total: ['Full', 'With you in the call, does whatever you ask'] }, pers: 'Custom: you changed the list. Click a level to go back to its defaults.',
+    modos: { clique: ['With a click', 'waits for you to confirm on Discord.'], pedir: ['When I ask', 'you’re in the call and ask, it does it right away. Without you in the call, it waits for the click.'], sozinha: ['On its own', 'it decides and does it, even without you in the call. Up to 5 of each every 10 minutes, and never against you or your moderators.'] },
+    trava: 'Locked: without you in the call, it always asks for the click', nada: 'No changes', n: (n) => n + (n > 1 ? ' unsaved changes' : ' unsaved change'), salvar: 'Save', salvando: 'Saving…', salvo: 'Saved and active. Ask your AI to send /config so it sees the change.' },
+  es: { titulo: 'Lo que tu IA puede hacer', carregando: 'Cargando…', sub: (s, ia) => s + ' · ' + (ia ? 'IA principal: ' + ia : 'aún sin IA principal (usa /musecall-principal)') + '. Solo tú, dueño del servidor, abres este panel. Los comandos son solo tuyos y de tu IA principal, con tu autorización.',
+    link: 'Este enlace venció o ya no vale. Usa /musecall-config en Discord para abrir el panel de nuevo.', bot: 'No pude hablar con el bot (puede estar reiniciando). Recarga en 1 minuto.', gratis: 'Tu servidor está en el plan Gratis: puedes dejar todo elegido, pero la IA solo usa los comandos en el plan Full (/musecall-plano).',
+    niveis: { confirmar: ['Confirmar', 'Haces clic en todo lo que cambia el servidor'], parcial: ['Parcial', 'Cuida la llamada sola, sin expulsar'], total: ['Total', 'Contigo en la llamada, hace todo lo que pidas'] }, pers: 'Personalizado: cambiaste la lista. Haz clic en un nivel para volver a su valor.',
+    modos: { clique: ['Con clic', 'espera que confirmes en Discord.'], pedir: ['Si lo pido', 'estás en la llamada y lo pides, lo hace al momento. Sin ti en la llamada, espera el clic.'], sozinha: ['Por su cuenta', 'decide y lo hace, aunque no estés en la llamada. Hasta 5 de cada uno cada 10 minutos, y nunca contra ti o quien modera.'] },
+    trava: 'Bloqueado: sin ti en la llamada, siempre pide el clic', nada: 'Sin cambios', n: (n) => n + (n > 1 ? ' cambios sin guardar' : ' cambio sin guardar'), salvar: 'Guardar', salvando: 'Guardando…', salvo: 'Guardado. Ya vale. Pídele a tu IA que mande /config para que vea el cambio.' },
+};
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e; };
+let t = T[(navigator.language || 'en').slice(0, 2)] || T.en;
+// A chave sai da barra de endereço (print e histórico) e fica só nesta aba.
+const veio = new URLSearchParams(location.hash.slice(1)).get('k');
+if (veio) { sessionStorage.setItem('musecall.meupainel', veio); history.replaceState(null, '', location.pathname + location.search); }
+const chave = veio || sessionStorage.getItem('musecall.meupainel') || '';
+let d, salvo, atual;
+const ids = () => d.grupos.flatMap((g) => g.itens.map((i) => i.id));
+
+async function chamar(permissoes) {
+  const r = await fetch(BOT + '/meu-painel', { method: permissoes ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + chave, ...(permissoes ? { 'content-type': 'application/json' } : {}) }, body: permissoes && JSON.stringify({ permissoes }) });
+  if (!r.ok) throw Object.assign(new Error('bot'), { link: r.status === 401 });
+  return r.json();
+}
+const erro = (e) => (e.link ? t.link : t.bot);
+
+function montar() {
+  t = T[d.lang] || T.en; document.documentElement.lang = d.lang; document.title = 'MuseCall · ' + t.titulo;
+  $('#titulo').textContent = t.titulo; $('#sub').textContent = t.sub(d.servidor, d.ia);
+  $('#aviso').hidden = d.full; $('#aviso').textContent = t.gratis; $('#salvar').textContent = t.salvar;
+  $('#niveis').replaceChildren(...Object.entries(t.niveis).map(([k, [n, x]]) => { const b = el('button', { className: 'nivel' }, el('b', { textContent: n }), el('span', { textContent: x })); b.dataset.n = k; return b; }));
+  $('#legenda').replaceChildren(...Object.values(t.modos).map(([n, x]) => el('li', {}, el('b', { textContent: n + ': ' }), x)));
+  $('#lista').replaceChildren(...d.grupos.flatMap((g) => [el('h2', { textContent: g.nome }), el('div', { className: 'grupo' }, ...g.itens.map((i) => {
+    const seg = el('div', { className: 'seg' }, ...Object.entries(t.modos).map(([v, [n]]) => { const b = el('button', { textContent: n }); b.dataset.c = i.id; b.dataset.v = v; if (v === 'sozinha' && i.travado) { b.disabled = true; b.title = t.trava; } return b; }));
+    seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', i.nome);
+    return el('div', { className: 'cmd' }, el('div', {}, i.nome, ...(i.detalhe ? [el('small', { textContent: i.detalhe })] : [])), seg);
+  }))]));
+  $('#msg').hidden = true; $('#painel').hidden = $('#barra').hidden = false;
+}
+function pintar(msg) {
+  const nivel = Object.keys(d.niveis).find((k) => ids().every((i) => d.niveis[k][i] === atual[i]));
+  document.querySelectorAll('.nivel').forEach((b) => b.setAttribute('aria-pressed', b.dataset.n === nivel));
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', atual[b.dataset.c] === b.dataset.v));
+  $('#nivel-txt').textContent = nivel ? '' : t.pers;
+  const n = ids().filter((i) => atual[i] !== salvo[i]).length;
+  $('#estado').textContent = msg || (n ? t.n(n) : t.nada); $('#salvar').disabled = !n;
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.n) atual = { ...d.niveis[b.dataset.n] };
+  else if (b.dataset.c) atual[b.dataset.c] = b.dataset.v;
+  else {
+    b.disabled = true; $('#estado').textContent = t.salvando;
+    const mandado = { ...atual };
+    try { d = await chamar(mandado); salvo = { ...d.permissoes }; const mudou = ids().some((i) => atual[i] !== salvo[i]); return pintar(mudou ? '' : t.salvo); } catch (x) { return pintar(erro(x)); }
+  }
+  pintar();
+});
+addEventListener('beforeunload', (e) => { if (d && ids().some((i) => atual[i] !== salvo[i])) e.preventDefault(); });
+$('#titulo').textContent = t.titulo; $('#msg').textContent = t.carregando;
+(async () => {
+  if (!chave) { $('#msg').textContent = t.link; return; }
+  try { d = await chamar(); salvo = { ...d.permissoes }; atual = { ...salvo }; montar(); pintar(); } catch (e) { $('#msg').textContent = erro(e); }
+})();
+</script>
+</body>
+</html>
