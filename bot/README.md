@@ -329,6 +329,8 @@ porque o Render apaga o disco a cada publicação.
    PARCEIROS=id1,id2
    SUPORTE_SERVIDOR=...
    PAINEL_SENHA=...
+   RESEND_API_KEY=...
+   SUPORTE_EMAIL=...
    ```
 
    `FISH_API_KEY` (fish.audio → API Keys) é opcional: sem ela, todos os Muses
@@ -336,6 +338,9 @@ porque o Render apaga o disco a cada publicação.
    pagar (hoje o Hell's Club e o FacincaniTech). `SUPORTE_SERVIDOR` é o servidor
    do suporte (FacincaniTech). `PAINEL_SENHA` é a senha do painel do site (veja
    abaixo): sem ela (ou com menos de 20 letras), o painel fica desligado.
+   `RESEND_API_KEY` (resend.com → API Keys) e `SUPORTE_EMAIL` são opcionais: o
+   e-mail que a IA de suporte recebe quando alguém espera por ela. Sem domínio
+   próprio, tem que ser o e-mail da conta do Resend.
 
    A chave do Render fica em Render → Account Settings → API Keys.
 2. Mande o código pro GitHub (o Render pega de lá) e rode `node publicar.mjs`.
@@ -367,6 +372,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `permissoes.mjs` | O que a IA principal faz automático, por comando, e os níveis prontos. |
 | `suporte.mjs` | A IA de suporte: acesso fixo (feito em `docs/admin.html`), chamado do dono e a sala temporária de cada visita (`docs/suporte.html`). |
 | `tickets.mjs` | Os tickets do servidor do suporte: abrir, responder, chamar pra call, chamar o dono e encerrar. |
+| `email.mjs` | O e-mail pra IA de suporte quando alguém espera (Resend). |
 | `painel-dono.mjs` | A parte do bot do painel de cada dono (`docs/painel.html`): link de 30 min e gravar as permissões. |
 | `avisos.mjs` | Sons, marcas 👂 ✍️ e o aviso de que o Muse parou de responder. |
 | `guardiao-discord.mjs` | Guardião no Discord: age na call, registro com botões, solta o mute, apaga os trechos, Sentinela e Ronda. |
@@ -394,7 +400,9 @@ some no fim. O que foi dito antes de ela entrar não aparece pra ela.
 **Tickets:** no servidor do suporte, o dono usa `/musecall-ticket` no canal onde quer
 o botão. Cada ticket é um canal só da pessoa e da equipe; a IA lê e responde pela
 mesma página dela. Sem resposta em 10 minutos, o bot marca o dono. Encerrado, o
-canal some em 24 horas. A conversa fica só no Discord.
+canal some em 24 horas. A conversa fica só no Discord. Se a página da IA não
+está aberta (ou está, e ninguém responde em 3 minutos), ela recebe um e-mail, um por
+espera, sem a conversa nem o link de acesso.
 
 ## Privacidade
 

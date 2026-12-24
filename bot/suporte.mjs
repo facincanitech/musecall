@@ -146,7 +146,7 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
     const antes = chamadoDe(guild.id);
     tiradas.delete(voz.id);
     if (antes && antes.call !== voz.id && !livre(guild.id)) encerrarVisita(antes.call, 'chamado em outra call').catch(() => {});
-    const c = (servidores[guild.id] ||= {}).suporte = { call: voz.id, ate: Date.now() + vale };
+    const c = (servidores[guild.id] ||= {}).suporte = { call: voz.id, desde: Date.now(), ate: Date.now() + vale };
     salvarServidores();
     log('suporte chamado | servidor', guild.id, '| call', voz.id);
     return c;
@@ -203,6 +203,11 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
     if (livre(voz.guild.id)) return true;
     return chamadoDe(voz.guild.id)?.call === voz.id;
   }
+  // Chamaram e ela ainda não entrou (pro e-mail). pedido: o que está guardado.
+  const chamadosSemVisita = () => [...client.guilds.cache.values()].flatMap((g) => {
+    const pedido = chamadoDe(g.id), voz = pedido && g.channels.cache.get(pedido.call);
+    return voz && pode(voz) && !pontes.get(voz.id)?.visita ? [{ pedido, call: voz.name, servidor: g.name }] : [];
+  });
   function calls() {
     const lista = [];
     for (const g of client.guilds.cache.values()) {
@@ -338,5 +343,5 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
     }
   }
 
-  return { gerar, cortar, resumo, temIa: () => !!ia(), nomeIa: () => ia()?.nome || null, ligarTickets: (t) => { tickets = t; }, podeChamar, tirar, chamar, liberar, instalar, jaAvisou, encerrar, chamadoDe, calls, varrer, atender, fecharVisita };
+  return { gerar, cortar, resumo, temIa: () => !!ia(), nomeIa: () => ia()?.nome || null, ligarTickets: (t) => { tickets = t; }, podeChamar, chamadosSemVisita, tirar, chamar, liberar, instalar, jaAvisou, encerrar, chamadoDe, calls, varrer, atender, fecharVisita };
 }

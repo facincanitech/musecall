@@ -38,6 +38,7 @@ import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
 import { criarPainel } from './painel.mjs';
 import { criarPainelDono } from './painel-dono.mjs';
 import { ouvidosDoAmbiente } from './ouvidos.mjs';
+import { criarEmail } from './email.mjs';
 import { criarTickets } from './tickets.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
 import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
@@ -1274,7 +1275,7 @@ const suporte = criarSuporte({
     falar(est, texto);
   },
 });
-const tickets = criarTickets({ client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, suporte, podeNaCall, log });
+const tickets = criarTickets({ client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, suporte, podeNaCall, log, email: criarEmail({ chave: (process.env.RESEND_API_KEY || '').trim(), para: process.env.SUPORTE_EMAIL, log }) });
 suporte.ligarTickets(tickets);
 setInterval(() => { suporte.varrer(); if (client.isReady()) tickets.varrer().catch((e) => log('tickets falharam', e.message)); }, 20 * 1000).unref();
 const painel = criarPainel({ suporte, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });

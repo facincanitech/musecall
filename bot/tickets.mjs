@@ -9,6 +9,9 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags
 import { idiomaDe, limpa } from './ponte.mjs';
 
 export const ESPERA = 10 * 60 * 1000;
+const LONGE = 90 * 1000; // sem a página pedir a lista por isso: a IA não está vendo
+const PARADA = 3 * 60 * 1000; // página aberta, mas ninguém responde: avisa do mesmo jeito
+const PAGINA = 'https://facincanitech.github.io/musecall/suporte.html';
 const APAGA = 24 * 60 * 60 * 1000; // o canal some 1 dia depois de encerrado
 const MAX_ABERTOS = 40;
 const MAX_MSGS = 40;
@@ -84,12 +87,13 @@ const linhas = (s, max) => String(s || '').replace(/[\u0000-\u0009\u000b-\u001f\
 const semMarca = (s) => limpa(s, 40).replace(/[*_`~|\\<>@:]/g, '') || '?';
 const MARCA = /^(🛟|💬) \*\*([^*]+):\*\* ([\s\S]+)$/u; // o que o bot posta em nome da IA e da pessoa
 
-export function criarTickets({ client, servidores, salvarServidores, servidorDoSuporte, suporte, podeNaCall, log = () => {} }) {
+export function criarTickets({ client, servidores, salvarServidores, servidorDoSuporte, suporte, podeNaCall, email = null, log = () => {} }) {
   const casa = () => client.guilds.cache.get(servidorDoSuporte);
   const todos = () => ((servidores[servidorDoSuporte] ||= {}).tickets ||= {});
   const aberto = (id) => { const t = servidorDoSuporte && todos()[id]; return t && !t.fechado ? t : null; };
   const conversas = new Map(); // canal -> [{ de, quem, texto, hora }]
   const abrindo = new Set();
+  let vista = 0; // última vez que a página da IA pediu a lista
   const privado = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 
   const botaoAbrir = (t) => new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('tk:abrir').setLabel(t.btAbrir).setEmoji('🛟').setStyle(ButtonStyle.Primary));
@@ -236,6 +240,7 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
   // ---------- A página da IA ----------
 
   async function lista() {
+    vista = Date.now();
     const saida = [];
     if (!servidorDoSuporte) return saida;
     for (const [id, t] of Object.entries(todos())) {
@@ -263,6 +268,22 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     return { ok: true };
   }
 
+  // Um e-mail só com tudo que espera e ainda não foi avisado. Cada espera avisa uma vez.
+  async function avisarPorEmail(agora) {
+    if (!email || !suporte.temIa()) return;
+    const falta = (desde) => agora - desde > (agora - vista > LONGE ? 0 : PARADA);
+    const tks = Object.entries(todos()).filter(([id, t]) => !t.fechado && t.espera && !(t.email >= t.espera) && falta(t.espera) && client.channels.cache.has(id)).map(([, t]) => t);
+    const cs = suporte.chamadosSemVisita().filter((c) => !c.pedido.email && falta(c.pedido.desde || 0));
+    const n = tks.length + cs.length;
+    if (!n) return;
+    const linhasDoEmail = [...tks.map((t) => `- Ticket de ${t.nome}`), ...cs.map((c) => `- Chamaram pra call "${semMarca(c.call)}" (${semMarca(c.servidor)})`)];
+    const foi = await email(`MuseCall: ${n === 1 ? '1 pedido' : n + ' pedidos'} de suporte esperando`, `${linhasDoEmail.join('\n')}\n\nAbra o seu link de suporte do MuseCall (o que está guardado com você) e responda por lá.\nSe este navegador já entrou uma vez, basta: ${PAGINA}\n`);
+    if (!foi) return;
+    for (const t of tks) t.email = agora;
+    for (const c of cs) c.pedido.email = agora;
+    salvarServidores();
+  }
+
   async function varrer(agora = Date.now()) {
     const g = casa();
     if (!g || g.available === false) return; // Discord fora: não dá pra saber o que existe
@@ -274,6 +295,7 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
       const jaChamou = t.chamou && (t.chamou >= t.espera || agora - t.chamou < 6 * ESPERA);
       if (t.espera && !jaChamou && agora - t.espera > ESPERA) await chamarDono(id, tTicket(t.lang).demora).catch((e) => log('chamar dono falhou', e.message));
     }
+    await avisarPorEmail(agora);
   }
 
   return { postar, aoInteragir, aoMensagem, lista, agir, varrer };

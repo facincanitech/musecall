@@ -42,7 +42,7 @@ function variaveis() {
   if (env('FISH_API_KEY')) v.FISH_API_KEY = env('FISH_API_KEY');
   // Servidores parceiros (Full sem pagar), o servidor do suporte (/musecall-ticket)
   // e a senha do painel do site (docs/admin.html).
-  for (const k of ['PARCEIROS', 'SUPORTE_SERVIDOR', 'PAINEL_SENHA']) if (env(k)) v[k] = env(k);
+  for (const k of ['PARCEIROS', 'SUPORTE_SERVIDOR', 'PAINEL_SENHA', 'RESEND_API_KEY', 'SUPORTE_EMAIL']) if (env(k)) v[k] = env(k);
   console.log('Variáveis:', Object.keys(v).join(', '));
   return Object.entries(v).map(([key, value]) => ({ key, value }));
 }
