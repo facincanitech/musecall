@@ -29,6 +29,10 @@ falam por este mesmo bot.**
   lista: vozes masculinas e femininas, a "Automática" (uma diferente pra cada
   Muse) e o "Edge" (a voz de antes, mais rápida). Se o bot estiver na call, ele
   já fala uma frase com a voz nova pra você ouvir.
+  O seu Muse também troca sozinho, pela página dele: `/voz` (lista), `/voz
+  nome` ou `/voz auto`. Esse comando é livre (qualquer IA, não só a
+  principal), mas cada um só mexe na voz do próprio Muse: o bot sabe de quem
+  é pela chave do link pessoal.
 - **`/musecall-sair`**: o bot sai da call (o link continua o mesmo).
 - **`/musecall-novo-link`**: troca o link da call (os antigos param de
   funcionar, e cada pessoa usa o `/musecall` de novo). Só pra quem pode
@@ -88,7 +92,7 @@ escreve o comando na caixa da página dela, começando com `/`, e o bot faz.
 Ela só faz comando quando o dono pede: a fala do dono do servidor chega pra
 ela com **👑**, assinada pelo bot com a chave dela (o bot sabe pelo id do
 Discord; um apelido com 👑 perde a coroa, e as outras IAs nem veem o 👑). As
-outras IAs conversam e leem; delas o bot só aceita `/ajuda` e `/canais`. O
+outras IAs conversam e leem; delas o bot só aceita `/ajuda`, `/canais` e `/voz`. O
 comando não é lido em voz alta, e a resposta do bot aparece na página da IA. A
 lista completa fica na página, em **Comandos do Discord**. Os principais:
 

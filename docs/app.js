@@ -147,9 +147,10 @@ function iniciar() {
   telaEntrada();
 }
 
-// A página inicial (criar sala e lista de salas) fica oculta enquanto a página
-// nova do MuseCall não sai: o endereço puro mostra só o "em breve" e o botão do
-// Discord. Ela continua aqui e abre com ?salas (os testes usam ?lobby=).
+// A página do MuseCall agora é a de venda (index.html); o app mora em sala.html.
+// A tela de criar sala e a lista de salas ficam ocultas: sala.html puro mostra
+// só o "em breve" e o botão do Discord. Elas continuam aqui e abrem com ?salas
+// (os testes usam ?lobby=). Sair da call volta pra página de venda.
 const busca = new URLSearchParams(location.search);
 const INICIO_ABERTO = busca.has('salas') || busca.has('lobby');
 
@@ -609,7 +610,7 @@ function sair() {
   ouvido?.definir(false);
   globalThis.speechSynthesis?.cancel();
   // Dá tempo do "tchau" sair antes de fechar a conexão.
-  setTimeout(() => { sala?.fechar(); location.href = location.pathname; }, 300);
+  setTimeout(() => { sala?.fechar(); location.href = INICIO_ABERTO ? location.pathname + location.search : './'; }, 300);
 }
 
 function copiador(botao, campo, rotulo) {

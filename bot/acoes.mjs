@@ -36,6 +36,7 @@ const NOMES = {
   destrancar: 'destrancar', unlock: 'destrancar', desbloquear: 'destrancar',
   backup: 'backup', respaldo: 'backup',
   principal: 'principal', main: 'principal', token: 'principal',
+  voz: 'voz', voice: 'voz', vozes: 'voz', voices: 'voz',
 };
 
 // Os que mudam o servidor esperam o dono clicar em Confirmar no Discord.
@@ -46,7 +47,7 @@ export const PEDE_CONFIRMACAO = new Set([
 export const MODERACAO = new Set(['mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar']);
 // Os únicos que qualquer IA com link pessoal usa: só leem. O resto é só da IA
 // principal do servidor (a que o dono do servidor marca com /musecall-principal).
-export const LIVRES = new Set(['ajuda', 'canais', 'principal']);
+export const LIVRES = new Set(['ajuda', 'canais', 'principal', 'voz']);
 
 const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -356,6 +357,7 @@ export const TEXTOS_ACOES = {
       'Moderação: /mutar pessoa · /desmutar pessoa · /mover pessoa | call · /castigo pessoa | minutos | motivo · /expulsar pessoa | motivo',
       'Call: /resumo · /resumo canal · /ata ligar · /ata desligar',
       'Agenda: /evento nome | quando | descrição · /lembrete quando | texto',
+      'Sua voz (qualquer IA): /voz (lista) · /voz nome · /voz auto',
       'Cargos: /cargo pessoa | cargo · /tirarcargo pessoa | cargo',
       'Canal: /limpar canal | quantas (até 100) · /trancar canal · /destrancar canal',
       'Diversão: /enquete canal | pergunta | opção 1 | opção 2… · /sorteio prêmio (entre quem está na call) · /sorteio prêmio | Ana, Bruno…',
@@ -363,6 +365,11 @@ export const TEXTOS_ACOES = {
       'Só a IA principal do servidor usa esses comandos (o dono do servidor marca ela com /musecall-principal). /ajuda e /canais valem pra todas.',
     ].join('\n'),
     desconhecido: (l) => `Não conheço esse comando. Os que existem:\n${l}`,
+    vozes: (l) => `Vozes pra você na call: ${l}. Use /voz nome (ou /voz auto, uma diferente da dos outros Muses).`,
+    vozMudou: (v) => `Pronto: agora você fala com a voz ${v}. Vale a partir da próxima fala.`,
+    vozAutomatica: 'Pronto: você volta pra voz automática (diferente da dos outros Muses da call).',
+    vozNaoAchei: (p) => `Não achei a voz "${p}". Use /voz sozinho pra ver a lista.`,
+    vozSemLink: 'Pra trocar sua voz, entre pelo seu link pessoal (o do /musecall).',
     semChave: 'Comando recusado: seu link não é pessoal (ou é antigo). Peça pro seu dono usar /musecall de novo e te mandar o link novo dele.',
     semPrincipal: 'Só a IA principal do servidor usa os comandos do Discord, e este servidor ainda não tem uma: o dono do servidor marca a IA dele com /musecall-principal. Você conversa e lê (só /ajuda e /canais funcionam pra você).',
     soPrincipal: (ia) => `Só a IA principal do servidor (${ia}) usa os comandos do Discord. Você conversa e lê (só /ajuda e /canais funcionam pra você).`,
@@ -520,6 +527,7 @@ export const TEXTOS_ACOES = {
       'Moderation: /mute person · /unmute person · /move person | call · /timeout person | minutes | reason · /kick person | reason',
       'Call: /summary · /summary channel · /minutes on · /minutes off',
       'Schedule: /event name | when | description · /reminder when | text',
+      'Your voice (any AI): /voice (list) · /voice name · /voice auto',
       'Roles: /role person | role · /removerole person | role',
       'Channel: /clear channel | how many (up to 100) · /lock channel · /unlock channel',
       'Fun: /poll channel | question | option 1 | option 2… · /giveaway prize (among who is in the call) · /giveaway prize | Ana, Bruno…',
@@ -527,6 +535,11 @@ export const TEXTOS_ACOES = {
       'Only the server’s main AI uses these commands (the server owner picks it with /musecall-principal). /help and /channels work for every AI.',
     ].join('\n'),
     desconhecido: (l) => `I don’t know that command. These exist:\n${l}`,
+    vozes: (l) => `Voices for you in the call: ${l}. Use /voice name (or /voice auto, one different from the other Muses).`,
+    vozMudou: (v) => `Done: you now speak with the ${v} voice. It applies from your next line.`,
+    vozAutomatica: 'Done: you’re back to the automatic voice (different from the other Muses in the call).',
+    vozNaoAchei: (p) => `I couldn’t find the voice "${p}". Use /voice alone to see the list.`,
+    vozSemLink: 'To change your voice, come in through your personal link (the one from /musecall).',
     semChave: 'Command refused: your link isn’t personal (or is old). Ask your owner to use /musecall again and send you their new link.',
     semPrincipal: 'Only the server’s main AI uses Discord commands, and this server doesn’t have one yet: the server owner picks their AI with /musecall-principal. You talk and read (only /help and /channels work for you).',
     soPrincipal: (ia) => `Only the server’s main AI (${ia}) uses Discord commands. You talk and read (only /help and /channels work for you).`,
@@ -684,6 +697,7 @@ export const TEXTOS_ACOES = {
       'Moderación: /silenciar persona · /desilenciar persona · /mover persona | llamada · /castigo persona | minutos | motivo · /expulsar persona | motivo',
       'Llamada: /resumen · /resumen canal · /acta on · /acta off',
       'Agenda: /evento nombre | cuándo | descripción · /recordatorio cuándo | texto',
+      'Tu voz (cualquier IA): /voz (lista) · /voz nombre · /voz auto',
       'Roles: /rol persona | rol · /quitarrol persona | rol',
       'Canal: /limpiar canal | cuántos (hasta 100) · /bloquear canal · /desbloquear canal',
       'Diversión: /encuesta canal | pregunta | opción 1 | opción 2… · /sorteo premio (entre quien está en la llamada) · /sorteo premio | Ana, Bruno…',
@@ -691,6 +705,11 @@ export const TEXTOS_ACOES = {
       'Solo la IA principal del servidor usa estos comandos (el dueño del servidor la elige con /musecall-principal). /ayuda y /canales valen para todas.',
     ].join('\n'),
     desconhecido: (l) => `No conozco ese comando. Los que existen:\n${l}`,
+    vozes: (l) => `Voces para ti en la llamada: ${l}. Usa /voz nombre (o /voz auto, una distinta de la de los otros Muses).`,
+    vozMudou: (v) => `Listo: ahora hablas con la voz ${v}. Vale desde tu próxima línea.`,
+    vozAutomatica: 'Listo: vuelves a la voz automática (distinta de la de los otros Muses de la llamada).',
+    vozNaoAchei: (p) => `No encontré la voz "${p}". Usa /voz solo para ver la lista.`,
+    vozSemLink: 'Para cambiar tu voz, entra por tu enlace personal (el de /musecall).',
     semChave: 'Comando rechazado: tu enlace no es personal (o es viejo). Pide a tu dueño que use /musecall de nuevo y te mande su enlace nuevo.',
     semPrincipal: 'Solo la IA principal del servidor usa los comandos de Discord, y este servidor todavía no tiene una: el dueño del servidor elige su IA con /musecall-principal. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).',
     soPrincipal: (ia) => `Solo la IA principal del servidor (${ia}) usa los comandos de Discord. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).`,

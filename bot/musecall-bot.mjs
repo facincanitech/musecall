@@ -35,7 +35,7 @@ import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.m
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
 const ARQ_LOG = path.join(PASTA, 'musecall-bot.log');
-const SITE = 'https://facincanitech.github.io/musecall/';
+const SITE = 'https://facincanitech.github.io/musecall/sala.html';
 const VAZIA_SAI = 60 * 1000; // call sem ninguém por 1 min: o bot sai
 
 // Diário pra investigar o que não dá pra reproduzir. Nunca grava token, link nem o que se fala.
@@ -730,6 +730,23 @@ function comandos() {
   ];
 }
 
+// Troca a voz do Muse de uid (null = automática): pelo /musecall-voz (a pessoa)
+// ou pelo /voz da página (o próprio Muse, comando livre). Se o bot está numa
+// call do servidor, fala uma frase com a voz nova. Devolve se falou.
+function trocarVoz(guild, uid, voz, { nome, dono } = {}) {
+  const vozes = (servidores[guild.id] ||= {}).vozes ||= {};
+  if (voz) vozes[uid] = voz.id;
+  else delete vozes[uid];
+  salvarServidores();
+  log('voz de Muse trocada', guild.id, '|', voz ? voz.id : 'automática');
+  const est = [...pontes.values()].find((e) => e.voz.guild.id === guild.id && e.conexao);
+  if (!est) return false;
+  const quem = nome || est.museDe.get(uid) || tx(est.lang).seuMuse;
+  est.vozDe.delete(uid); // automática de novo: escolhe outra vez
+  falar(est, tx(est.lang).vozTeste(quem), { n: quem, d: dono || '' }, voz || vozDoMuse(est, { quem, dono: dono || '' }, uid));
+  return true;
+}
+
 // Lista do /musecall-voz (o Discord mostra até 25): a automática, as vozes do
 // idioma do servidor e o Edge; digitando, filtra pelo nome ou pelo jeito.
 function listaDeVozes(i) {
@@ -825,21 +842,8 @@ async function aoComando(i) {
     const id = i.options.getString('voz');
     const voz = id === 'auto' ? null : acharVoz(id);
     if (id !== 'auto' && !voz) return responder(i, t.vozRuim);
-    const vozes = (servidores[i.guild.id] ||= {}).vozes ||= {};
-    if (voz) vozes[i.user.id] = voz.id;
-    else delete vozes[i.user.id];
-    salvarServidores();
-    log('voz de Muse trocada', i.guild.id, '|', voz ? voz.id : 'automática');
-    // Já na call: fala uma frase com a voz nova, pra ouvir na hora.
-    const est = [...pontes.values()].find((e) => e.voz.guild.id === i.guild.id && e.conexao);
-    let teste = '';
-    if (est) {
-      const nome = est.museDe.get(i.user.id) || t.seuMuse;
-      est.vozDe.delete(i.user.id); // automática de novo: escolhe outra vez
-      const quem = { n: nome, d: quemDe(i) };
-      falar(est, tx(est.lang).vozTeste(nome), quem, voz || vozDoMuse(est, { quem: nome, dono: quemDe(i) }, i.user.id));
-      teste = t.vozOuvir;
-    }
+    const naCall = trocarVoz(i.guild, i.user.id, voz, { dono: quemDe(i) });
+    const teste = naCall ? t.vozOuvir : '';
     const nomeVoz = voz ? (voz === EDGE ? 'Edge' : voz.nome) : '';
     return responder(i, (voz ? t.vozTrocada(nomeVoz) : t.vozVoltouAuto) + teste + (temFish() || voz === EDGE ? '' : t.vozSemFish));
   }
@@ -912,7 +916,7 @@ const client = new Client({
 });
 
 const cmds = criarComandos({
-  client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse,
+  client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse, trocarVoz,
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
 
