@@ -397,7 +397,8 @@ e o dono do MuseCall é marcado no `#muse-comandos` dele. Ela nunca recebe a
 chave da sala da call: cada visita é uma sala temporária ligada à da call, que
 some no fim. O que foi dito antes de ela entrar não aparece pra ela.
 
-**Tickets:** no servidor do suporte, o dono usa `/musecall-ticket` no canal onde quer
+**Tickets:** todo servidor ganha um canal `#muse-suporte` com o botão, na categoria
+MuseCall (no do suporte, todos veem; nos outros, é privado). No servidor do suporte, o dono usa `/musecall-ticket` no canal onde quer
 o botão. Nos outros servidores, quem gerencia abre pelo `/musecall-suporte` ou pelo
 aviso de instalação: nasce um canal lá e o par dele no servidor do suporte, e o bot
 leva as mensagens de um pro outro. Cada ticket é um canal só da pessoa e da equipe; a IA lê e responde pela

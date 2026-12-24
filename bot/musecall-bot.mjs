@@ -1325,6 +1325,8 @@ client.once(Events.ClientReady, async (c) => {
   avisarPlanos().catch(() => {});
   setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
   await registrarComandos(c).catch((e) => log('registrar comandos falhou', e.message));
+  // Servidor de antes do canal do suporte ganha ele agora.
+  for (const g of c.guilds.cache.values()) await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', g.id, e.message));
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
     // Canal de texto da versão antiga (antes da call de voz), ou apagado: limpa.
@@ -1354,6 +1356,7 @@ client.on(Events.GuildCreate, (g) => {
 canaisDoServidor(g).catch((e) => { log('canais do servidor falharam', e.message); return {}; })
     .then(async ({ comandos }) => {
       await receberDono(g, comandos).catch((e) => log('recepção do dono falhou', e.message));
+      await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', e.message));
       await avisarSuporteLigado(g, comandos).catch((e) => log('aviso do suporte falhou', e.message));
       testeDeEntrada(g, comandos); // sem canal (falta permissão), o teste vale do mesmo jeito
     });

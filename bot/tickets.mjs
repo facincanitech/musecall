@@ -24,6 +24,8 @@ const MAX_MSGS = 40;
 export const TEXTOS_TICKET = {
   pt: {
     painel: '🛟 **Suporte do MuseCall**\nDúvida ou problema com o MuseCall? Abra um ticket. Quem responde é a nossa **IA de suporte**, por texto ou entrando na sua call, e ela chama uma pessoa da equipe quando não der conta.',
+    canal: 'muse-suporte',
+    painelFora: '🛟 **Suporte do MuseCall**\nDúvida ou problema com o MuseCall? Abra um ticket: nasce um canal privado aqui no servidor, e a equipe do MuseCall e a nossa **IA de suporte** respondem nele. Quem gerencia o servidor pode abrir.',
     btAbrir: 'Abrir ticket',
     modal: 'Suporte do MuseCall', campo: 'Como a gente ajuda?',
     aberto: (c) => `✅ Ticket aberto: ${c}`,
@@ -49,6 +51,8 @@ export const TEXTOS_TICKET = {
   },
   en: {
     painel: '🛟 **MuseCall support**\nA question or a problem with MuseCall? Open a ticket. Our **support AI** replies, by text or by joining your call, and it calls someone from the team when it can’t solve it.',
+    canal: 'muse-support',
+    painelFora: '🛟 **MuseCall support**\nA question or a problem with MuseCall? Open a ticket: a private channel is created here in the server, and the MuseCall team and our **support AI** reply in it. Whoever manages the server can open one.',
     btAbrir: 'Open ticket',
     modal: 'MuseCall support', campo: 'How can we help?',
     aberto: (c) => `✅ Ticket opened: ${c}`,
@@ -74,6 +78,8 @@ export const TEXTOS_TICKET = {
   },
   es: {
     painel: '🛟 **Soporte de MuseCall**\n¿Una duda o un problema con MuseCall? Abre un ticket. Responde nuestra **IA de soporte**, por texto o entrando en tu llamada, y llama a una persona del equipo cuando no pueda resolverlo.',
+    canal: 'muse-soporte',
+    painelFora: '🛟 **Soporte de MuseCall**\n¿Una duda o un problema con MuseCall? Abre un ticket: se crea un canal privado aquí en el servidor, y el equipo de MuseCall y nuestra **IA de soporte** responden en él. Lo puede abrir quien administra el servidor.',
     btAbrir: 'Abrir ticket',
     modal: 'Soporte de MuseCall', campo: '¿Cómo te ayudamos?',
     aberto: (c) => `✅ Ticket abierto: ${c}`,
@@ -174,6 +180,32 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     salvarServidores();
     await i.channel.send({ content: ts.painel, components: [botaoAbrir(ts)], allowedMentions: { parse: [] } });
     return privado(i, '✅');
+  }
+
+  // O canal fixo com o botão, na categoria MuseCall. No servidor do suporte, todo
+  // mundo vê (ninguém escreve); nos outros, privado como os outros canais do bot.
+  // Uma vez por servidor: se o dono apagar, não volta.
+  async function criarCanal(guild) {
+    const c = servidores[guild.id]?.canais;
+    const cat = c?.categoria && guild.channels.cache.get(c.categoria);
+    const eu = guild.members.me;
+    if (!servidorDoSuporte || !cat || c.suporte || !eu?.permissions.has(P.ManageChannels)) return null;
+    const daCasa = guild.id === servidorDoSuporte;
+    const t = tTicket(idiomaDe(guild.preferredLocale));
+    const tem = (l) => l.filter((x) => eu.permissions.has(x));
+    const canal = await guild.channels.create({
+      name: t.canal, type: ChannelType.GuildText, parent: cat.id, reason: 'MuseCall: canal do suporte',
+      permissionOverwrites: [
+        { id: guild.id, type: OverwriteType.Role, ...(daCasa ? { allow: tem([P.ViewChannel, P.ReadMessageHistory]), deny: tem([P.SendMessages]) } : { deny: [P.ViewChannel] }) },
+        { id: client.user.id, type: OverwriteType.Member, allow: tem([P.ViewChannel, P.SendMessages, P.ReadMessageHistory]) },
+      ],
+    });
+    try { await canal.send({ content: daCasa ? t.painel : t.painelFora, components: [botaoAbrir(t)], allowedMentions: { parse: [] } }); }
+    catch (e) { await canal.delete('Sem o botão').catch(() => {}); throw e; }
+    c.suporte = canal.id;
+    salvarServidores();
+    log('canal do suporte criado no servidor', guild.id);
+    return canal;
   }
 
   async function abrir(i) {
@@ -372,5 +404,5 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     await avisarPorEmail(agora);
   }
 
-  return { postar, botaoAbrir: (lang) => botaoAbrir(tTicket(lang)), aoInteragir, aoMensagem, lista, agir, varrer };
+  return { postar, criarCanal, botaoAbrir: (lang) => botaoAbrir(tTicket(lang)), aoInteragir, aoMensagem, lista, agir, varrer };
 }
