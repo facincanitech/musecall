@@ -112,7 +112,7 @@
     } catch (e) {
       $('#entrada').hidden = false;
       $('#painel').hidden = true;
-      if (e.status === 401) { esquecer(); avisar('Senha errada.'); }
+      if (e.status === 401) { esquecer(); avisar('Senha errada. Copie só o que vem depois de PAINEL_SENHA= no bot\\.env.'); }
       else avisar(e.status ? e.message : 'Não achei o bot (ele pode estar reiniciando). Tente de novo em 1 minuto.');
     }
   }
@@ -169,7 +169,8 @@
 
   $('#form-senha').addEventListener('submit', (ev) => {
     ev.preventDefault();
-    senha = $('#senha').value.trim();
+    // Colou a linha inteira do .env, ou com aspas: fica só a senha.
+    senha = $('#senha').value.trim().replace(/^PAINEL_SENHA\s*=\s*/i, '').replace(/^["']|["']$/g, '').trim();
     $('#senha').value = '';
     ($('#lembrar').checked ? localStorage : sessionStorage).setItem(GUARDA, senha);
     carregar();

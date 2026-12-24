@@ -32,6 +32,7 @@ import { criarComandos } from './comandos.mjs';
 import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
 import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
 import { criarGuardiao } from './guardiao-discord.mjs';
+import { AUTONOMIAS, TEXTOS_CONFIG, tc } from './config.mjs';
 import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
 import { criarPainel } from './painel.mjs';
 import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
@@ -770,6 +771,7 @@ function comandos() {
   const G = TEXTOS_GUARDIAO;
   const locG = (k) => ({ 'pt-BR': G.pt[k], 'en-US': G.en[k], 'en-GB': G.en[k], 'es-ES': G.es[k], 'es-419': G.es[k] });
   const nomes = (en, es) => ({ 'en-US': en, 'en-GB': en, 'es-ES': es, 'es-419': es });
+  const locC = (k) => ({ 'pt-BR': TEXTOS_CONFIG.pt[k], 'en-US': TEXTOS_CONFIG.en[k], 'en-GB': TEXTOS_CONFIG.en[k], 'es-ES': TEXTOS_CONFIG.es[k], 'es-419': TEXTOS_CONFIG.es[k] });
   const escolhas = (lista, k) => lista.map((v) => ({ name: G.pt[k][v], nameLocalizations: { 'en-US': G.en[k][v], 'en-GB': G.en[k][v], 'es-ES': G.es[k][v], 'es-419': G.es[k][v] }, value: v }));
   return [
     { ...base, name: 'musecall', description: TEXTOS.pt.descMusecall, descriptionLocalizations: loc('descMusecall') },
@@ -780,6 +782,13 @@ function comandos() {
       options: [{ type: ApplicationCommandOptionType.String, name: 'ia', description: TEXTOS.pt.opcaoIa, descriptionLocalizations: loc('opcaoIa'), required: false, maxLength: 40 }],
     },
     { ...base, name: 'musecall-log', description: TEXTOS.pt.descLog, descriptionLocalizations: loc('descLog'), defaultMemberPermissions: P.ManageGuild },
+    {
+      ...base, name: 'musecall-config', description: TEXTOS_CONFIG.pt.desc, descriptionLocalizations: locC('desc'), defaultMemberPermissions: P.ManageGuild,
+      options: [{
+        type: ApplicationCommandOptionType.String, name: 'autonomia', nameLocalizations: nomes('autonomy', 'autonomia'), description: TEXTOS_CONFIG.pt.opAutonomia, descriptionLocalizations: locC('opAutonomia'), required: false,
+        choices: AUTONOMIAS.map((v) => ({ name: TEXTOS_CONFIG.pt.escolha[v], nameLocalizations: { 'en-US': TEXTOS_CONFIG.en.escolha[v], 'en-GB': TEXTOS_CONFIG.en.escolha[v], 'es-ES': TEXTOS_CONFIG.es.escolha[v], 'es-419': TEXTOS_CONFIG.es.escolha[v] }, value: v })),
+      }],
+    },
     { ...base, name: 'musecall-plano', description: TEXTOS_PLANO.pt.desc, descriptionLocalizations: { 'pt-BR': TEXTOS_PLANO.pt.desc, 'en-US': TEXTOS_PLANO.en.desc, 'en-GB': TEXTOS_PLANO.en.desc, 'es-ES': TEXTOS_PLANO.es.desc, 'es-419': TEXTOS_PLANO.es.desc }, defaultMemberPermissions: P.ManageGuild },
     {
       ...base, name: 'musecall-voz', description: TEXTOS.pt.descVoz, descriptionLocalizations: loc('descVoz'),
@@ -943,6 +952,15 @@ async function aoComando(i) {
     return i.reply({ ...respostaPlano(i.guild, idiomaDe(i.locale)), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   }
 
+  // A configuração do servidor (o que está setado) e a autonomia da IA principal: só o dono.
+  if (i.commandName === 'musecall-config') {
+    const lang = idiomaDe(i.locale);
+    if (i.user.id !== i.guild.ownerId) return responder(i, tc(lang).soDono);
+    const v = i.options.getString('autonomia');
+    if (AUTONOMIAS.includes(v)) cmds.mudarAutonomia(i.guild.id, v);
+    return responder(i, (v ? tc(lang).mudou[v] + '\n\n' : '') + cmds.resumoConfig(i.guild, lang));
+  }
+
   if (i.commandName === 'musecall-log') {
     if (i.user.id !== i.guild.ownerId && !i.memberPermissions?.has(P.ManageGuild)) return responder(i, t.soGerenteLog);
     return responder(i, cmds.verHistorico(i.guild, idiomaDe(i.locale)));
@@ -1094,16 +1112,46 @@ client.once(Events.ClientReady, async (c) => {
   }
 });
 
-// Convidaram o bot pra um servidor: já cria a categoria MuseCall e os dois canais.
+// Convidaram o bot pra um servidor: já cria a categoria MuseCall e os dois
+// canais e, no #muse-comandos, recebe o dono: como começar e a autonomia da IA
+// principal (botões). Uma vez por servidor.
 client.on(Events.GuildCreate, (g) => {
   log('entrei no servidor', g.id);
-  canaisDoServidor(g).catch((e) => log('canais do servidor falharam', e.message));
+  canaisDoServidor(g).then(({ comandos }) => receberDono(g, comandos)).catch((e) => log('canais do servidor falharam', e.message));
 });
+
+const botoesAutonomia = (t) => new ActionRowBuilder().addComponents(
+  new ButtonBuilder().setCustomId('cfg:aut:confirmar').setLabel(t.escolha.confirmar).setStyle(ButtonStyle.Success),
+  new ButtonBuilder().setCustomId('cfg:aut:total').setLabel(t.escolha.total).setStyle(ButtonStyle.Danger),
+);
+
+async function receberDono(guild, canal) {
+  const s = (servidores[guild.id] ||= {});
+  if (!canal || s.recebido) return;
+  const t = tc(idiomaDe(guild.preferredLocale));
+  await canal.send({ content: t.recepcao(guild.ownerId), components: [botoesAutonomia(t)], allowedMentions: { users: [guild.ownerId] } });
+  s.recebido = Date.now();
+  salvarServidores();
+  log('recepção do dono postada | servidor', guild.id);
+}
+
+// Botão da recepção: só o dono escolhe. A mensagem fica com os botões (dá pra trocar).
+async function aoBotaoConfig(i) {
+  const v = i.customId.split(':')[2];
+  const t = tc(idiomaDe(i.locale));
+  if (!i.guild || !AUTONOMIAS.includes(v)) return i.update({ components: [] });
+  if (i.user.id !== i.guild.ownerId) return responder(i, t.soDono);
+  cmds.mudarAutonomia(i.guild.id, v);
+  const tsv = tc(idiomaDe(i.guild.preferredLocale)); // a mensagem fica no idioma do servidor
+  await i.update({ content: tsv.recepcao(i.guild.ownerId) + '\n\n' + tsv.escolhido(v), components: [botoesAutonomia(tsv)], allowedMentions: { parse: [] } });
+  return i.followUp({ content: t.mudou[v], flags: MessageFlags.Ephemeral }).catch(() => {});
+}
 
 client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton() && i.customId.startsWith('mc:')) return cmds.aoBotao(i).catch((e) => log('botão falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
   if (i.isButton() && i.customId === 'mp:teste') return aoBotaoPlano(i).catch((e) => log('botão do plano falhou', e.message));
+  if (i.isButton() && i.customId.startsWith('cfg:')) return aoBotaoConfig(i).catch((e) => log('botão da config falhou', e.message));
   if (i.isAutocomplete() && i.commandName === 'musecall-voz') return i.respond(listaDeVozes(i)).catch(() => {});
   if (!i.isChatInputCommand()) return;
   try {

@@ -24,6 +24,13 @@ falam por este mesmo bot.**
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
   40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
   **Gerenciar servidor**.
+- **`/musecall-config`**: o que está configurado no servidor (autonomia, Guardião,
+  fuso, registro, boas-vindas, regras). Com `autonomia:` o dono escolhe
+  **Confirmar cada ação** (o padrão) ou **Autonomia total**: com ele na call
+  (falou nos últimos 2 minutos), a IA principal faz o que ele pedir sem o clique,
+  até apagar e expulsar; sem ele na call, ainda pede o clique. Só o dono do servidor.
+  Quando o bot entra num servidor, ele posta uma recepção no `#muse-comandos`
+  com os mesmos dois botões.
 - **`/musecall-voz voz:<nome>`**: escolhe a voz do **seu** Muse na call, quando
   quiser (vale a partir da próxima fala). Comece a digitar e o Discord mostra a
   lista: vozes masculinas e femininas, a "Automática" (uma diferente pra cada
@@ -122,6 +129,7 @@ lista completa fica na página, em **Comandos do Discord**. Os principais:
 | `/mutar`, `/desmutar`, `/mover`, `/castigo`, `/expulsar` | Moderação, com registro. |
 | `/cargo pessoa \| cargo`, `/tirarcargo pessoa \| cargo` | Dá ou tira um cargo. O bot só mexe em cargo **abaixo do cargo dele**: suba o cargo do MuseCall na lista de cargos do servidor. |
 | `/limpar canal \| quantas` | Apaga as últimas mensagens (1 a 100; as de mais de 14 dias o Discord não deixa). |
+| `/config`, `/config autonomia total\|confirmar`, `/config pronto` | A configuração guiada: o que está setado e o que falta, com o comando de cada item. Na primeira call como principal, o `/principal` pede pra IA configurar o servidor com o dono, até o `/config pronto`. Dar autonomia total sempre espera o clique do dono; voltar pro clique vale na hora. |
 | `/trancar canal`, `/destrancar canal` | Ninguém mais escreve (ou entra, na call); destrancar volta as permissões como estavam. |
 | `/apagarcanal`, `/apagarcall`, `/apagarcategoria`, `/apagarevento`, `/apagarcargo` | Apaga (não tem volta). Também vale `/apagar canal nome`, `/apagar evento nome` etc. O pedido diz quem cai da call e quantos canais ficam sem categoria. Não apaga a categoria MuseCall, o `#muse-transcrição`, o `#muse-comandos`, nem a call (e o canal dos Muses) em uso; cargo, só abaixo do cargo do bot. Evento: com "Gerenciar eventos", ou "Criar eventos" nos que o bot criou. |
 | `/enquete canal \| pergunta \| opção \| opção` | Enquete do próprio Discord, aberta por 24 h (2 a 10 opções). |
@@ -153,6 +161,10 @@ O que vale pra todos:
   principal, até postar, vira pedido de **Confirmar**, mostrando o comando
   inteiro. Assim ninguém usa a IA principal "em nome do dono" sem ele ali, nem
   com o token vazado. Só o `/resumo` (que não muda nada) sai direto.
+- **Autonomia total** (`/musecall-config`): o que pediria Confirmar sai direto
+  quando o dono falou na call nos últimos 2 minutos, com ⚡ no `#muse-comandos`,
+  no registro da moderação e no `/musecall-log`. A trava do dono continua: sem
+  ele na call, tudo volta a pedir o clique.
 - **O que mexe no servidor pede confirmação.** Canais, descrição, regras,
   boas-vindas, registro, cargos, limpar, trancar, apagar e moderação aparecem no
   `#muse-comandos` (ou, sem ele, no canal dos Muses) com os botões
@@ -315,6 +327,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `guardiao.mjs` | Guardião sem Discord no meio: config, filtro de palavras, Llama Guard, a escada e os textos nas 3 línguas. |
 | `planos.mjs` | Planos: Grátis, Full, teste de 7 dias, parceiros, avisos e textos. |
 | `painel.mjs` | A parte do bot do painel do site (`docs/admin.html`): lista os servidores e muda o plano, com senha. |
+| `config.mjs` | Autonomia da IA principal e a configuração guiada: ler o `/config` e os textos (o `/musecall-config` e a recepção ficam no bot). |
 | `guardiao-discord.mjs` | Guardião no Discord: age na call, registro com botões, solta o mute, apaga os trechos, Sentinela e Ronda. |
 | `ponte.mjs` | A ponte com a sala do MuseCall (mesmo protocolo e criptografia do site, `../docs/sala.js`). |
 | `armazem.mjs` | Onde ficam os canais ligados: Supabase Storage (com as chaves no `.env`) ou só o `canais.json`. |

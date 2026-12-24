@@ -50,6 +50,8 @@ const NOMES = {
   deleteevent: 'apagarevento', cancelevent: 'apagarevento', borrarevento: 'apagarevento', eliminarevento: 'apagarevento',
   apagarcargo: 'apagarcargo', excluircargo: 'apagarcargo', deletarcargo: 'apagarcargo', deleterole: 'apagarcargo',
   borrarrol: 'apagarcargo', eliminarrol: 'apagarcargo',
+  config: 'config', configuracao: 'config', configurar: 'config', configuracoes: 'config', setup: 'config', settings: 'config',
+  configuracion: 'config', ajustes: 'config', autonomia: 'config', autonomy: 'config',
 };
 
 // Os que mudam o servidor esperam o dono clicar em Confirmar no Discord.
@@ -58,6 +60,7 @@ export const PEDE_CONFIRMACAO = new Set([
   'mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar',
   'guardiao', // ver como está, perdoar e o registro da IA não esperam; mudar a config espera o dono
   'apagar', 'apagarcanal', 'apagarcall', 'apagarcategoria', 'apagarevento', 'apagarcargo',
+  'config', // ver e marcar como feita não esperam; dar autonomia total sempre espera o dono
 ]);
 export const MODERACAO = new Set([
   'mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar',
@@ -414,6 +417,7 @@ export const TEXTOS_ACOES = {
       'Cargos: /cargo pessoa | cargo · /tirarcargo pessoa | cargo',
       'Canal: /limpar canal | quantas (até 100) · /trancar canal · /destrancar canal',
       'Apagar (não tem volta): /apagar canal|call|categoria|evento|cargo nome',
+      'Config: /config (o que está setado e o que falta) · /config autonomia total|confirmar · /config pronto',
       'Diversão: /enquete canal | pergunta | opção 1 | opção 2… · /sorteio prêmio (entre quem está na call) · /sorteio prêmio | Ana, Bruno…',
       'Backup: /backup (a estrutura do servidor vai pro canal de comandos)',
       'Guardião (moderação da call): /guardiao (como está) · /guardiao sentinela|ronda|manual · dono|conta · trecho|sem · ligar|desligar · /guardiao perdoar pessoa',
@@ -613,6 +617,7 @@ export const TEXTOS_ACOES = {
       'Roles: /role person | role · /removerole person | role',
       'Channel: /clear channel | how many (up to 100) · /lock channel · /unlock channel',
       'Delete (no undo): /delete channel|call|category|event|role name',
+      'Setup: /config (what is set and what is missing) · /config autonomy full|confirm · /config done',
       'Fun: /poll channel | question | option 1 | option 2… · /giveaway prize (among who is in the call) · /giveaway prize | Ana, Bruno…',
       'Backup: /backup (the server structure goes to the commands channel)',
       'Guardian (call moderation): /guardiao (status) · /guardiao sentinel|patrol|manual · owner|own · excerpt|without · on|off · /guardiao forgive person',
@@ -812,6 +817,7 @@ export const TEXTOS_ACOES = {
       'Roles: /rol persona | rol · /quitarrol persona | rol',
       'Canal: /limpiar canal | cuántos (hasta 100) · /bloquear canal · /desbloquear canal',
       'Borrar (sin vuelta atrás): /borrar canal|llamada|categoría|evento|rol nombre',
+      'Config: /config (lo que está puesto y lo que falta) · /config autonomia total|confirmar · /config listo',
       'Diversión: /encuesta canal | pregunta | opción 1 | opción 2… · /sorteo premio (entre los de la llamada) · /sorteo premio | Ana, Bruno…',
       'Respaldo: /backup (la estructura del servidor va al canal de comandos)',
       'Guardián: /guardiao (cómo está) · /guardiao centinela|ronda|manual · dueno|cuenta · fragmento|sin · encender|apagar · /guardiao perdonar persona',

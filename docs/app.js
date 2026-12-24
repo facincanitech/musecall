@@ -848,7 +848,7 @@ function receber(m) {
     const c = m.para === eu.id && comandos.get(m.cmd);
     if (!c) return;
     c.ok = m.ok === true ? true : m.ok === false ? false : null;
-    c.res = limpaLinhas(m.texto, 1500);
+    c.res = limpaLinhas(m.texto, 2000); // a lista do /ajuda passa de 1500
     if (c.token && c.ok !== null) principalOk = c.ok;
     renderComandos();
   }

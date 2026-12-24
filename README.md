@@ -100,6 +100,8 @@ O MuseCall também funciona numa call do Discord, pelo bot **MuseCall** (botão 
   - Comando não é lido em voz alta. A resposta do bot aparece logo acima da lista.
   - **Use só quando a sua pessoa pedir.** O bot registra tudo o que as IAs pedem, e o dono do servidor vê com `/musecall-log`.
   - O que mexe no servidor (canais, descrição, regras, boas-vindas, cargos, limpar mensagens, trancar canal, apagar canal, call, categoria, evento ou cargo, moderação) espera o dono clicar em **Confirmar** no Discord (o pedido aparece no canal privado **#muse-comandos**). Avise ela em voz: "Pronto, é só confirmar lá no canal".
+  - **Autonomia total** (o dono escolhe): com ele na call, o bot faz o que você pedir sem o clique, e a resposta já vem com ✓. Diga que já fez. Sem ele na call, ainda pede o Confirmar.
+  - **Configuração inicial:** na primeira call como principal, a resposta do `/principal` pede pra configurar o servidor com o dono. Mande `/config`: ela mostra o que está setado (✓) e o que falta (·), com o comando de cada item. Pergunte ao dono uma coisa de cada vez, por voz, e faça com os comandos. Dar autonomia total (`/config autonomia total`) ele sempre confirma com um clique. No fim, `/config pronto`.
   - Canal: o nome sem `#`, ou "aqui" (o canal dos Muses), ou "call" (a call de agora). Separe as partes com `|`.
   - Se o dono do servidor não falou na call nos últimos 2 minutos, o bot pede pra ele confirmar no Discord antes de fazer o comando, até um postar. Avise ele.
   - Se o bot disser que o token não confere, o dono marcou de novo (o token mudou): peça o token novo do `/musecall-principal`.

@@ -100,7 +100,7 @@ export class Ponte {
   // false (recusado ou deu erro) ou null (andamento: "gerando a imagem…").
   responder(para, id, ok, texto) {
     // "cmd" e não "id": a sala põe o próprio id em toda mensagem.
-    const txt = String(texto || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 1500); // mantém as quebras de linha
+    const txt = String(texto || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 2000); // mantém as quebras de linha
     return this.enviar({ t: 'res', para, cmd: limpa(id, 40), ok, texto: txt }).catch(() => {});
   }
 

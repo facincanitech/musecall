@@ -22,6 +22,8 @@ import {
   escolherEvento, escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
   lerApagar, quebrarRegras, ta,
 } from './acoes.mjs';
+import { lerConfig, tc } from './config.mjs';
+import { TEXTOS_GUARDIAO, falta as faltaGuardiao } from './guardiao.mjs';
 import { limpa, rotuloMuse } from './ponte.mjs';
 import { EDGE, opcoesDeVoz } from './vozes.mjs';
 
@@ -33,7 +35,7 @@ const CONVERSA_MAX = 4000; // falas guardadas por call pro resumo e a ata (só n
 // Fala do dono do servidor na call que ainda vale como "ele está pedindo".
 const DONO_RECENTE = 2 * 60 * 1000;
 const HISTORICO_MAX = 40; // comandos guardados por servidor pro /musecall-log
-const SIMBOLO = { ok: '✓', recusado: '✗', aguardando: '…', confirmado: '✅', cancelado: '❌', expirou: '⌛', falhou: '⚠️', marcada: '⭐', tirada: '☆', ativada: '🔒' };
+const SIMBOLO = { ok: '✓', recusado: '✗', aguardando: '…', confirmado: '✅', cancelado: '❌', expirou: '⌛', falhou: '⚠️', auto: '⚡', marcada: '⭐', tirada: '☆', ativada: '🔒' };
 const MARCACOES = new Set(['marcada', 'tirada', 'ativada']); // no histórico: o que o dono fez com a flag
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
@@ -297,6 +299,76 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   FAZ.guardiao = async (ctx) => {
     if (!guardiao) return { ok: false, texto: ctx.a.semPintor };
     return guardiao.comando({ ...ctx, acharPessoa: (alvo) => acharPessoa(ctx, alvo) });
+  };
+
+  // ---------- Configuração (autonomia e a configuração guiada) ----------
+
+  // 'total' só se o dono escolheu; sem escolha, cada ação espera o clique.
+  const autonomiaDe = (gid) => (servidores[gid]?.autonomia === 'total' ? 'total' : 'confirmar');
+  function mudarAutonomia(gid, valor) {
+    serv(gid).autonomia = valor === 'total' ? 'total' : 'confirmar';
+    salvarServidores();
+    log('autonomia da IA principal | servidor', gid, '|', serv(gid).autonomia);
+  }
+
+  // O que está setado no servidor e o que falta. ia: { u, quem } quando é a IA
+  // principal que pede (vai com a dica do comando de cada item e a voz dela);
+  // sem ia, é o dono no /musecall-config.
+  function resumoConfig(guild, lang, ia = null) {
+    const t = tc(lang);
+    const s = servidores[guild.id] || {};
+    const linhas = [];
+    const faltam = [];
+    const item = (k, ok, valor, dica) => linhas.push(`${ok ? '✓' : '·'} ${t.rot[k]}: ${valor}${dica ? ' → ' + dica : ''}`);
+    const dicaIa = (k) => (ia ? t.dicas[k] : '');
+    if (s.autonomia) item('autonomia', true, t.val[s.autonomia], ia ? '' : t.donoDicas.autonomia);
+    else { item('autonomia', false, t.val.naoEscolhida, ia ? t.dicas.autonomia : t.donoDicas.autonomia); faltam.push('autonomia'); }
+    const g = guardiao?.cfgDe(guild.id) || {};
+    if (faltaGuardiao(g).length) { item('guardiao', false, t.val.naoConfigurado, dicaIa('guardiao')); faltam.push('guardiao'); } else {
+      const tg = TEXTOS_GUARDIAO[lang] || TEXTOS_GUARDIAO.pt;
+      const curto = (x) => String(x || '').split(' (')[0];
+      item('guardiao', true, t.val.guardiao(!!g.ligado, curto(tg.modo[g.modo]), curto(tg.nivel[g.nivel])), ia ? t.dicas.guardiaoFeito : '');
+    }
+    item('fuso', true, fusoDe(guild), dicaIa('fuso'));
+    const reg = s.registro && guild.channels.cache.get(s.registro);
+    const mc = canalComandos(guild);
+    item('registro', true, reg ? nomeCanal(reg) : mc ? t.val.padraoComandos(nomeCanal(mc)) : '—', dicaIa('registro'));
+    const bv = s.boasVindas?.canal && guild.channels.cache.get(s.boasVindas.canal);
+    item('boasVindas', !!bv, bv ? t.val.em(nomeCanal(bv)) : t.val.desligadas, dicaIa('boasVindas'));
+    const rg = s.regras?.canal && guild.channels.cache.get(s.regras.canal);
+    item('regras', !!rg, rg ? t.val.em(nomeCanal(rg)) : t.val.naoPostadas, dicaIa('regras'));
+    if (ia) {
+      // A voz é de cada Muse: a dele, ou a que a pessoa escolheu pra todos.
+      const vozes = s.vozes || {};
+      const v = vozes[ia.u + '|' + normNome(ia.quem || 'muse')] ?? vozes[ia.u];
+      item('voz', true, !v || v === 'auto' ? t.val.auto : v, dicaIa('voz'));
+    }
+    const rodape = ia
+      ? (s.configPronta ? t.feita : (faltam.length ? t.falta(faltam.map((k) => t.nomesFalta[k]).join(', ')) + ' ' : '') + t.fim)
+      : t.praDono;
+    return [t.titulo(guild.name) + (ia && !s.configPronta ? '\n' + t.praIa : ''), ...linhas, rodape].join('\n');
+  }
+
+  // /config: ver, marcar a configuração inicial como feita e a autonomia. Dar
+  // autonomia total sempre espera o clique do dono, até com autonomia total
+  // (a IA não se dá poder sozinha); voltar pro clique vale na hora.
+  FAZ.config = async ({ args, guild, lang, cmd }) => {
+    const t = tc(lang);
+    const r = lerConfig(args);
+    if (r.acao === 'ver') return { ok: true, texto: resumoConfig(guild, lang, { u: cmd.u, quem: cmd.quem }) };
+    if (r.acao === 'pronto') {
+      serv(guild.id).configPronta = Date.now();
+      salvarServidores();
+      return { ok: true, texto: t.prontoOk };
+    }
+    if (r.acao !== 'autonomia') return { ok: false, texto: t.uso };
+    if (!r.valor) return { ok: false, texto: t.usoAutonomia };
+    if (servidores[guild.id]?.autonomia === r.valor) return { ok: true, texto: t.jaEsta(r.valor) };
+    if (r.valor === 'confirmar') {
+      mudarAutonomia(guild.id, 'confirmar');
+      return { ok: true, texto: t.confirmarOk };
+    }
+    return { confirmar: { acao: t.acaoTotal, sempre: true, fazer: () => { mudarAutonomia(guild.id, 'total'); return t.totalOk; } } };
   };
 
   // /plano: o plano do servidor (Grátis ou Full) e o que dá pra fazer. Livre.
@@ -1045,8 +1117,9 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     // /principal: a página manda assim que a IA cola o token. No primeiro uso,
     // prende o token ao navegador dela; depois, só confere.
     if (c.nome === 'principal') {
-      // Com o Guardião ainda sem config, a resposta já diz o que perguntar ao dono.
-      const dica = full(guild.id) ? guardiao?.dica(guild.id, est.lang) || '' : a.dicaPlano;
+      // Configuração inicial ainda não feita: a resposta chama a IA pra fazer
+      // com o dono (é a primeira call dela como principal).
+      const dica = !full(guild.id) ? a.dicaPlano : servidores[guild.id]?.configPronta ? '' : tc(est.lang).dica;
       if (como === 'ativar' && await ativarPrincipal(guild, cmd)) return resp(true, a.principalAtivada(principalDe(guild).ia) + dica);
       if (como === 'ok') return resp(true, a.principalOk(principalDe(guild).ia) + dica); // a página confere a cada vez que abre: não enche o histórico
       auditar(est, rotulo, nome, 'recusado', porQue());
@@ -1064,7 +1137,8 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     // ou escrever na call nos últimos 2 minutos, o comando (até postar) espera ele
     // clicar em Confirmar. Ninguém usa a IA principal "em nome dele" sem ele ali.
     const leSo = c.nome === 'resumo' && !c.args[0]; // resumo só pra IA: não muda nada
-    if (!LIVRES.has(c.nome) && !leSo && !PEDE_CONFIRMACAO.has(c.nome) && !(Date.now() - (est.falaDono || 0) < DONO_RECENTE)) {
+    const donoAqui = Date.now() - (est.falaDono || 0) < DONO_RECENTE;
+    if (!LIVRES.has(c.nome) && !leSo && !PEDE_CONFIRMACAO.has(c.nome) && !donoAqui) {
       const acao = a.acao.semDono(limpa(cmd.texto, 300));
       auditar(est, rotulo, nome, 'aguardando', acao);
       return pedirConfirmacao(ctx, {
@@ -1086,12 +1160,38 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       throw e; // quem chamou avisa a IA
     }
     if (r.confirmar) {
+      // Autonomia total (o dono escolheu): com ele na call, faz sem o clique.
+      // Sem ele na call, ou no que é "sempre" (dar autonomia), espera o clique.
+      if (autonomiaDe(guild.id) === 'total' && donoAqui && !r.confirmar.sempre) return fazerJa(ctx, r.confirmar, resp);
       auditar(est, rotulo, nome, 'aguardando', r.confirmar.acao);
       return pedirConfirmacao(ctx, r.confirmar);
     }
     // O resumo vai inteiro pra IA, mas não pro histórico (é a conversa da call).
     auditar(est, rotulo, nome, r.ok ? 'ok' : 'recusado', c.nome === 'resumo' && r.ok ? '' : r.texto);
     return resp(r.ok, r.texto);
+  }
+
+  // Com autonomia total: faz na hora, registra (⚡ no #muse-comandos e no
+  // /musecall-log) e responde. O que o Discord segura (renomear canal, umas 2 a
+  // cada 10 min) avisa a IA e responde de novo quando terminar.
+  async function fazerJa(ctx, { acao, fazer }, resp) {
+    const { est, a, rotulo, nome, dono } = ctx;
+    const p = { est, nome, rotulo, acao, donoNome: dono.displayName, auto: true };
+    const pronto = (t) => {
+      const texto = typeof t === 'string' ? t : a.feito(acao.split('\n')[0]);
+      auditar(est, rotulo, nome, 'auto', texto);
+      registrar(p);
+      return texto;
+    };
+    const erro = (e) => { auditar(est, rotulo, nome, 'falhou', e.message); return a.falhou(e.message); };
+    const tarefa = Promise.resolve().then(fazer);
+    const fim = await Promise.race([tarefa.then((t) => ({ t }), (e) => ({ e })), new Promise((r) => setTimeout(() => r('espera'), 15000))]);
+    if (fim === 'espera') {
+      resp(null, a.esperaDiscord);
+      return tarefa.then((t) => resp(true, pronto(t)), (e) => resp(false, erro(e)));
+    }
+    if (fim.e) return resp(false, erro(fim.e));
+    return resp(true, pronto(fim.t));
   }
 
   async function pedirConfirmacao(ctx, { acao, fazer, longo = false }, aviso = null) {
@@ -1129,7 +1229,8 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const id = servidores[guild.id]?.registro;
     const canal = id ? guild.channels.cache.get(id) : (!canalComandos(guild) && MODERACAO.has(p.nome) ? p.est.texto : null);
     if (!canal) return;
-    await canal.send({ content: a.registroLinha(p.acao, p.rotulo, p.donoNome).slice(0, 2000), allowedMentions: { parse: [] } })
+    const linha = p.auto ? tc(p.est.lang).registroAuto(p.acao, p.rotulo) : a.registroLinha(p.acao, p.rotulo, p.donoNome);
+    await canal.send({ content: linha.slice(0, 2000), allowedMentions: { parse: [] } })
       .catch((e) => log('registro falhou', e.message));
   }
 
@@ -1183,5 +1284,8 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     return avisar(true, texto);
   }
 
-  return { aoComandoMuse, aoBotao, aoEntrouNoServidor, vigiarLembretes, verLembretes, anotar, fimDaCall, marcarPrincipal, principalDe, verHistorico };
+  return {
+    aoComandoMuse, aoBotao, aoEntrouNoServidor, vigiarLembretes, verLembretes, anotar, fimDaCall, marcarPrincipal, principalDe, verHistorico,
+    resumoConfig, mudarAutonomia, autonomiaDe,
+  };
 }
