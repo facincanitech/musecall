@@ -1,0 +1,651 @@
+// Executa no Discord os comandos que os Muses mandam pela página (o que não
+// depende do Discord fica no acoes.mjs).
+// O Muse escreve "/postar geral | texto"; a página assina com a chave pessoal do
+// dono (vem no link que só o dono recebeu) e manda pro bot. Aqui o bot confere a
+// assinatura, acha o dono no servidor e só faz o que o dono poderia fazer. O que
+// mexe no servidor (canais, regras, moderação…) espera o dono clicar em
+// Confirmar no Discord: qualquer um na call pode pedir besteira pro Muse dos outros.
+// Também: boas-vindas a quem entra, lembretes na hora marcada e a ata no fim da call.
+import { timingSafeEqual } from 'node:crypto';
+import {
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, GuildScheduledEventEntityType,
+  GuildScheduledEventPrivacyLevel, MessageFlags, PermissionFlagsBits as P, Routes, WebhookClient,
+} from 'discord.js';
+import { assinarComando, chavePessoal, novoId } from '../docs/sala.js';
+import {
+  DESLIGAR, LIGAR, MODERACAO, SERVIDOR, criarPintor, criarRedator, escolherCanal,
+  escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
+  quebrarRegras, ta,
+} from './acoes.mjs';
+import { limpa, rotuloMuse } from './ponte.mjs';
+
+const POSTAVEL = new Set([ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice]);
+const VOZ = new Set([ChannelType.GuildVoice, ChannelType.GuildStageVoice]);
+const IMAGENS_DIA = 25; // o limite grátis do Cloudflare é dividido com a transcrição
+const LEMBRETES_MAX = 25;
+const CONVERSA_MAX = 4000; // falas guardadas por call pro resumo e a ata (só na memória)
+
+const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
+
+export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, porMinuto = 6 }) {
+  const pintor = criarPintor({ conta, token, log });
+  const redator = criarRedator({ conta, token, log });
+  const vistos = new Set(); // comandos já feitos (a mesma mensagem chega por vários caminhos)
+  const porDono = new Map(); // id do dono -> horas dos últimos comandos
+  const pedidos = new Map(); // id -> ação esperando o dono confirmar
+  const webhooks = new Map(); // id do canal -> WebhookClient (fora o canal dos Muses)
+  let imagens = { dia: '', n: 0 };
+
+  const serv = (gid) => (servidores[gid] ||= {});
+  const fusoDe = (guild) => serv(guild.id).fuso || fusoPadrao(guild.preferredLocale);
+
+  async function assinaturaOk(cfg, cmd) {
+    if (!cfg.chave || !/^\d{5,25}$/.test(cmd.u || '') || typeof cmd.sig !== 'string') return false;
+    const esperado = Buffer.from(await assinarComando(await chavePessoal(cfg.chave, cmd.u), cmd));
+    const veio = Buffer.from(cmd.sig);
+    return veio.length === esperado.length && timingSafeEqual(veio, esperado);
+  }
+
+  // No máximo porMinuto (6) comandos por minuto por dono.
+  function semPressa(uid) {
+    const agora = Date.now();
+    const h = (porDono.get(uid) || []).filter((x) => agora - x < 60000);
+    if (h.length >= porMinuto) return false;
+    h.push(agora);
+    porDono.set(uid, h);
+    return true;
+  }
+
+  function cotaImagem() {
+    const dia = new Date().toISOString().slice(0, 10);
+    if (imagens.dia !== dia) imagens = { dia, n: 0 };
+    if (imagens.n >= IMAGENS_DIA) return false;
+    imagens.n++;
+    return true;
+  }
+
+  // O canal pelo nome que o Muse escreveu. "aqui" é o canal dos Muses; "call", a call.
+  function canalPedido(ctx, alvo, filtro = (c) => POSTAVEL.has(c.type)) {
+    const { est, a } = ctx;
+    const lista = [...ctx.guild.channels.cache.values()].filter(filtro).map((c) => ({ id: c.id, nome: c.name }));
+    const r = escolherCanal(lista, alvo);
+    if (r.especial === 'aqui') return { canal: est.texto };
+    if (r.especial === 'call') return { canal: est.voz };
+    if (r.id) return { canal: ctx.guild.channels.cache.get(r.id) };
+    if (r.erro === 'varios') return { erro: a.canalVarios(r.nomes) };
+    return { erro: a.canalNenhum(limpa(alvo, 60)) };
+  }
+
+  // A pessoa pelo nome: primeiro quem o bot já conhece (quem está em call, quem
+  // escreveu), depois a busca do Discord (acha pelo começo do nome).
+  async function acharPessoa(ctx, alvo) {
+    const { guild, a } = ctx;
+    const daLista = (ms) => [...ms].filter((m) => !m.user.bot).map((m) => ({ id: m.id, nomes: [m.displayName, m.user.username, m.user.globalName] }));
+    let r = escolherPessoa(daLista(guild.members.cache.values()), alvo);
+    if (r.erro === 'nenhum') {
+      const q = limpa(String(alvo).replace(/^@/, ''), 32);
+      const achados = q ? await guild.members.search({ query: q, limit: 10 }).catch(() => null) : null;
+      if (achados?.size) {
+        const lista = daLista(achados.values());
+        r = escolherPessoa(lista, alvo);
+        if (r.erro === 'nenhum' && lista.length === 1) r = { id: lista[0].id };
+      }
+    }
+    if (r.id) {
+      const membro = guild.members.cache.get(r.id) || await guild.members.fetch(r.id).catch(() => null);
+      return membro && !membro.user.bot ? { membro } : { erro: a.pessoaNenhuma(limpa(alvo, 40)) };
+    }
+    return { erro: r.erro === 'varios' ? a.pessoaVarios(r.nomes) : a.pessoaNenhuma(limpa(alvo, 40)) };
+  }
+
+  // Quem pode mexer em quem: ninguém mexe no dono do servidor; fora ele, só
+  // quem tem cargo mais alto que o da pessoa.
+  function acimaDe(quem, alvo) {
+    if (alvo.id === alvo.guild.ownerId) return false;
+    if (quem.id === quem.guild.ownerId) return true;
+    return quem.roles.highest.comparePositionTo(alvo.roles.highest) > 0;
+  }
+
+  async function webhookPara(est, canal) {
+    if (canal.id === est.texto.id && est.webhook) return est.webhook;
+    if (webhooks.has(canal.id)) return webhooks.get(canal.id);
+    if (typeof canal.fetchWebhooks !== 'function' || !canal.permissionsFor(canal.guild.members.me)?.has(P.ManageWebhooks)) return null;
+    try {
+      const todos = await canal.fetchWebhooks();
+      let w = todos.find((x) => x.owner?.id === client.user.id && x.token);
+      if (!w) w = await canal.createWebhook({ name: 'MuseCall', reason: 'MuseCall: Muse postando a pedido do dono' });
+      const c = new WebhookClient({ id: w.id, token: w.token });
+      webhooks.set(canal.id, c);
+      return c;
+    } catch (e) {
+      log('webhook do canal falhou', canal.id, e.message);
+      return null;
+    }
+  }
+
+  // Posta como o Muse (nome e imagem dele); sem webhook, o bot posta com o nome na frente.
+  async function postarComoMuse(est, canal, rotulo, { content = '', files } = {}) {
+    const w = await webhookPara(est, canal);
+    if (w) {
+      try {
+        await w.send({ content: content.slice(0, 2000) || undefined, files, username: nomeWebhook(rotulo), avatarURL: imagemMuse(rotulo), allowedMentions: { parse: [] } });
+        return;
+      } catch (e) {
+        log('postar por webhook falhou', canal.id, e.message);
+        webhooks.delete(canal.id);
+      }
+    }
+    await canal.send({ content: (`**${rotulo}:** ` + content).slice(0, 2000), files, allowedMentions: { parse: [] } });
+  }
+
+  // Pelo webhook o bot só precisa gerenciar webhooks; sem ele, posta direto.
+  const botPostaEm = (canal, precisa) => {
+    const pb = canal.permissionsFor(canal.guild.members.me);
+    return !!(pb?.has([P.ViewChannel, P.ManageWebhooks]) || pb?.has(precisa));
+  };
+
+  // ---------- Cada comando ----------
+  // Devolve { ok, texto } (feito ou recusado na hora) ou { confirmar: { acao, fazer } }
+  // (espera o dono). fazer() devolve o texto do resultado, se tiver um especial.
+
+  const FAZ = {};
+
+  FAZ.canais = async ({ guild, dono, a }) => {
+    const eu = guild.members.me;
+    const ordem = (ch) => [ch.parent?.rawPosition ?? -1, ch.isVoiceBased() ? 1 : 0, ch.rawPosition];
+    const lista = [...guild.channels.cache.values()]
+      .filter((ch) => POSTAVEL.has(ch.type) && ch.permissionsFor(dono)?.has([P.ViewChannel, P.SendMessages]) && ch.permissionsFor(eu)?.has(P.ViewChannel))
+      .sort((x, y) => { const p = ordem(x), q = ordem(y); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; })
+      .map(nomeCanal);
+    return { ok: true, texto: a.canais(lista.slice(0, 60).join(', ')) };
+  };
+
+  FAZ.postar = async (ctx) => {
+    const { args, a, dono, est, rotulo } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.postar };
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const onde = nomeCanal(canal);
+    const precisa = [P.ViewChannel, P.SendMessages];
+    if (!canal.permissionsFor(dono)?.has(precisa)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    if (!botPostaEm(canal, precisa)) return { ok: false, texto: a.botNaoPode(onde) };
+    await postarComoMuse(est, canal, rotulo, { content: args.slice(1).join(' | ') });
+    return { ok: true, texto: a.postei(onde) };
+  };
+
+  async function fazerImagem(ctx, largura, altura) {
+    const { args, a, dono, est, rotulo } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso[ctx.nome] };
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const onde = nomeCanal(canal);
+    const precisa = [P.ViewChannel, P.SendMessages, P.AttachFiles];
+    if (!canal.permissionsFor(dono)?.has(precisa)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    if (!botPostaEm(canal, precisa)) return { ok: false, texto: a.botNaoPode(onde) };
+    if (!pintor) return { ok: false, texto: a.semPintor };
+    if (!cotaImagem()) return { ok: false, texto: a.cotaImagem };
+    ctx.andamento(a.gerando);
+    let img;
+    try {
+      img = await pintor.pintar(args[1], largura, altura);
+    } catch (e) {
+      return { ok: false, texto: e.cota ? a.cotaImagem : a.imagemFalhou(e.message) };
+    }
+    await postarComoMuse(est, canal, rotulo, { content: args[2] || '', files: [{ attachment: img, name: ctx.nome + '.jpg' }] });
+    return { ok: true, texto: a.imagemPostada(onde) };
+  }
+  FAZ.imagem = (ctx) => fazerImagem(ctx, 1024, 1024);
+  FAZ.banner = (ctx) => fazerImagem(ctx, 1024, 512);
+
+  FAZ.descricao = async (ctx) => {
+    const { args, a, dono, guild, est } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.descricao };
+    const texto = args.slice(1).join(' | ');
+    const eu = guild.members.me;
+    if (SERVIDOR.has(normNome(args[0]))) {
+      const onde = a.servidor;
+      if (!guild.features.includes('COMMUNITY')) return { ok: false, texto: a.naoComunidade };
+      if (!dono.permissions.has(P.ManageGuild)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+      if (!eu.permissions.has(P.ManageGuild)) return { ok: false, texto: a.botNaoPode(onde) };
+      if (texto.length > 120) return { ok: false, texto: a.longo(120) };
+      return { confirmar: { acao: a.acao.descricao(onde, texto), fazer: () => guild.edit({ description: texto, reason: ctx.motivo }) } };
+    }
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const onde = nomeCanal(canal);
+    if (canal.isVoiceBased()) {
+      // Call não tem descrição: tem o status que aparece embaixo do nome dela, e
+      // o Discord só deixa mudar com o bot dentro dela.
+      if (canal.id !== est.voz.id) return { ok: false, texto: a.statusSoNaCall };
+      if (!canal.permissionsFor(dono)?.any([P.SetVoiceChannelStatus, P.ManageChannels])) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+      if (!canal.permissionsFor(eu)?.has(P.SetVoiceChannelStatus)) return { ok: false, texto: a.botNaoPode(onde) };
+      if (texto.length > 500) return { ok: false, texto: a.longo(500) };
+      return { confirmar: { acao: a.acao.descricao(onde, texto), fazer: () => client.rest.put(Routes.channelVoiceStatus(canal.id), { body: { status: texto }, reason: ctx.motivo }) } };
+    }
+    if (!canal.permissionsFor(dono)?.has(P.ManageChannels)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    if (!canal.permissionsFor(eu)?.has(P.ManageChannels)) return { ok: false, texto: a.botNaoPode(onde) };
+    if (texto.length > 1024) return { ok: false, texto: a.longo(1024) };
+    return { confirmar: { acao: a.acao.descricao(onde, texto), fazer: () => canal.setTopic(texto, ctx.motivo) } };
+  };
+
+  async function criarCanal(ctx, tipo) {
+    const { args, a, dono, guild } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso[ctx.nome] };
+    const nome = limpa(args[0], 100);
+    let cat = null;
+    if (args[1] && tipo !== ChannelType.GuildCategory) {
+      const r = canalPedido(ctx, args[1], (c) => c.type === ChannelType.GuildCategory);
+      if (r.erro || !r.canal || r.canal.type !== ChannelType.GuildCategory) return { ok: false, texto: a.categoriaNenhuma(limpa(args[1], 60)) };
+      cat = r.canal;
+    }
+    const onde = cat ? cat.name : a.servidor;
+    const pDono = cat ? cat.permissionsFor(dono) : dono.permissions;
+    const pBot = cat ? cat.permissionsFor(guild.members.me) : guild.members.me.permissions;
+    if (!pDono?.has(P.ManageChannels)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
+    if (!pBot?.has(P.ManageChannels)) return { ok: false, texto: a.botNaoPode(onde) };
+    const acao = tipo === ChannelType.GuildCategory ? a.acao.novacategoria(nome)
+      : tipo === ChannelType.GuildVoice ? a.acao.novacall(nome, cat?.name) : a.acao.novocanal(nome, cat?.name);
+    return {
+      confirmar: {
+        acao,
+        fazer: async () => {
+          const c = await guild.channels.create({ name: nome, type: tipo, parent: cat?.id, reason: ctx.motivo });
+          return a.canalCriado(tipo === ChannelType.GuildCategory ? c.name : nomeCanal(c));
+        },
+      },
+    };
+  }
+  FAZ.novocanal = (ctx) => criarCanal(ctx, ChannelType.GuildText);
+  FAZ.novacall = (ctx) => criarCanal(ctx, ChannelType.GuildVoice);
+  FAZ.novacategoria = (ctx) => criarCanal(ctx, ChannelType.GuildCategory);
+
+  // Configuração do servidor (boas-vindas, regras, registro): pede "Gerenciar servidor".
+  function donoGerencia(ctx) {
+    return ctx.dono.permissions.has(P.ManageGuild) ? null : { ok: false, texto: ctx.a.donoNaoPode(ctx.dono.displayName, ctx.a.servidor) };
+  }
+
+  FAZ.boasvindas = async (ctx) => {
+    const { args, a, guild, lang } = ctx;
+    const nega = donoGerencia(ctx);
+    if (nega) return nega;
+    if (args.length === 1 && DESLIGAR.has(normNome(args[0]))) {
+      return { confirmar: { acao: a.acao.boasvindasOff, fazer: () => { serv(guild.id).boasVindas = null; salvarServidores(); } } };
+    }
+    if (args.length < 2) return { ok: false, texto: a.uso.boasvindas };
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const onde = nomeCanal(canal);
+    if (!canal.permissionsFor(guild.members.me)?.has([P.ViewChannel, P.SendMessages])) return { ok: false, texto: a.botNaoPode(onde) };
+    const texto = args.slice(1).join(' | ').slice(0, 1500);
+    return { confirmar: { acao: a.acao.boasvindas(onde, texto), fazer: () => { serv(guild.id).boasVindas = { canal: canal.id, texto, lang }; salvarServidores(); } } };
+  };
+
+  FAZ.regras = async (ctx) => {
+    const { args, a, guild } = ctx;
+    const nega = donoGerencia(ctx);
+    if (nega) return nega;
+    if (args.length < 2) return { ok: false, texto: a.uso.regras };
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const onde = nomeCanal(canal);
+    const pb = canal.permissionsFor(guild.members.me);
+    if (!pb?.has([P.ViewChannel, P.SendMessages])) return { ok: false, texto: a.botNaoPode(onde) };
+    const texto = quebrarRegras(args.slice(1).join(' | ')).slice(0, 1800);
+    return {
+      confirmar: {
+        acao: a.acao.regras(onde, texto),
+        fazer: async () => {
+          const m = await canal.send({ content: `${a.regrasTitulo}\n\n${texto}`.slice(0, 2000), allowedMentions: { parse: [] } });
+          const fixa = pb.has(P.PinMessages) || pb.has(P.ManageMessages);
+          const antes = serv(guild.id).regras;
+          if (fixa) {
+            await m.pin().catch((e) => log('fixar regras falhou', e.message));
+            if (antes?.msg && antes.canal === canal.id) await canal.messages.unpin(antes.msg).catch(() => {});
+          }
+          serv(guild.id).regras = { canal: canal.id, msg: m.id };
+          salvarServidores();
+        },
+      },
+    };
+  };
+
+  FAZ.registro = async (ctx) => {
+    const { args, a, guild } = ctx;
+    const nega = donoGerencia(ctx);
+    if (nega) return nega;
+    if (!args[0]) return { ok: false, texto: a.uso.registro };
+    if (DESLIGAR.has(normNome(args[0]))) {
+      return { confirmar: { acao: a.acao.registroOff, fazer: () => { serv(guild.id).registro = null; salvarServidores(); } } };
+    }
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const onde = nomeCanal(canal);
+    if (!canal.permissionsFor(guild.members.me)?.has([P.ViewChannel, P.SendMessages])) return { ok: false, texto: a.botNaoPode(onde) };
+    return { confirmar: { acao: a.acao.registro(onde), fazer: () => { serv(guild.id).registro = canal.id; salvarServidores(); } } };
+  };
+
+  // Moderação: a pessoa, o que o dono precisa poder e o que o bot precisa poder.
+  async function alvoModeracao(ctx) {
+    const { args, a, dono, guild } = ctx;
+    if (!args[0]) return { r: { ok: false, texto: a.uso[ctx.nome] } };
+    const { membro, erro } = await acharPessoa(ctx, args[0]);
+    if (erro) return { r: { ok: false, texto: erro } };
+    if (!acimaDe(dono, membro) || (membro.id !== dono.id && !acimaDe(guild.members.me, membro))) return { r: { ok: false, texto: a.naoMexe(membro.displayName) } };
+    return { membro };
+  }
+
+  async function mutar(ctx, sim) {
+    const { a, dono, guild } = ctx;
+    const { membro, r } = await alvoModeracao(ctx);
+    if (r) return r;
+    const call = membro.voice.channel;
+    if (!call) return { ok: false, texto: a.foraDaCall(membro.displayName) };
+    if (!call.permissionsFor(dono)?.has(P.MuteMembers)) return { ok: false, texto: a.donoNaoPode(dono.displayName, nomeCanal(call)) };
+    if (!call.permissionsFor(guild.members.me)?.has(P.MuteMembers)) return { ok: false, texto: a.botNaoPode(nomeCanal(call)) };
+    const acao = sim ? a.acao.mutar(membro.displayName) : a.acao.desmutar(membro.displayName);
+    return { confirmar: { acao, fazer: () => membro.voice.setMute(sim, ctx.motivo) } };
+  }
+  FAZ.mutar = (ctx) => mutar(ctx, true);
+  FAZ.desmutar = (ctx) => mutar(ctx, false);
+
+  FAZ.mover = async (ctx) => {
+    const { args, a, dono, guild } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.mover };
+    const { membro, r } = await alvoModeracao(ctx);
+    if (r) return r;
+    const de = membro.voice.channel;
+    if (!de) return { ok: false, texto: a.foraDaCall(membro.displayName) };
+    const { canal: para, erro } = canalPedido(ctx, args[1], (c) => VOZ.has(c.type));
+    if (erro) return { ok: false, texto: erro };
+    if (!para.isVoiceBased()) return { ok: false, texto: a.canalNenhum(limpa(args[1], 60)) };
+    for (const c of [de, para]) {
+      if (!c.permissionsFor(dono)?.has(P.MoveMembers)) return { ok: false, texto: a.donoNaoPode(dono.displayName, nomeCanal(c)) };
+      if (!c.permissionsFor(guild.members.me)?.has([P.MoveMembers, P.ViewChannel, P.Connect])) return { ok: false, texto: a.botNaoPode(nomeCanal(c)) };
+    }
+    return { confirmar: { acao: a.acao.mover(membro.displayName, nomeCanal(para)), fazer: () => membro.voice.setChannel(para, ctx.motivo) } };
+  };
+
+  FAZ.castigo = async (ctx) => {
+    const { args, a, dono } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.castigo };
+    const min = Math.round(Number(String(args[1]).replace(/[^\d.,]/g, '').replace(',', '.')));
+    if (!(min >= 1 && min <= 40320)) return { ok: false, texto: a.minutosRuins };
+    const { membro, r } = await alvoModeracao(ctx);
+    if (r) return r;
+    if (!dono.permissions.has(P.ModerateMembers)) return { ok: false, texto: a.donoNaoPode(dono.displayName, a.servidor) };
+    if (!membro.moderatable) return { ok: false, texto: a.botNaoPode(a.servidor) };
+    const motivo = limpa(args.slice(2).join(' | '), 300);
+    return { confirmar: { acao: a.acao.castigo(membro.displayName, min, motivo), fazer: () => membro.timeout(min * 60000, (motivo ? motivo + ' · ' : '') + ctx.motivo) } };
+  };
+
+  FAZ.expulsar = async (ctx) => {
+    const { args, a, dono } = ctx;
+    const { membro, r } = await alvoModeracao(ctx);
+    if (r) return r;
+    if (membro.id === dono.id) return { ok: false, texto: a.naoMexe(membro.displayName) };
+    if (!dono.permissions.has(P.KickMembers)) return { ok: false, texto: a.donoNaoPode(dono.displayName, a.servidor) };
+    if (!membro.kickable) return { ok: false, texto: a.botNaoPode(a.servidor) };
+    const motivo = limpa(args.slice(1).join(' | '), 300);
+    return { confirmar: { acao: a.acao.expulsar(membro.displayName, motivo), fazer: () => membro.kick((motivo ? motivo + ' · ' : '') + ctx.motivo) } };
+  };
+
+  // ---------- Resumo e ata ----------
+
+  // Toda fala da call (pessoas e Muses) fica na memória do bot pro resumo e a ata.
+  // Nunca vai pro diário nem pro disco.
+  function anotar(est, quem, texto) {
+    est.conversa ||= [];
+    est.conversa.push({ quem: limpa(quem, 40), texto: limpa(texto, 1000), hora: Date.now() });
+    if (est.conversa.length > CONVERSA_MAX) est.conversa.splice(0, est.conversa.length - CONVERSA_MAX);
+  }
+
+  function transcricao(est, desde = 0) {
+    const fuso = fusoDe(est.voz.guild);
+    const hm = new Intl.DateTimeFormat('en-GB', { timeZone: fuso, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const linhas = (est.conversa || []).filter((f) => f.hora >= desde).map((f) => `${hm.format(f.hora)} ${f.quem}: ${f.texto}`);
+    let texto = linhas.join('\n');
+    if (texto.length > 80000) texto = texto.slice(-80000); // o fim da call é o que mais importa
+    return { texto, linhas: linhas.length };
+  }
+
+  FAZ.resumo = async (ctx) => {
+    const { args, a, est, dono, rotulo } = ctx;
+    if (!redator) return { ok: false, texto: a.semPintor };
+    const { texto, linhas } = transcricao(est, Date.now() - 3 * 3600000);
+    if (linhas < 3) return { ok: false, texto: a.semConversa };
+    let canal = null;
+    if (args[0]) {
+      const r = canalPedido(ctx, args[0]);
+      if (r.erro) return { ok: false, texto: r.erro };
+      canal = r.canal;
+      if (!canal.permissionsFor(dono)?.has([P.ViewChannel, P.SendMessages])) return { ok: false, texto: a.donoNaoPode(dono.displayName, nomeCanal(canal)) };
+      if (!botPostaEm(canal, [P.ViewChannel, P.SendMessages])) return { ok: false, texto: a.botNaoPode(nomeCanal(canal)) };
+    }
+    let resumo;
+    try {
+      resumo = await redator.escrever(a.promptResumo, texto, 500);
+    } catch (e) {
+      return { ok: false, texto: a.resumoFalhou(e.message) };
+    }
+    if (!canal) return { ok: true, texto: resumo };
+    await postarComoMuse(est, canal, rotulo, { content: resumo });
+    return { ok: true, texto: a.resumoPostado(nomeCanal(canal)) + '\n' + resumo };
+  };
+
+  FAZ.ata = async ({ args, a, est }) => {
+    const n = normNome(args[0]);
+    if (!LIGAR.has(n) && !DESLIGAR.has(n)) return { ok: false, texto: a.uso.ata };
+    est.cfg.ata = LIGAR.has(n);
+    salvarCanais();
+    return { ok: true, texto: est.cfg.ata ? a.ataLigada : a.ataDesligada };
+  };
+
+  // Call acabou de verdade (não é o bot reiniciando): posta a ata, se estiver ligada.
+  async function fimDaCall(est) {
+    if (!est.cfg.ata || !redator) return;
+    const { texto, linhas } = transcricao(est);
+    const pessoas = new Set((est.conversa || []).map((f) => f.quem));
+    if (linhas < 6) return;
+    const a = ta(est.lang);
+    try {
+      const ata = await redator.escrever(a.promptAta, texto, 900);
+      const inicio = est.inicio || est.conversa[0].hora;
+      const quando = mostrarHora(inicio, fusoDe(est.voz.guild), est.lang);
+      const min = Math.max(1, Math.round((Date.now() - inicio) / 60000));
+      const titulo = a.ataTitulo(est.voz.name, quando, min, [...pessoas].slice(0, 20).join(', '));
+      await est.texto.send({ content: (titulo + '\n\n' + ata).slice(0, 2000), allowedMentions: { parse: [] } });
+      log('ata postada', est.voz.id, '|', linhas, 'falas');
+    } catch (e) {
+      log('ata falhou', e.message);
+    }
+  }
+
+  // ---------- Agenda ----------
+
+  FAZ.evento = async (ctx) => {
+    const { args, a, dono, guild, est, lang } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.evento };
+    const fuso = fusoDe(guild);
+    const quando = lerQuando(args[1], Date.now(), fuso);
+    if (!quando) return { ok: false, texto: a.quandoRuim };
+    if (quando <= Date.now()) return { ok: false, texto: a.quandoPassado };
+    const call = est.voz;
+    if (!call.permissionsFor(dono)?.any([P.CreateEvents, P.ManageEvents])) return { ok: false, texto: a.donoNaoPode(dono.displayName, nomeCanal(call)) };
+    if (!call.permissionsFor(guild.members.me)?.any([P.CreateEvents, P.ManageEvents])) return { ok: false, texto: a.botNaoPode(nomeCanal(call)) };
+    const ev = await guild.scheduledEvents.create({
+      name: limpa(args[0], 100), scheduledStartTime: new Date(quando), channel: call,
+      privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly, entityType: GuildScheduledEventEntityType.Voice,
+      description: args[2] ? limpa(args.slice(2).join(' | '), 1000) : undefined, reason: ctx.motivo,
+    });
+    return { ok: true, texto: a.eventoCriado(ev.name, mostrarHora(quando, fuso, lang), `https://discord.com/events/${guild.id}/${ev.id}`) };
+  };
+
+  FAZ.lembrete = async (ctx) => {
+    const { args, a, guild, est, lang, cmd, rotulo } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.lembrete };
+    const fuso = fusoDe(guild);
+    const quando = lerQuando(args[0], Date.now(), fuso);
+    if (!quando) return { ok: false, texto: a.quandoRuim };
+    if (quando <= Date.now()) return { ok: false, texto: a.quandoPassado };
+    if (quando > Date.now() + 30 * 86400000) return { ok: false, texto: a.quandoLonge };
+    const s = serv(guild.id);
+    s.lembretes ||= [];
+    if (s.lembretes.length >= LEMBRETES_MAX) return { ok: false, texto: a.lembretesDemais };
+    s.lembretes.push({ id: novoId(), quando, canal: est.texto.id, voz: est.voz.id, uid: cmd.u, muse: rotulo, texto: limpa(args.slice(1).join(' | '), 1000), lang });
+    salvarServidores();
+    return { ok: true, texto: a.lembreteMarcado(mostrarHora(quando, fuso, lang)) };
+  };
+
+  FAZ.fuso = async ({ args, a, dono, guild, lang }) => {
+    if (!args[0]) return { ok: false, texto: a.uso.fuso };
+    const z = args[0].trim();
+    if (!fusoValido(z)) return { ok: false, texto: a.fusoRuim(limpa(z, 60)) };
+    if (!dono.permissions.has(P.ManageGuild)) return { ok: false, texto: a.donoNaoPode(dono.displayName, a.servidor) };
+    serv(guild.id).fuso = z;
+    salvarServidores();
+    return { ok: true, texto: a.fusoOk(z, mostrarHora(Date.now(), z, lang)) };
+  };
+
+  // Lembretes vencidos: avisa no canal dos Muses (marcando o dono) e fala na call.
+  async function verLembretes() {
+    const agora = Date.now();
+    for (const s of Object.values(servidores)) {
+      const vencidos = (s.lembretes || []).filter((l) => l.quando <= agora);
+      if (!vencidos.length) continue;
+      s.lembretes = s.lembretes.filter((l) => l.quando > agora);
+      salvarServidores();
+      for (const l of vencidos) {
+        const a = ta(l.lang);
+        const canal = client.channels.cache.get(l.canal) || await client.channels.fetch(l.canal).catch(() => null);
+        canal?.send({ content: a.lembreteAviso(l.uid, l.texto, l.muse).slice(0, 2000), allowedMentions: { users: [l.uid] } })
+          .catch((e) => log('lembrete falhou', e.message));
+        const est = pontes.get(l.voz);
+        if (est?.conexao) falar(est, a.lembreteFala(l.texto));
+        log('lembrete disparado');
+      }
+    }
+  }
+  function vigiarLembretes() {
+    setInterval(() => verLembretes().catch((e) => log('lembretes falharam', e.message)), 15000).unref?.();
+  }
+
+  // Alguém entrou no servidor. Sem a intent privilegiada de membros, o bot vê
+  // a entrada pela mensagem de sistema "Fulano entrou" (precisa estar ligada no
+  // servidor, e vem ligada por padrão).
+  async function aoEntrouNoServidor(m) {
+    const bv = servidores[m.guildId]?.boasVindas;
+    if (!bv) return;
+    const canal = m.guild.channels.cache.get(bv.canal);
+    if (!canal) return;
+    const a = ta(bv.lang);
+    const marca = `<@${m.author.id}>`;
+    let texto = /\{(nome|name|nombre|pessoa|user|usuario)\}/i.test(bv.texto)
+      ? bv.texto.replace(/\{(nome|name|nombre|pessoa|user|usuario)\}/gi, marca)
+      : marca + ' ' + bv.texto;
+    const regras = servidores[m.guildId]?.regras;
+    if (regras?.canal && !texto.includes(`<#${regras.canal}>`)) texto += a.boasvindasRegras(regras.canal);
+    await canal.send({ content: texto.slice(0, 2000), allowedMentions: { users: [m.author.id] } }).catch((e) => log('boas-vindas falhou', e.message));
+    log('boas-vindas', m.guildId);
+  }
+
+  // ---------- Entrada dos comandos ----------
+
+  async function aoComandoMuse(est, cmd, de) {
+    const a = ta(est.lang);
+    if (typeof cmd.id !== 'string' || cmd.id.length > 40 || typeof cmd.texto !== 'string' || vistos.has(cmd.id)) return;
+    vistos.add(cmd.id);
+    if (vistos.size > 2000) vistos.delete(vistos.values().next().value);
+    const resp = (ok, texto) => est.ponte.responder(de, cmd.id, ok, texto);
+    if (!(await assinaturaOk(est.cfg, cmd))) return resp(false, a.semChave);
+    if (!Number.isFinite(cmd.hora) || Math.abs(Date.now() - cmd.hora) > 10 * 60 * 1000) return resp(false, a.velho);
+    const guild = est.voz.guild;
+    const dono = await guild.members.fetch(cmd.u).catch(() => null);
+    if (!dono) return resp(false, a.donoFora);
+    if (!semPressa(cmd.u)) return resp(false, a.calma);
+    const c = lerComando(limpaLinhas(cmd.texto, 2000));
+    log('comando de Muse:', c?.nome || '?', '| call', est.voz.id); // só o nome do comando, nunca o texto
+    if (!c?.nome || c.nome === 'ajuda') return resp(c?.nome === 'ajuda', a.desconhecido(a.lista));
+    const rotulo = rotuloMuse(limpa(cmd.quem, 40), dono.displayName, est.lang);
+    const ctx = {
+      est, a, guild, dono, rotulo, cmd, de, nome: c.nome, args: c.args, lang: est.lang,
+      motivo: `MuseCall: ${rotulo}, a pedido de ${dono.displayName}`.slice(0, 400),
+      andamento: (texto) => resp(null, texto),
+    };
+    const r = await FAZ[c.nome](ctx);
+    if (r.confirmar) return pedirConfirmacao(ctx, r.confirmar);
+    return resp(r.ok, r.texto);
+  }
+
+  async function pedirConfirmacao(ctx, { acao, fazer }) {
+    const { est, a, cmd, de, dono, rotulo } = ctx;
+    const id = novoId();
+    const botoes = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('mc:sim:' + id).setLabel(a.confirmar).setStyle(ButtonStyle.Success),
+      new ButtonBuilder().setCustomId('mc:nao:' + id).setLabel(a.cancelar).setStyle(ButtonStyle.Secondary),
+    );
+    const p = {
+      est, de, cmdId: cmd.id, uid: cmd.u, donoNome: dono.displayName, rotulo, acao, fazer, nome: ctx.nome,
+      base: a.pedido(rotulo, acao, cmd.u).slice(0, 1800),
+    };
+    // Marca só o dono: ele recebe o aviso e é o único que pode clicar.
+    p.msg = await est.texto.send({ content: p.base, components: [botoes], allowedMentions: { users: [cmd.u] } });
+    p.timer = setTimeout(() => {
+      if (!pedidos.delete(id)) return;
+      p.msg.edit({ content: p.base + '\n\n⌛ ' + a.expirou, components: [] }).catch(() => {});
+      est.ponte.responder(de, cmd.id, false, a.expirou);
+    }, 5 * 60 * 1000);
+    pedidos.set(id, p);
+    est.ponte.responder(de, cmd.id, null, a.aguardando(dono.displayName));
+  }
+
+  // Registro da moderação: no canal escolhido com /registro; sem ele, a
+  // moderação vai pro canal dos Muses (e o resto não é registrado).
+  async function registrar(p) {
+    const a = ta(p.est.lang);
+    const id = servidores[p.est.voz.guild.id]?.registro;
+    const canal = id ? p.est.voz.guild.channels.cache.get(id) : (MODERACAO.has(p.nome) ? p.est.texto : null);
+    if (!canal) return;
+    await canal.send({ content: a.registroLinha(p.acao, p.rotulo, p.donoNome).slice(0, 2000), allowedMentions: { parse: [] } })
+      .catch((e) => log('registro falhou', e.message));
+  }
+
+  async function aoBotao(i) {
+    const [, escolha, id] = i.customId.split(':');
+    const p = pedidos.get(id);
+    // Pedido que já acabou (ou o bot reiniciou no meio): só tira os botões.
+    if (!p) return i.update({ components: [] });
+    const a = ta(p.est.lang);
+    if (i.user.id !== p.uid) return i.reply({ content: a.soDono(p.donoNome), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    pedidos.delete(id);
+    clearTimeout(p.timer);
+    const avisar = (ok, texto) => p.est.ponte.responder(p.de, p.cmdId, ok, texto);
+    if (escolha !== 'sim') {
+      await i.update({ content: p.base + '\n\n❌ ' + a.cancelado, components: [] });
+      return avisar(false, a.cancelado);
+    }
+    await i.update({ content: p.base + '\n\n⏳', components: [] });
+    // Algumas mudanças o Discord só deixa umas 2 a cada 10 min (descrição, nome de
+    // canal): a biblioteca espera a vez sozinha, mas o Muse não fica sem notícia.
+    const tarefa = Promise.resolve().then(p.fazer);
+    const fim = await Promise.race([tarefa.then((t) => ({ t }), (e) => ({ e })), new Promise((r) => setTimeout(() => r('espera'), 15000))]);
+    const curta = p.acao.split('\n')[0];
+    if (fim === 'espera') {
+      tarefa.catch((e) => log('ação atrasada falhou', p.nome, e.message));
+      await i.editReply({ content: p.base + '\n\n⏳ ' + a.esperaDiscord }).catch(() => {});
+      log('ação confirmada (esperando o Discord):', p.nome);
+      return avisar(null, a.esperaDiscord);
+    }
+    if (fim.e) {
+      log('ação falhou:', p.nome, fim.e.message);
+      await i.editReply({ content: p.base + '\n\n⚠️ ' + a.falhou(fim.e.message) }).catch(() => {});
+      return avisar(false, a.falhou(fim.e.message));
+    }
+    const texto = typeof fim.t === 'string' ? fim.t : a.feito(curta);
+    log('ação feita:', p.nome);
+    await i.editReply({ content: p.base + '\n\n✅ ' + texto }).catch(() => {});
+    registrar(p);
+    return avisar(true, texto);
+  }
+
+  return { aoComandoMuse, aoBotao, aoEntrouNoServidor, vigiarLembretes, verLembretes, anotar, fimDaCall };
+}

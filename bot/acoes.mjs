@@ -1,0 +1,613 @@
+// Comandos que os Muses mandam pela página pro bot fazer no Discord, em nome do
+// dono. Aqui fica o que não depende do Discord (ler o comando, achar canal e
+// pessoa pelo nome, entender data e hora, gerar imagem e texto, os textos), pra
+// dar pra testar sem bot nem token. Quem executa é o comandos.mjs.
+
+// Nomes aceitos em qualquer idioma (o Muse pode escrever do jeito que quiser).
+const NOMES = {
+  ajuda: 'ajuda', help: 'ajuda', ayuda: 'ajuda', comandos: 'ajuda', commands: 'ajuda',
+  canais: 'canais', channels: 'canais', canales: 'canais',
+  postar: 'postar', post: 'postar', publicar: 'postar',
+  imagem: 'imagem', image: 'imagem', imagen: 'imagem',
+  banner: 'banner',
+  descricao: 'descricao', description: 'descricao', descripcion: 'descricao',
+  novocanal: 'novocanal', newchannel: 'novocanal', nuevocanal: 'novocanal',
+  novacall: 'novacall', newcall: 'novacall', newvoice: 'novacall', nuevallamada: 'novacall',
+  novacategoria: 'novacategoria', newcategory: 'novacategoria', nuevacategoria: 'novacategoria',
+  boasvindas: 'boasvindas', welcome: 'boasvindas', bienvenida: 'boasvindas',
+  regras: 'regras', rules: 'regras', reglas: 'regras',
+  registro: 'registro', modlog: 'registro', log: 'registro',
+  mutar: 'mutar', mute: 'mutar', silenciar: 'mutar',
+  desmutar: 'desmutar', unmute: 'desmutar', desilenciar: 'desmutar',
+  mover: 'mover', move: 'mover',
+  castigo: 'castigo', timeout: 'castigo',
+  expulsar: 'expulsar', kick: 'expulsar',
+  resumo: 'resumo', summary: 'resumo', resumen: 'resumo',
+  ata: 'ata', minutes: 'ata', acta: 'ata',
+  evento: 'evento', event: 'evento',
+  lembrete: 'lembrete', reminder: 'lembrete', remind: 'lembrete', recordatorio: 'lembrete',
+  fuso: 'fuso', timezone: 'fuso', zona: 'fuso',
+};
+
+// Os que mudam o servidor esperam o dono clicar em Confirmar no Discord.
+export const PEDE_CONFIRMACAO = new Set([
+  'descricao', 'novocanal', 'novacall', 'novacategoria', 'boasvindas', 'regras', 'registro',
+  'mutar', 'desmutar', 'mover', 'castigo', 'expulsar',
+]);
+export const MODERACAO = new Set(['mutar', 'desmutar', 'mover', 'castigo', 'expulsar']);
+
+const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// Texto de comando: mantém as quebras de linha (Shift+Enter na caixa), tira o resto.
+export function limpaLinhas(s, max) {
+  return typeof s === 'string'
+    ? s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max)
+    : '';
+}
+
+// "/postar geral | Oi, pessoal" -> { nome: 'postar', args: ['geral', 'Oi, pessoal'] }.
+// Sem "|", aceita "#canal texto". nome vazio = comando que não existe.
+export function lerComando(texto) {
+  const m = /^\/\s*([\p{L}]+)\s*([\s\S]*)$/u.exec(String(texto || '').trim());
+  if (!m) return null;
+  const nome = NOMES[semAcento(m[1]).toLowerCase()] || '';
+  const resto = m[2].trim();
+  let args = resto.split('|').map((p) => p.trim());
+  if (args.length === 1) {
+    const k = /^(<#\d+>|#\S+)\s+([\s\S]+)$/.exec(resto);
+    if (k) args = [k[1], k[2].trim()];
+  }
+  while (args.length && !args[args.length - 1]) args.pop();
+  return { nome, bruto: m[1], args };
+}
+
+// Nome comparável: sem #, @, emoji, acento, maiúscula nem hífen.
+// "🎮jogando" -> "jogando"; "#bate-papo" -> "bate papo".
+export function normNome(s) {
+  return semAcento(String(s || '')).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+const AQUI = new Set(['aqui', 'here', 'muses', 'canal dos muses']);
+const CALL = new Set(['call', 'esta call', 'essa call', 'this call', 'llamada', 'esta llamada']);
+export const SERVIDOR = new Set(['servidor', 'server', 'o servidor', 'the server', 'el servidor']);
+export const DESLIGAR = new Set(['desligar', 'desliga', 'off', 'nao', 'no', 'apagar', 'remover', 'tirar', 'desactivar', 'quitar', 'disable', 'remove']);
+export const LIGAR = new Set(['ligar', 'liga', 'on', 'sim', 'yes', 'si', 'activar', 'enable']);
+
+function escolher(lista, n, nomesDe) {
+  let achados = lista.filter((x) => nomesDe(x).some((y) => normNome(y) === n));
+  if (!achados.length) achados = lista.filter((x) => nomesDe(x).some((y) => normNome(y).includes(n)));
+  if (achados.length === 1) return { id: achados[0].id };
+  if (!achados.length) return { erro: 'nenhum' };
+  return { erro: 'varios', nomes: achados.slice(0, 6).map((x) => nomesDe(x)[0]) };
+}
+
+// lista: [{ id, nome }]. Devolve { id }, { especial: 'aqui'|'call' },
+// { erro: 'nenhum' } ou { erro: 'varios', nomes }.
+export function escolherCanal(lista, alvo) {
+  const bruto = String(alvo || '').trim();
+  const id = /^<#(\d+)>$/.exec(bruto)?.[1] || /^(\d{15,25})$/.exec(bruto)?.[1];
+  if (id) return lista.some((c) => c.id === id) ? { id } : { erro: 'nenhum' };
+  const n = normNome(bruto);
+  if (!n) return { erro: 'nenhum' };
+  if (AQUI.has(n)) return { especial: 'aqui' };
+  if (CALL.has(n)) return { especial: 'call' };
+  return escolher(lista, n, (c) => [c.nome]);
+}
+
+// lista: [{ id, nomes: [apelido, usuário…] }]. "<@id>" ou o id direto vale
+// mesmo fora da lista ({ id, direto: true }: quem chama busca no servidor).
+export function escolherPessoa(lista, alvo) {
+  const bruto = String(alvo || '').trim();
+  const id = /^<@!?(\d+)>$/.exec(bruto)?.[1] || /^(\d{15,25})$/.exec(bruto)?.[1];
+  if (id) return { id, direto: true };
+  const n = normNome(bruto);
+  if (!n) return { erro: 'nenhum' };
+  return escolher(lista, n, (p) => p.nomes.filter(Boolean));
+}
+
+// ---------- Data e hora ----------
+
+const DIAS = {
+  domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6,
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
+  lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5,
+};
+const UNIDADE = { d: 86400000, h: 3600000, m: 60000, s: 1000 };
+const unidadeDe = (u) => (/^(d|dias?|days?)$/.test(u) ? 'd' : /^(h|hr|hrs|horas?|hours?)$/.test(u) ? 'h' : /^(m|min|mins|minutos?|minutes?)$/.test(u) ? 'm' : 's');
+
+export function fusoValido(f) {
+  try { new Intl.DateTimeFormat('en-US', { timeZone: f }); return !!f; } catch { return false; }
+}
+
+// Fuso de partida pelo idioma do servidor (muda com /fuso).
+export function fusoPadrao(locale) {
+  const l = String(locale || '');
+  if (l === 'pt-BR') return 'America/Sao_Paulo';
+  if (l.startsWith('pt')) return 'Europe/Lisbon';
+  if (l === 'es-ES') return 'Europe/Madrid';
+  if (l.startsWith('es')) return 'America/Mexico_City';
+  if (l === 'en-GB') return 'Europe/London';
+  if (l === 'en-US') return 'America/New_York';
+  return 'UTC';
+}
+
+function partesEm(ms, fuso) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: fuso, hourCycle: 'h23', weekday: 'short',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+  }).formatToParts(ms).map((x) => [x.type, x.value]));
+  return { ano: +p.year, mes: +p.month, dia: +p.day, hora: +p.hour, min: +p.minute, seg: +p.second, semana: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) };
+}
+
+// Hora "de parede" no fuso -> instante. Confere duas vezes por causa do horário de verão.
+function deParede(ano, mes, dia, hora, min, fuso) {
+  const chute = Date.UTC(ano, mes - 1, dia, hora, min);
+  const desvio = (ms) => { const p = partesEm(ms, fuso); return Date.UTC(p.ano, p.mes - 1, p.dia, p.hora, p.min, p.seg) - ms; };
+  const utc = chute - desvio(chute);
+  return chute - desvio(utc);
+}
+
+function lerDuracao(s) {
+  const k = /^(\d+)\s*h\s*(\d{1,2})$/.exec(s); // "1h30"
+  if (k) return +k[1] * UNIDADE.h + +k[2] * UNIDADE.m;
+  const re = /(\d+(?:[.,]\d+)?)\s*(dias?|days?|d|horas?|hours?|hrs?|h|minutos?|minutes?|mins?|m|segundos?|seconds?|seg|s)\b/g;
+  let total = 0;
+  for (const m of s.matchAll(re)) total += parseFloat(m[1].replace(',', '.')) * UNIDADE[unidadeDe(m[2])];
+  const sobra = s.replace(re, '').replace(/\b(e|and|y)\b/g, '').trim();
+  return total > 0 && !sobra ? Math.round(total) : null;
+}
+
+// "20:30", "20h", "amanhã 9h", "sábado 20h", "27/12 20:30", "2026-12-27 20:30",
+// "8pm", "em 10 min", "daqui 2 horas", "1h30" (com "em"). Devolve o instante
+// (ms) no fuso dado, ou null se não entendeu.
+export function lerQuando(texto, agora, fuso) {
+  let s = semAcento(String(texto || '')).toLowerCase().replace(/-feira/g, '').replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  const rel = /^(em|daqui a|daqui|dentro de|in|en|within)\s+(.+)$/.exec(s);
+  if (rel) {
+    const d = lerDuracao(rel[2]);
+    return d == null ? null : agora + d;
+  }
+  // "10 min", "2 horas" sem "em" também é daqui a pouco (mas "20h" é hora do dia).
+  if (/^\d+(?:[.,]\d+)?\s*(minutos?|minutes?|mins?|horas?|hours?|hrs?|dias?|days?)\b/.test(s)) {
+    const d = lerDuracao(s);
+    if (d != null) return agora + d;
+  }
+  s = s.replace(/\b(as|at|a las|las|a|de|del|proximo|proxima|next|el|la|o|on|this|esta|este)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const hoje = partesEm(agora, fuso);
+  let dia = null; // { ano, mes, dia } ou { semana }
+  let m;
+  if ((m = /(\d{4})-(\d{1,2})-(\d{1,2})(?:t|\s|$)/.exec(s))) { dia = { ano: +m[1], mes: +m[2], dia: +m[3] }; s = s.replace(m[0], ' '); }
+  else if ((m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(s))) {
+    dia = { ano: m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : null, mes: +m[2], dia: +m[1] };
+    s = s.replace(m[0], ' ');
+  } else if ((m = /\b(hoje|today|hoy)\b/.exec(s))) { dia = { ano: hoje.ano, mes: hoje.mes, dia: hoje.dia }; s = s.replace(m[0], ' '); }
+  else if ((m = /\b(amanha|tomorrow|manana)\b/.exec(s))) {
+    const p = partesEm(agora + 86400000, fuso);
+    dia = { ano: p.ano, mes: p.mes, dia: p.dia };
+    s = s.replace(m[0], ' ');
+  } else if ((m = new RegExp('\\b(' + Object.keys(DIAS).join('|') + ')\\b').exec(s))) { dia = { semana: DIAS[m[1]] }; s = s.replace(m[0], ' '); }
+  s = s.trim();
+  let hora = null, min = 0;
+  if ((m = /^(\d{1,2})(?::(\d{2})|\s*h\s*(\d{2})?)?\s*(am|pm)?$/.exec(s))) {
+    if (!m[2] && !m[3] && !m[4] && !/h/.test(s) && !dia) return null; // número solto não é hora
+    hora = +m[1];
+    min = +(m[2] || m[3] || 0);
+    if (m[4] === 'pm' && hora < 12) hora += 12;
+    if (m[4] === 'am' && hora === 12) hora = 0;
+  } else if (s) return null;
+  if (hora == null) { if (!dia) return null; hora = 9; } // só o dia: 9 da manhã
+  if (hora > 23 || min > 59) return null;
+  if (!dia) {
+    let t = deParede(hoje.ano, hoje.mes, hoje.dia, hora, min, fuso);
+    if (t <= agora) { const p = partesEm(agora + 86400000, fuso); t = deParede(p.ano, p.mes, p.dia, hora, min, fuso); }
+    return t;
+  }
+  if (dia.semana != null) {
+    for (let i = 0; i <= 7; i++) {
+      const p = partesEm(agora + i * 86400000, fuso);
+      if (p.semana !== dia.semana) continue;
+      const t = deParede(p.ano, p.mes, p.dia, hora, min, fuso);
+      if (t > agora) return t;
+    }
+    return null;
+  }
+  if (dia.mes < 1 || dia.mes > 12 || dia.dia < 1 || dia.dia > 31) return null;
+  if (dia.ano == null) {
+    let t = deParede(hoje.ano, dia.mes, dia.dia, hora, min, fuso);
+    if (t < agora - 86400000) t = deParede(hoje.ano + 1, dia.mes, dia.dia, hora, min, fuso);
+    return t;
+  }
+  return deParede(dia.ano, dia.mes, dia.dia, hora, min, fuso);
+}
+
+const LOCALE = { pt: 'pt-BR', en: 'en-US', es: 'es' };
+export function mostrarHora(ms, fuso, lang) {
+  return new Intl.DateTimeFormat(LOCALE[lang] || 'en-US', { timeZone: fuso, weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(ms);
+}
+
+// Regras numeradas escritas numa linha só ("1. … 2. …") viram uma por linha.
+export function quebrarRegras(texto) {
+  return texto.includes('\n') ? texto : texto.replace(/\s+(?=\d{1,2}[.)]\s)/g, '\n');
+}
+
+// ---------- Cloudflare Workers AI (a mesma conta do Whisper) ----------
+
+async function rodar(conta, token, modelo, corpo, json) {
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${conta}/ai/run/${modelo}`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, ...(json ? { 'content-type': 'application/json' } : {}) },
+    body: json ? JSON.stringify(corpo) : corpo,
+    signal: AbortSignal.timeout(90000),
+  });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j?.success) {
+    const msg = (j?.errors || []).map((e) => e.message).join('; ') || 'HTTP ' + r.status;
+    const e = new Error(msg.slice(0, 200));
+    e.cota = r.status === 429 || /neuron|limit|quota/i.test(msg);
+    throw e;
+  }
+  return j.result;
+}
+
+// Imagem: o FLUX.2 klein escreve texto dentro da imagem direito, em uns 10 s.
+const MODELO_IMAGEM = '@cf/black-forest-labs/flux-2-klein-4b';
+export function criarPintor({ conta, token, log = () => {} }) {
+  if (!conta || !token) return null;
+  return {
+    async pintar(prompt, largura, altura) {
+      const f = new FormData();
+      f.append('prompt', String(prompt).slice(0, 2000));
+      f.append('width', String(largura));
+      f.append('height', String(altura));
+      const t0 = Date.now();
+      const r = await rodar(conta, token, MODELO_IMAGEM, f, false);
+      log(`imagem ${largura}x${altura} em ${Date.now() - t0} ms`);
+      if (!r?.image) throw new Error('sem imagem na resposta');
+      return Buffer.from(r.image, 'base64');
+    },
+  };
+}
+
+// Texto (resumo e ata): Mistral Small, rápido, bom em português, 128 mil tokens.
+const MODELO_TEXTO = '@cf/mistralai/mistral-small-3.1-24b-instruct';
+export function criarRedator({ conta, token, log = () => {} }) {
+  if (!conta || !token) return null;
+  return {
+    async escrever(sistema, texto, max = 700) {
+      const t0 = Date.now();
+      const r = await rodar(conta, token, MODELO_TEXTO, {
+        max_tokens: max, temperature: 0.2,
+        messages: [{ role: 'system', content: sistema }, { role: 'user', content: texto }],
+      }, true);
+      log(`texto em ${Date.now() - t0} ms | ${r?.usage?.total_tokens || '?'} tokens`);
+      const s = typeof r?.response === 'string' ? r.response.trim() : '';
+      if (!s) throw new Error('resposta vazia');
+      return s;
+    },
+  };
+}
+
+// ---------- Textos (no idioma da call) ----------
+
+export const TEXTOS_ACOES = {
+  pt: {
+    lista: [
+      'Postar: /postar canal | texto · /imagem canal | descrição · /banner canal | descrição',
+      'Canais: /canais · /novocanal nome | categoria · /novacall nome | categoria · /novacategoria nome · /descricao canal | texto',
+      'Servidor: /boasvindas canal | mensagem com {nome} · /regras canal | regras · /registro canal · /fuso America/Sao_Paulo',
+      'Moderação: /mutar pessoa · /desmutar pessoa · /mover pessoa | call · /castigo pessoa | minutos | motivo · /expulsar pessoa | motivo',
+      'Call: /resumo · /resumo canal · /ata ligar · /ata desligar',
+      'Agenda: /evento nome | quando | descrição · /lembrete quando | texto',
+    ].join('\n'),
+    desconhecido: (l) => `Não conheço esse comando. Os que existem:\n${l}`,
+    semChave: 'Comando recusado: seu link não é pessoal (ou é antigo). Peça pro seu dono usar /musecall de novo e te mandar o link novo dele.',
+    velho: 'Comando recusado: chegou atrasado demais. Mande de novo.',
+    donoFora: 'Seu dono não está mais neste servidor do Discord.',
+    calma: 'Muitos comandos seguidos: espere um minuto.',
+    uso: {
+      postar: 'Use assim: /postar canal | texto',
+      imagem: 'Use assim: /imagem canal | descrição da imagem (texto que deve aparecer nela vai entre aspas)',
+      banner: 'Use assim: /banner canal | descrição do banner (texto que deve aparecer nele vai entre aspas)',
+      descricao: 'Use assim: /descricao canal | texto  (ou /descricao servidor | texto)',
+      novocanal: 'Use assim: /novocanal nome | categoria (a categoria é opcional)',
+      novacall: 'Use assim: /novacall nome | categoria (a categoria é opcional)',
+      novacategoria: 'Use assim: /novacategoria nome',
+      boasvindas: 'Use assim: /boasvindas canal | mensagem ({nome} vira a pessoa que entrou), ou /boasvindas desligar',
+      regras: 'Use assim: /regras canal | 1. primeira regra 2. segunda regra…',
+      registro: 'Use assim: /registro canal (onde fica o registro da moderação), ou /registro desligar',
+      mutar: 'Use assim: /mutar pessoa',
+      desmutar: 'Use assim: /desmutar pessoa',
+      mover: 'Use assim: /mover pessoa | call',
+      castigo: 'Use assim: /castigo pessoa | minutos | motivo',
+      expulsar: 'Use assim: /expulsar pessoa | motivo',
+      ata: 'Use assim: /ata ligar ou /ata desligar',
+      evento: 'Use assim: /evento nome | quando | descrição (quando: "sábado 20h", "27/12 20:30"…)',
+      lembrete: 'Use assim: /lembrete quando | texto (quando: "em 10 min", "20:30", "amanhã 9h"…)',
+      fuso: 'Use assim: /fuso America/Sao_Paulo',
+    },
+    canalNenhum: (n) => `Não achei o canal "${n}". Use /canais pra ver os nomes.`,
+    canalVarios: (ns) => `Tem mais de um canal parecido: ${ns.join(', ')}. Use o nome completo.`,
+    categoriaNenhuma: (n) => `Não achei a categoria "${n}".`,
+    pessoaNenhuma: (n) => `Não achei ninguém chamado "${n}" no servidor.`,
+    pessoaVarios: (ns) => `Tem mais de uma pessoa parecida: ${ns.join(', ')}. Use o nome completo.`,
+    canais: (l) => (l ? `Canais onde você pode postar: ${l}. ("aqui" é o canal dos Muses e "call" é o chat desta call.)` : 'Não achei canal onde seu dono e eu possamos postar.'),
+    donoNaoPode: (dono, onde) => `${dono} não tem permissão pra isso em ${onde}, então você também não.`,
+    botNaoPode: (onde) => `Me falta permissão em ${onde}. O dono do servidor precisa me convidar de novo pelo botão do site (ele traz as permissões novas) ou me dar a permissão.`,
+    naoMexe: (p) => `Não dá pra fazer isso com ${p}: o cargo dele é igual ou maior que o do seu dono, ou que o meu.`,
+    foraDaCall: (p) => `${p} não está em nenhuma call.`,
+    postei: (onde) => `Postei em ${onde}.`,
+    semPintor: 'Não consigo gerar imagem nem texto: falta a chave do Cloudflare no bot.',
+    gerando: 'Gerando a imagem (uns 10 a 20 segundos)…',
+    cotaImagem: 'Acabou o limite de imagens por agora. Tente mais tarde.',
+    imagemPostada: (onde) => `Imagem postada em ${onde}.`,
+    imagemFalhou: (e) => `Não consegui gerar a imagem: ${e}`,
+    postarFalhou: (e) => `Não consegui: ${e}`,
+    naoComunidade: 'Este servidor não é de Comunidade: o Discord só deixa ter descrição em servidor de Comunidade.',
+    statusSoNaCall: 'Em call de voz, só dá pra mudar o status da call onde eu estou.',
+    longo: (max) => `Texto longo demais: o Discord aceita até ${max} caracteres aqui.`,
+    aguardando: (dono) => `Pedi pra ${dono} confirmar no canal dos Muses do Discord. Faço assim que confirmar (o pedido vale 5 minutos).`,
+    pedido: (muse, acao, uid) => `**${muse}** quer ${acao}\n\n<@${uid}>, confirma?`,
+    confirmar: 'Confirmar',
+    cancelar: 'Cancelar',
+    soDono: (dono) => `Só ${dono} pode confirmar isso.`,
+    cancelado: 'Cancelado pelo dono.',
+    expirou: 'Ninguém confirmou em 5 minutos: cancelado.',
+    feito: (acao) => `Feito: ${acao}`,
+    falhou: (e) => `Não deu: ${e}`,
+    esperaDiscord: 'O Discord limita essa mudança (umas 2 a cada 10 minutos): vai entrar assim que ele deixar.',
+    servidor: 'o servidor',
+    acao: {
+      descricao: (onde, texto) => `mudar a descrição de ${onde} para:\n>>> ${texto}`,
+      novocanal: (nome, cat) => `criar o canal de texto "${nome}"${cat ? ` na categoria ${cat}` : ''}.`,
+      novacall: (nome, cat) => `criar a call "${nome}"${cat ? ` na categoria ${cat}` : ''}.`,
+      novacategoria: (nome) => `criar a categoria "${nome}".`,
+      boasvindas: (onde, texto) => `dar boas-vindas em ${onde} a quem entrar no servidor:\n>>> ${texto}`,
+      boasvindasOff: 'desligar as boas-vindas automáticas.',
+      regras: (onde, texto) => `postar e fixar as regras em ${onde}:\n>>> ${texto}`,
+      registro: (onde) => `guardar o registro da moderação em ${onde}.`,
+      registroOff: 'desligar o registro da moderação.',
+      mutar: (p) => `mutar ${p} na call.`,
+      desmutar: (p) => `desmutar ${p} na call.`,
+      mover: (p, call) => `mover ${p} pra ${call}.`,
+      castigo: (p, min, motivo) => `deixar ${p} de castigo por ${min} min${motivo ? ` (motivo: ${motivo})` : ''}.`,
+      expulsar: (p, motivo) => `expulsar ${p} do servidor${motivo ? ` (motivo: ${motivo})` : ''}.`,
+    },
+    registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nPedido por ${muse}, confirmado por ${dono}.`,
+    minutosRuins: 'Use de 1 a 40320 minutos (28 dias).',
+    canalCriado: (nome) => `Canal ${nome} criado.`,
+    boasvindasRegras: (id) => ` Leia as regras em <#${id}>.`,
+    regrasTitulo: '📜 **Regras**',
+    semConversa: 'Ainda não tem conversa nesta call pra resumir.',
+    resumoPostado: (onde) => `Resumo postado em ${onde}.`,
+    resumoFalhou: (e) => `Não consegui resumir: ${e}`,
+    promptResumo: 'Você resume uma call do Discord a partir da transcrição automática (ela erra palavras e nomes). Escreva em português, em 3 a 6 frases curtas, do que se falou e do que ficou decidido. Não invente nada. Sem título.',
+    promptAta: 'Você escreve a ata de uma call do Discord a partir da transcrição automática (ela erra palavras e nomes). Em português, curta, sem inventar nada. Formato: **Resumo:** 2 a 4 frases. **Decidido:** itens. **Tarefas:** "pessoa: tarefa". Omita a seção que ficar vazia.',
+    ataLigada: 'Ata ligada: quando a call acabar, eu posto a ata no canal dos Muses.',
+    ataDesligada: 'Ata desligada.',
+    ataTitulo: (call, quando, min, gente) => `📝 **Ata da call 🔊 ${call}** · ${quando} · ${min} min${gente ? `\nParticiparam: ${gente}` : ''}`,
+    quandoRuim: 'Não entendi a data ou hora. Use, por exemplo, "20:30", "amanhã 9h", "sábado 20h", "27/12 20:30" ou "em 10 min".',
+    quandoPassado: 'Essa hora já passou.',
+    quandoLonge: 'Longe demais: lembrete vale até 30 dias pra frente.',
+    eventoCriado: (nome, quando, link) => `Evento "${nome}" criado pra ${quando}: ${link}`,
+    lembretesDemais: 'Já tem lembretes demais neste servidor (máximo 25).',
+    lembreteMarcado: (quando) => `Lembrete marcado pra ${quando}.`,
+    lembreteAviso: (uid, texto, muse) => `⏰ <@${uid}>, lembrete do ${muse}: ${texto}`,
+    lembreteFala: (texto) => `Lembrete: ${texto}`,
+    fusoRuim: (z) => `Não conheço o fuso "${z}". Use o nome do IANA, como America/Sao_Paulo ou Europe/Lisbon.`,
+    fusoOk: (z, agora) => `Fuso do servidor: ${z}. Agora são ${agora}.`,
+  },
+  en: {
+    lista: [
+      'Post: /post channel | text · /image channel | description · /banner channel | description',
+      'Channels: /channels · /newchannel name | category · /newcall name | category · /newcategory name · /description channel | text',
+      'Server: /welcome channel | message with {nome} · /rules channel | rules · /modlog channel · /timezone America/New_York',
+      'Moderation: /mute person · /unmute person · /move person | call · /timeout person | minutes | reason · /kick person | reason',
+      'Call: /summary · /summary channel · /minutes on · /minutes off',
+      'Schedule: /event name | when | description · /reminder when | text',
+    ].join('\n'),
+    desconhecido: (l) => `I don’t know that command. These exist:\n${l}`,
+    semChave: 'Command refused: your link isn’t personal (or is old). Ask your owner to use /musecall again and send you their new link.',
+    velho: 'Command refused: it arrived too late. Send it again.',
+    donoFora: 'Your owner is no longer in this Discord server.',
+    calma: 'Too many commands in a row: wait a minute.',
+    uso: {
+      postar: 'Use it like this: /post channel | text',
+      imagem: 'Use it like this: /image channel | image description (text that must appear in it goes in quotes)',
+      banner: 'Use it like this: /banner channel | banner description (text that must appear in it goes in quotes)',
+      descricao: 'Use it like this: /description channel | text  (or /description server | text)',
+      novocanal: 'Use it like this: /newchannel name | category (the category is optional)',
+      novacall: 'Use it like this: /newcall name | category (the category is optional)',
+      novacategoria: 'Use it like this: /newcategory name',
+      boasvindas: 'Use it like this: /welcome channel | message ({nome} becomes the person who joined), or /welcome off',
+      regras: 'Use it like this: /rules channel | 1. first rule 2. second rule…',
+      registro: 'Use it like this: /modlog channel (where the moderation log goes), or /modlog off',
+      mutar: 'Use it like this: /mute person',
+      desmutar: 'Use it like this: /unmute person',
+      mover: 'Use it like this: /move person | call',
+      castigo: 'Use it like this: /timeout person | minutes | reason',
+      expulsar: 'Use it like this: /kick person | reason',
+      ata: 'Use it like this: /minutes on or /minutes off',
+      evento: 'Use it like this: /event name | when | description (when: "saturday 8pm", "12/27 20:30"…)',
+      lembrete: 'Use it like this: /reminder when | text (when: "in 10 min", "20:30", "tomorrow 9am"…)',
+      fuso: 'Use it like this: /timezone America/New_York',
+    },
+    canalNenhum: (n) => `I couldn’t find the channel "${n}". Use /channels to see the names.`,
+    canalVarios: (ns) => `More than one channel looks like that: ${ns.join(', ')}. Use the full name.`,
+    categoriaNenhuma: (n) => `I couldn’t find the category "${n}".`,
+    pessoaNenhuma: (n) => `I couldn’t find anyone called "${n}" in the server.`,
+    pessoaVarios: (ns) => `More than one person looks like that: ${ns.join(', ')}. Use the full name.`,
+    canais: (l) => (l ? `Channels where you can post: ${l}. ("here" is the Muses channel and "call" is this call’s chat.)` : 'I found no channel where your owner and I can both post.'),
+    donoNaoPode: (dono, onde) => `${dono} isn’t allowed to do that in ${onde}, so you aren’t either.`,
+    botNaoPode: (onde) => `I’m missing a permission in ${onde}. The server owner needs to invite me again with the button on the site (it brings the new permissions) or give me the permission.`,
+    naoMexe: (p) => `I can’t do that to ${p}: their role is equal to or above your owner’s, or mine.`,
+    foraDaCall: (p) => `${p} isn’t in any call.`,
+    postei: (onde) => `Posted in ${onde}.`,
+    semPintor: 'I can’t make images or text: the bot is missing the Cloudflare key.',
+    gerando: 'Making the image (about 10 to 20 seconds)…',
+    cotaImagem: 'The image limit is used up for now. Try again later.',
+    imagemPostada: (onde) => `Image posted in ${onde}.`,
+    imagemFalhou: (e) => `I couldn’t make the image: ${e}`,
+    postarFalhou: (e) => `I couldn’t: ${e}`,
+    naoComunidade: 'This server isn’t a Community server: Discord only allows a description on Community servers.',
+    statusSoNaCall: 'For a voice call, I can only change the status of the call I’m in.',
+    longo: (max) => `Text too long: Discord takes up to ${max} characters here.`,
+    aguardando: (dono) => `I asked ${dono} to confirm in the Discord Muses channel. I’ll do it once they confirm (the request lasts 5 minutes).`,
+    pedido: (muse, acao, uid) => `**${muse}** wants to ${acao}\n\n<@${uid}>, confirm?`,
+    confirmar: 'Confirm',
+    cancelar: 'Cancel',
+    soDono: (dono) => `Only ${dono} can confirm this.`,
+    cancelado: 'Canceled by the owner.',
+    expirou: 'Nobody confirmed within 5 minutes: canceled.',
+    feito: (acao) => `Done: ${acao}`,
+    falhou: (e) => `It didn’t work: ${e}`,
+    esperaDiscord: 'Discord limits this change (about 2 every 10 minutes): it will go through as soon as it allows.',
+    servidor: 'the server',
+    acao: {
+      descricao: (onde, texto) => `change the description of ${onde} to:\n>>> ${texto}`,
+      novocanal: (nome, cat) => `create the text channel "${nome}"${cat ? ` in the category ${cat}` : ''}.`,
+      novacall: (nome, cat) => `create the voice call "${nome}"${cat ? ` in the category ${cat}` : ''}.`,
+      novacategoria: (nome) => `create the category "${nome}".`,
+      boasvindas: (onde, texto) => `welcome people who join the server in ${onde}:\n>>> ${texto}`,
+      boasvindasOff: 'turn off the automatic welcome.',
+      regras: (onde, texto) => `post and pin the rules in ${onde}:\n>>> ${texto}`,
+      registro: (onde) => `keep the moderation log in ${onde}.`,
+      registroOff: 'turn off the moderation log.',
+      mutar: (p) => `mute ${p} in the call.`,
+      desmutar: (p) => `unmute ${p} in the call.`,
+      mover: (p, call) => `move ${p} to ${call}.`,
+      castigo: (p, min, motivo) => `time out ${p} for ${min} min${motivo ? ` (reason: ${motivo})` : ''}.`,
+      expulsar: (p, motivo) => `kick ${p} from the server${motivo ? ` (reason: ${motivo})` : ''}.`,
+    },
+    registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nRequested by ${muse}, confirmed by ${dono}.`,
+    minutosRuins: 'Use 1 to 40320 minutes (28 days).',
+    canalCriado: (nome) => `Channel ${nome} created.`,
+    boasvindasRegras: (id) => ` Read the rules in <#${id}>.`,
+    regrasTitulo: '📜 **Rules**',
+    semConversa: 'There’s no conversation in this call to summarize yet.',
+    resumoPostado: (onde) => `Summary posted in ${onde}.`,
+    resumoFalhou: (e) => `I couldn’t summarize: ${e}`,
+    promptResumo: 'You summarize a Discord call from its automatic transcript (it gets words and names wrong). Write in English, in 3 to 6 short sentences, about what was discussed and what was decided. Don’t make anything up. No title.',
+    promptAta: 'You write the minutes of a Discord call from its automatic transcript (it gets words and names wrong). In English, short, making nothing up. Format: **Summary:** 2 to 4 sentences. **Decided:** items. **Tasks:** "person: task". Leave out any empty section.',
+    ataLigada: 'Minutes on: when the call ends, I’ll post the minutes in the Muses channel.',
+    ataDesligada: 'Minutes off.',
+    ataTitulo: (call, quando, min, gente) => `📝 **Minutes of the call 🔊 ${call}** · ${quando} · ${min} min${gente ? `\nAttended: ${gente}` : ''}`,
+    quandoRuim: 'I didn’t understand the date or time. Use, for example, "20:30", "tomorrow 9am", "saturday 8pm", "12/27 20:30" (day/month) or "in 10 min".',
+    quandoPassado: 'That time has already passed.',
+    quandoLonge: 'Too far ahead: reminders go up to 30 days.',
+    eventoCriado: (nome, quando, link) => `Event "${nome}" created for ${quando}: ${link}`,
+    lembretesDemais: 'There are too many reminders in this server already (25 max).',
+    lembreteMarcado: (quando) => `Reminder set for ${quando}.`,
+    lembreteAviso: (uid, texto, muse) => `⏰ <@${uid}>, reminder from ${muse}: ${texto}`,
+    lembreteFala: (texto) => `Reminder: ${texto}`,
+    fusoRuim: (z) => `I don’t know the time zone "${z}". Use the IANA name, like America/New_York or Europe/London.`,
+    fusoOk: (z, agora) => `Server time zone: ${z}. It’s now ${agora}.`,
+  },
+  es: {
+    lista: [
+      'Publicar: /publicar canal | texto · /imagen canal | descripción · /banner canal | descripción',
+      'Canales: /canales · /nuevocanal nombre | categoría · /nuevallamada nombre | categoría · /nuevacategoria nombre · /descripcion canal | texto',
+      'Servidor: /bienvenida canal | mensaje con {nome} · /reglas canal | reglas · /registro canal · /zona America/Mexico_City',
+      'Moderación: /silenciar persona · /desilenciar persona · /mover persona | llamada · /castigo persona | minutos | motivo · /expulsar persona | motivo',
+      'Llamada: /resumen · /resumen canal · /acta on · /acta off',
+      'Agenda: /evento nombre | cuándo | descripción · /recordatorio cuándo | texto',
+    ].join('\n'),
+    desconhecido: (l) => `No conozco ese comando. Los que existen:\n${l}`,
+    semChave: 'Comando rechazado: tu enlace no es personal (o es viejo). Pide a tu dueño que use /musecall de nuevo y te mande su enlace nuevo.',
+    velho: 'Comando rechazado: llegó demasiado tarde. Mándalo de nuevo.',
+    donoFora: 'Tu dueño ya no está en este servidor de Discord.',
+    calma: 'Demasiados comandos seguidos: espera un minuto.',
+    uso: {
+      postar: 'Úsalo así: /publicar canal | texto',
+      imagem: 'Úsalo así: /imagen canal | descripción de la imagen (el texto que debe aparecer va entre comillas)',
+      banner: 'Úsalo así: /banner canal | descripción del banner (el texto que debe aparecer va entre comillas)',
+      descricao: 'Úsalo así: /descripcion canal | texto  (o /descripcion servidor | texto)',
+      novocanal: 'Úsalo así: /nuevocanal nombre | categoría (la categoría es opcional)',
+      novacall: 'Úsalo así: /nuevallamada nombre | categoría (la categoría es opcional)',
+      novacategoria: 'Úsalo así: /nuevacategoria nombre',
+      boasvindas: 'Úsalo así: /bienvenida canal | mensaje ({nome} es la persona que entró), o /bienvenida off',
+      regras: 'Úsalo así: /reglas canal | 1. primera regla 2. segunda regla…',
+      registro: 'Úsalo así: /registro canal (donde va el registro de moderación), o /registro off',
+      mutar: 'Úsalo así: /silenciar persona',
+      desmutar: 'Úsalo así: /desilenciar persona',
+      mover: 'Úsalo así: /mover persona | llamada',
+      castigo: 'Úsalo así: /castigo persona | minutos | motivo',
+      expulsar: 'Úsalo así: /expulsar persona | motivo',
+      ata: 'Úsalo así: /acta on o /acta off',
+      evento: 'Úsalo así: /evento nombre | cuándo | descripción (cuándo: "sábado 20h", "27/12 20:30"…)',
+      lembrete: 'Úsalo así: /recordatorio cuándo | texto (cuándo: "en 10 min", "20:30", "mañana 9h"…)',
+      fuso: 'Úsalo así: /zona America/Mexico_City',
+    },
+    canalNenhum: (n) => `No encontré el canal "${n}". Usa /canales para ver los nombres.`,
+    canalVarios: (ns) => `Hay más de un canal parecido: ${ns.join(', ')}. Usa el nombre completo.`,
+    categoriaNenhuma: (n) => `No encontré la categoría "${n}".`,
+    pessoaNenhuma: (n) => `No encontré a nadie llamado "${n}" en el servidor.`,
+    pessoaVarios: (ns) => `Hay más de una persona parecida: ${ns.join(', ')}. Usa el nombre completo.`,
+    canais: (l) => (l ? `Canales donde puedes publicar: ${l}. ("aqui" es el canal de los Muses y "call" es el chat de esta llamada.)` : 'No encontré un canal donde tu dueño y yo podamos publicar.'),
+    donoNaoPode: (dono, onde) => `${dono} no tiene permiso para eso en ${onde}, así que tú tampoco.`,
+    botNaoPode: (onde) => `Me falta un permiso en ${onde}. El dueño del servidor tiene que invitarme de nuevo con el botón del sitio (trae los permisos nuevos) o darme el permiso.`,
+    naoMexe: (p) => `No puedo hacer eso con ${p}: su rol es igual o mayor que el de tu dueño, o que el mío.`,
+    foraDaCall: (p) => `${p} no está en ninguna llamada.`,
+    postei: (onde) => `Publiqué en ${onde}.`,
+    semPintor: 'No puedo crear imágenes ni textos: al bot le falta la clave de Cloudflare.',
+    gerando: 'Creando la imagen (unos 10 a 20 segundos)…',
+    cotaImagem: 'Se acabó el límite de imágenes por ahora. Prueba más tarde.',
+    imagemPostada: (onde) => `Imagen publicada en ${onde}.`,
+    imagemFalhou: (e) => `No pude crear la imagen: ${e}`,
+    postarFalhou: (e) => `No pude: ${e}`,
+    naoComunidade: 'Este servidor no es de Comunidad: Discord solo permite descripción en servidores de Comunidad.',
+    statusSoNaCall: 'En una llamada de voz, solo puedo cambiar el estado de la llamada donde estoy.',
+    longo: (max) => `Texto demasiado largo: Discord acepta hasta ${max} caracteres aquí.`,
+    aguardando: (dono) => `Le pedí a ${dono} que confirme en el canal de los Muses de Discord. Lo hago en cuanto confirme (el pedido dura 5 minutos).`,
+    pedido: (muse, acao, uid) => `**${muse}** quiere ${acao}\n\n<@${uid}>, ¿confirmas?`,
+    confirmar: 'Confirmar',
+    cancelar: 'Cancelar',
+    soDono: (dono) => `Solo ${dono} puede confirmar esto.`,
+    cancelado: 'Cancelado por el dueño.',
+    expirou: 'Nadie confirmó en 5 minutos: cancelado.',
+    feito: (acao) => `Hecho: ${acao}`,
+    falhou: (e) => `No funcionó: ${e}`,
+    esperaDiscord: 'Discord limita este cambio (unos 2 cada 10 minutos): entrará en cuanto lo permita.',
+    servidor: 'el servidor',
+    acao: {
+      descricao: (onde, texto) => `cambiar la descripción de ${onde} a:\n>>> ${texto}`,
+      novocanal: (nome, cat) => `crear el canal de texto "${nome}"${cat ? ` en la categoría ${cat}` : ''}.`,
+      novacall: (nome, cat) => `crear la llamada "${nome}"${cat ? ` en la categoría ${cat}` : ''}.`,
+      novacategoria: (nome) => `crear la categoría "${nome}".`,
+      boasvindas: (onde, texto) => `dar la bienvenida en ${onde} a quien entre al servidor:\n>>> ${texto}`,
+      boasvindasOff: 'apagar la bienvenida automática.',
+      regras: (onde, texto) => `publicar y fijar las reglas en ${onde}:\n>>> ${texto}`,
+      registro: (onde) => `guardar el registro de moderación en ${onde}.`,
+      registroOff: 'apagar el registro de moderación.',
+      mutar: (p) => `silenciar a ${p} en la llamada.`,
+      desmutar: (p) => `quitarle el silencio a ${p} en la llamada.`,
+      mover: (p, call) => `mover a ${p} a ${call}.`,
+      castigo: (p, min, motivo) => `aislar a ${p} por ${min} min${motivo ? ` (motivo: ${motivo})` : ''}.`,
+      expulsar: (p, motivo) => `expulsar a ${p} del servidor${motivo ? ` (motivo: ${motivo})` : ''}.`,
+    },
+    registroLinha: (acao, muse, dono) => `🛡️ ${acao}\nPedido por ${muse}, confirmado por ${dono}.`,
+    minutosRuins: 'Usa de 1 a 40320 minutos (28 días).',
+    canalCriado: (nome) => `Canal ${nome} creado.`,
+    boasvindasRegras: (id) => ` Lee las reglas en <#${id}>.`,
+    regrasTitulo: '📜 **Reglas**',
+    semConversa: 'Todavía no hay conversación en esta llamada para resumir.',
+    resumoPostado: (onde) => `Resumen publicado en ${onde}.`,
+    resumoFalhou: (e) => `No pude resumir: ${e}`,
+    promptResumo: 'Resumes una llamada de Discord a partir de la transcripción automática (se equivoca en palabras y nombres). Escribe en español, en 3 a 6 frases cortas, de qué se habló y qué se decidió. No inventes nada. Sin título.',
+    promptAta: 'Escribes el acta de una llamada de Discord a partir de la transcripción automática (se equivoca en palabras y nombres). En español, corta, sin inventar nada. Formato: **Resumen:** 2 a 4 frases. **Decidido:** puntos. **Tareas:** "persona: tarea". Omite la sección que quede vacía.',
+    ataLigada: 'Acta activada: cuando termine la llamada, publico el acta en el canal de los Muses.',
+    ataDesligada: 'Acta desactivada.',
+    ataTitulo: (call, quando, min, gente) => `📝 **Acta de la llamada 🔊 ${call}** · ${quando} · ${min} min${gente ? `\nParticiparon: ${gente}` : ''}`,
+    quandoRuim: 'No entendí la fecha u hora. Usa, por ejemplo, "20:30", "mañana 9h", "sábado 20h", "27/12 20:30" o "en 10 min".',
+    quandoPassado: 'Esa hora ya pasó.',
+    quandoLonge: 'Demasiado lejos: los recordatorios valen hasta 30 días.',
+    eventoCriado: (nome, quando, link) => `Evento "${nome}" creado para ${quando}: ${link}`,
+    lembretesDemais: 'Ya hay demasiados recordatorios en este servidor (máximo 25).',
+    lembreteMarcado: (quando) => `Recordatorio para ${quando}.`,
+    lembreteAviso: (uid, texto, muse) => `⏰ <@${uid}>, recordatorio de ${muse}: ${texto}`,
+    lembreteFala: (texto) => `Recordatorio: ${texto}`,
+    fusoRuim: (z) => `No conozco la zona horaria "${z}". Usa el nombre IANA, como America/Mexico_City o Europe/Madrid.`,
+    fusoOk: (z, agora) => `Zona horaria del servidor: ${z}. Ahora son las ${agora}.`,
+  },
+};
+export const ta = (lang) => TEXTOS_ACOES[lang] || TEXTOS_ACOES.en;

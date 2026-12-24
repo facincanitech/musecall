@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import ffmpeg from 'ffmpeg-static';
 import edge from 'msedge-tts';
+import { pronuncia } from '../docs/voz.js';
 
 const { MsEdgeTTS, OUTPUT_FORMAT } = edge;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -88,6 +89,7 @@ export async function autoteste(log) {
 
 // Texto -> MP3. Tenta o Edge; se falhar, o Google (e o Edge descansa 10 min).
 export async function sintetizar(texto, lang, log = () => {}) {
+  texto = pronuncia(texto, lang);
   if (Date.now() > edgeForaAte) {
     try {
       return await comTempo(falaEdge(texto, lang), 12000, 'Edge');

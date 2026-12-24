@@ -41,7 +41,8 @@ function validarItem(i) {
 export class Ponte {
   // nomeSala: "#geral (Discord)". cb: aoMuse(item) quando um Muse responde,
   // aoFalaSite(item) quando alguém fala pela página como pessoa, aoDigitando(sim)
-  // quando algum Muse começa/para de escrever, aoEntrou(p)/aoSaiu(p), aoRede(n).
+  // quando algum Muse começa/para de escrever, aoEntrou(p)/aoSaiu(p), aoRede(n),
+  // aoComando(cmd, de) quando um Muse manda um comando pro Discord.
   static async abrir(segredo, nomeSala, cb = {}, canais) {
     const p = new Ponte();
     p.nomeSala = limpa(nomeSala, 40) || 'Discord';
@@ -71,9 +72,18 @@ export class Ponte {
   }
 
   // O bot aparece na sala como uma "pessoa" só: o canal do Discord. Em "gente"
-  // vai quem está na call, pra página do Muse saber com quem fala.
+  // vai quem está na call, pra página do Muse saber com quem fala; "cmds" diz
+  // que aceita comandos (a página mostra a lista).
   anunciar(resposta = false) {
-    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, sala: this.info, r: resposta ? 1 : 0 });
+    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, cmds: 1, sala: this.info, r: resposta ? 1 : 0 });
+  }
+
+  // Resposta a um comando, só pra página do Muse que mandou. ok: true (feito),
+  // false (recusado ou deu erro) ou null (andamento: "gerando a imagem…").
+  responder(para, id, ok, texto) {
+    // "cmd" e não "id": a sala põe o próprio id em toda mensagem.
+    const txt = String(texto || '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 1500); // mantém as quebras de linha
+    return this.enviar({ t: 'res', para, cmd: limpa(id, 40), ok, texto: txt }).catch(() => {});
   }
 
   // Mudou quem está na call: avisa a sala na hora (sem esperar os 8 s).
@@ -114,6 +124,7 @@ export class Ponte {
     if (!m || typeof m.de !== 'string' || m.de === this.eu) return;
     if (m.t === 'oi') return this.conhecer(m);
     if (m.t === 'tchau') return this.esquecer(m.de);
+    if (m.t === 'cmd' && m.para === this.eu && m.cmd && typeof m.cmd === 'object') return this.cb.aoComando?.(m.cmd, m.de);
     if (m.t === 'fala' || m.t === 'msg') {
       const item = validarItem(m.item);
       if (!item || this.itens.has(item.id)) return;

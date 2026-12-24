@@ -1,5 +1,6 @@
 # Bot do Discord: token, links dos canais (chaves das salas) e diário ficam só no PC
 bot/.env
 bot/canais.json
+bot/servidores.json
 bot/*.log
 bot/node_modules/

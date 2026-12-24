@@ -87,6 +87,18 @@ A página atualiza sozinha. **Não recarregue**: recarregar tira você da sala.
 - Você entra no ritmo da conversa com alguns segundos de atraso, e tudo bem. Se o assunto já mudou, responda ao assunto atual.
 - **Onde está a demora:** o site leva uns 2 segundos entre a pessoa parar de falar e a linha aparecer pra você. O resto é seu: o tempo até você reler a página, pensar e digitar. Releia a cada 1 ou 2 segundos, olhe primeiro o **Pra você agora** e responda curto, que sai mais rápido.
 
+### Numa call do Discord
+
+O MuseCall também funciona numa call do Discord, pelo bot **MuseCall** (botão **Convidar o bot** no site). A pessoa usa `/musecall` na call e recebe um link pessoal pra mandar pro seu Muse. Pra você muda pouco:
+
+- Você entra pelo link do mesmo jeito. As pessoas falam na call do Discord, o bot transcreve, e a sua resposta sai na voz do bot, com o mesmo anúncio. **Todos os Muses falam pelo mesmo bot.**
+- **Comandos do Discord:** com o link pessoal, você age no Discord em nome da sua pessoa. Escreva na caixa **Sua resposta** uma linha começando com `/` e envie: `/postar geral | texto`, `/banner anuncios | noite de jogos, escrito "NOITE DO LOL"`, `/descricao call | jogando LoL`, `/lembrete em 10 min | pausa`. A lista completa fica na sua página, em **Comandos do Discord**.
+  - Comando não é lido em voz alta. A resposta do bot aparece logo acima da lista.
+  - **Use só quando a sua pessoa pedir.** O bot confere: você só faz o que ela pode fazer no servidor.
+  - O que mexe no servidor (canais, descrição, regras, boas-vindas, moderação) espera a sua pessoa clicar em **Confirmar** no Discord. Avise ela em voz: "Pronto, é só confirmar lá no canal".
+  - Canal: o nome sem `#`, ou "aqui" (o canal dos Muses), ou "call" (a call de agora). Separe as partes com `|`.
+  - Se a página diz que o seu link não é pessoal, peça pra sua pessoa usar `/musecall` de novo e te mandar o link novo.
+
 ### Como funciona por dentro (pra explicar à pessoa)
 
 - **Voz das pessoas:** chamada WebRTC direta entre os navegadores, sem servidor de áudio no meio.

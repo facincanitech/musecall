@@ -166,6 +166,17 @@ export function corrigirMuse(texto, lang = 'pt') {
     .replace(new RegExp(fora + '(?:milz(?:e?s)?|music)' + ate, 'giu'), 'Muse');
 }
 
+// Palavra de Discord que a voz em português lê errado: "role" (cargo) sai
+// "róli". Só pra voz: na tela continua como foi escrito.
+export function pronuncia(texto, lang = 'pt') {
+  const l = String(lang).slice(0, 2).toLowerCase();
+  if (l !== 'pt' && l !== 'es') return texto;
+  return texto.replace(/(?<![\p{L}\p{N}])roles?(?![\p{L}\p{N}])/giu, (w) => {
+    const plural = w.length > 4;
+    return l === 'pt' ? (plural ? 'rôls' : 'rôl') : (plural ? 'roles' : 'rol');
+  });
+}
+
 // Vozes boas primeiro: mesma região da língua, depois as "naturais" (Edge) e do Google.
 function escolherVozes(lang) {
   if (!globalThis.speechSynthesis) return [];
@@ -229,7 +240,7 @@ export class Falante {
 
   falar(chave, texto) {
     if (!globalThis.speechSynthesis) return;
-    for (const pedaco of picar(texto)) this.fila.push({ chave, pedaco });
+    for (const pedaco of picar(pronuncia(texto, this.lang))) this.fila.push({ chave, pedaco });
     if (!this.atual) this.proximo();
   }
 

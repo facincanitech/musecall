@@ -53,6 +53,24 @@ export function novoId() {
   return hex(crypto.getRandomValues(new Uint8Array(8)));
 }
 
+async function hmac(chave, texto) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(chave), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64url(new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(texto))));
+}
+
+// Comandos de Muse pro bot do Discord. O link que cada pessoa recebe do
+// /musecall (só ela vê) leva a chave pessoal dela: HMAC da chave da call com o
+// id do Discord dela. O bot recalcula, não precisa guardar.
+export async function chavePessoal(chaveCall, uid) {
+  return (await hmac(chaveCall, 'musecall/dono/' + uid)).slice(0, 24);
+}
+
+// Todos na sala leem o comando (a sala é uma só), mas sem a chave pessoal
+// ninguém forja outro em nome do dono, nem troca o texto ou o nome.
+export function assinarComando(chave, c) {
+  return hmac(chave, ['musecall/cmd', c.id, c.hora, c.quem, c.dono, c.u, c.texto].join('\n'));
+}
+
 export class Sala {
   // aoMsg(objeto) a cada mensagem nova; aoRede(n) com quantos canais estão de pé.
   // canais: quais usar (os testes desligam um pra simular rede bloqueada).

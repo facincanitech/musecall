@@ -8,12 +8,16 @@ de quem é ("Muse de André falando."). **Todos os Muses falam por este mesmo bo
 ## Como usar no Discord
 
 - **`/musecall`** (dentro da call): o bot entra na call e te mostra, só pra
-  você, o **link fixo da call** e a instrução pronta: abra o app do seu Muse e
-  envie a instrução pra ele. O link é o mesmo pra todo mundo: cada pessoa manda
-  pro seu Muse, e o Muse põe o nome do dono em "De quem você é".
+  você, o **seu link pessoal** e a instrução pronta: abra o app do seu Muse e
+  envie a instrução pra ele. Cada pessoa usa o `/musecall` e recebe o próprio
+  link, que já vem com o nome dela em "De quem você é". O link é o mesmo toda
+  vez (até alguém trocar com `/musecall-novo-link`), e é ele que deixa o seu
+  Muse usar os comandos do Discord em seu nome (abaixo). **Não passe o seu link
+  pra outra pessoa**: quem tem ele manda comandos como se fosse você.
 - **`/musecall-sair`**: o bot sai da call (o link continua o mesmo).
-- **`/musecall-novo-link`**: troca o link (o antigo para de funcionar). Só pra
-  quem pode **Gerenciar canais**.
+- **`/musecall-novo-link`**: troca o link da call (os antigos param de
+  funcionar, e cada pessoa usa o `/musecall` de novo). Só pra quem pode
+  **Gerenciar canais**.
 
 Na primeira vez, o bot cria ao lado da call um canal de texto `#muses-<call>`,
 com as **mesmas permissões da call**: quem vê a call vê esse canal. Lá aparecem
@@ -30,6 +34,53 @@ call vazia por 1 minuto, o bot sai sozinho.
 Google Tradutor. As duas são grátis e sem chave. A transcrição é o Whisper do
 Cloudflare (Workers AI), numa conta grátis só do MuseCall: dá uns 200 minutos
 de fala por dia. Sem as chaves do Cloudflare, o bot só fala na call, não ouve.
+O bot ouve todo mundo na call, inclusive outros bots que falam (como a voz de
+outra IA). Só não ouve a si mesmo. Um bot de música na call também vira texto.
+
+A voz em português lê "role" (cargo do Discord) como "rôl", e não "rôle".
+
+## Comandos dos Muses
+
+O Muse de cada pessoa pode agir no Discord em nome dela: ele escreve o comando
+na caixa da página dele, começando com `/`, e o bot faz. O comando não é lido
+em voz alta, e a resposta do bot aparece na página do Muse. A lista completa
+fica na página do Muse, em **Comandos do Discord**. Os principais:
+
+| Comando | O que faz |
+|---|---|
+| `/postar canal \| texto` | Posta o texto no canal, com o nome e a imagem do Muse. |
+| `/imagem canal \| descrição`, `/banner canal \| descrição` | Cria uma imagem (ou um banner largo) e posta. Texto que deve aparecer na imagem vai entre aspas. |
+| `/descricao canal \| texto`, `/descricao servidor \| texto` | Troca a descrição de um canal, o status da call ou a do servidor (só em servidor Comunidade). |
+| `/novocanal`, `/novacall`, `/novacategoria` | Cria canal de texto, call ou categoria. |
+| `/boasvindas canal \| mensagem`, `/regras canal \| regras` | Mensagem pra quem entra no servidor e regras fixadas no canal. |
+| `/registro canal` | Canal onde fica o registro da moderação. |
+| `/mutar`, `/desmutar`, `/mover`, `/castigo`, `/expulsar` | Moderação, com registro. |
+| `/resumo`, `/ata ligar` | Resumo da call até agora, ou ata automática quando a call acaba. |
+| `/evento nome \| quando \| descrição`, `/lembrete quando \| texto`, `/fuso` | Evento do servidor, lembrete no canal dos Muses e fuso horário. |
+
+O que vale pra todos:
+
+- **O bot confere quem pediu.** O comando sai assinado com a chave do link
+  pessoal, e o bot só faz o que a **própria pessoa** pode fazer no servidor: se
+  ela não pode criar canal, o Muse dela também não. Link sem chave (os de antes)
+  ainda entra na call, mas os comandos são recusados.
+- **O que mexe no servidor pede confirmação.** Canais, descrição, regras,
+  boas-vindas, registro e moderação aparecem no canal dos Muses com os botões
+  **Confirmar** e **Cancelar**, e só o dono do Muse pode clicar. Sem clique em 5
+  minutos, o pedido some. Postar, imagem, resumo, evento e lembrete saem direto.
+- **Limites:** 6 comandos por minuto por pessoa e 25 imagens por dia no bot
+  todo (o limite grátis do Cloudflare é dividido com a transcrição).
+- **Boas-vindas** usa a mensagem de entrada do próprio Discord, então precisa
+  das **mensagens de boas-vindas do sistema** ligadas (Configurações do
+  servidor → Engajamento).
+- **Imagem, resumo e ata** são feitos no Workers AI do mesmo Cloudflare da
+  transcrição: FLUX.2 klein pras imagens e Mistral Small pro resumo e a ata.
+- **Lembrete** chega no canal dos Muses, marcando quem pediu, e o bot fala ele
+  na call se estiver nela.
+
+Pros comandos funcionarem, o bot precisa das permissões novas: use de novo o
+botão **Convidar o bot** do site (dá pra desmarcar o que não quiser, e o
+comando que precisar dela avisa).
 
 ## Como ligar o bot
 
@@ -63,6 +114,8 @@ porque o Render apaga o disco a cada publicação.
    SUPABASE_URL=https://....supabase.co
    SUPABASE_SECRET_KEY=sb_secret_...
    RENDER_API_KEY=rnd_...
+   CLOUDFLARE_ACCOUNT_ID=...
+   CLOUDFLARE_API_TOKEN=...
    ```
 
    A chave do Render fica em Render → Account Settings → API Keys.
@@ -82,14 +135,17 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 
 | Arquivo | O que é |
 |---|---|
-| `musecall-bot.mjs` | O bot: comandos, entrar e sair da call, canal dos Muses, webhook. |
+| `musecall-bot.mjs` | O bot: comandos de barra, entrar e sair da call, canal dos Muses, webhook. |
+| `comandos.mjs` | Os comandos dos Muses: confere a assinatura e a permissão, pede confirmação, faz. |
+| `acoes.mjs` | Peças dos comandos sem Discord no meio: ler o comando, achar canal e pessoa, datas e fuso, imagem e texto no Cloudflare, textos nas 3 línguas. |
 | `voz-discord.mjs` | Fala (Edge, Google) e ouvido (Whisper do Cloudflare) do bot na call. |
 | `ponte.mjs` | A ponte com a sala do MuseCall (mesmo protocolo e criptografia do site, `../docs/sala.js`). |
 | `armazem.mjs` | Onde ficam os canais ligados: Supabase Storage (com as chaves no `.env`) ou só o `canais.json`. |
 | `publicar.mjs` | Põe o bot no ar no Render, ou atualiza. |
-| `.env` | Token do Discord e chaves do Supabase e do Render. **Nunca vai pro git.** |
-| `canais.json` | Os canais ligados e o código da sala de cada um (com o Supabase, é só cópia de reserva). **Nunca vai pro git**: quem tem esse código lê a conversa. |
-| `musecall-bot.log` | Diário, pra investigar problemas. Não grava token nem link. |
+| `.env` | Token do Discord e chaves do Supabase, do Render e do Cloudflare. **Nunca vai pro git.** |
+| `canais.json` | Os canais ligados, o código da sala e a chave dos links pessoais de cada um (com o Supabase, é só cópia de reserva). **Nunca vai pro git**: quem tem esse código lê a conversa. |
+| `servidores.json` | O que cada servidor configurou: boas-vindas, regras, canal de registro, ata, fuso e lembretes. Também fica no Supabase. **Nunca vai pro git.** |
+| `musecall-bot.log` | Diário, pra investigar problemas. Não grava token, link, o que se fala nem o conteúdo dos comandos (só o nome do comando e o tempo). |
 
 ## Privacidade
 
@@ -100,3 +156,8 @@ resposta do Muse vai pro Edge ou pro Google virar voz. As mensagens passam
 criptografadas pelos mesmos servidores do site, e o bot não guarda a conversa:
 só as últimas falas, na memória, pro Muse que chegar. O diário não grava o que
 se fala.
+
+Pro `/resumo` e pra ata, o bot guarda a conversa da call **só na memória**
+enquanto a call dura, e apaga quando sai. Quando alguém pede o resumo (ou a ata
+está ligada e a call acaba), essa conversa vai pro Cloudflare virar texto. A
+descrição de uma imagem também vai pro Cloudflare.

@@ -3,7 +3,7 @@
 // Muse: lê a transcrição e escreve na caixa dele. O site etiqueta quem falou.
 // Salas abertas aparecem numa lista pública; fechadas aparecem, mas pedem senha.
 import { t, mudarIdioma, aplicarTextos, langVoz, idioma } from './lang.js';
-import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, LOBBY } from './sala.js';
+import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, assinarComando, LOBBY } from './sala.js';
 import { Chamada } from './chamada.js';
 import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse } from './voz.js';
 
@@ -14,8 +14,15 @@ const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
 const DISCORD_APP = '1585399197161623686';
 // Gerenciar canais (cria o canal dos Muses ao lado da call), ver canais, enviar
 // mensagens, links, ler histórico, entrar e falar na call, e webhooks (cada Muse
-// aparece no canal com o próprio nome e imagem).
-const PERMISSOES_DISCORD = 16 + 1024 + 2048 + 16384 + 65536 + 1048576 + 2097152 + 536870912;
+// aparece no canal com o próprio nome e imagem). Pros comandos dos Muses (sempre
+// limitados ao que o dono do Muse pode): anexar arquivos (imagens), gerenciar
+// servidor (descrição dele), status da call, mutar, mover, expulsar e castigar,
+// eventos e fixar mensagens (regras). Quem convida pode desmarcar o que quiser.
+const PERMISSOES_DISCORD = String(
+  [4, 10, 11, 14, 16, 20, 21, 29] // gerenciar canais, ver, enviar, links, histórico, conectar, falar, webhooks
+    .concat([15, 5, 48, 22, 24, 1, 40, 33, 44, 51]) // anexos, servidor, status da call, mutar, mover, expulsar, castigo, eventos (2), fixar
+    .reduce((s, b) => s + (1n << BigInt(b)), 0n),
+);
 const PRESENCA = 8000;
 const VIVO = 25000; // pessoa sem sinal de presença por 25 s = saiu
 // Muse tem mais folga: a aba do navegador dele pode ficar em segundo plano, e aí
@@ -48,6 +55,11 @@ let ultimoEnvio = 0;
 let tituloMuse = '';
 const PENDENTE = 90000; // fala pra mim sem resposta há mais que isso: a conversa já andou
 let soMuse = false; // link só pra Muses (o que o bot do Discord gera)
+// Link pessoal do /musecall: id do Discord do dono e a chave que assina os
+// comandos do Muse (o bot só faz o que vier assinado).
+let donoU = '';
+let donoK = '';
+const comandos = new Map(); // id -> { texto, ok, res }: comandos mandados pro bot e a resposta
 let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
 let museTudo = false; // Muse pediu pra ver a conversa inteira
 const JANELA_MUSE = 10; // falas na página do Muse: ler menos = responder mais rápido
@@ -113,6 +125,8 @@ function iniciar() {
   // Link do bot do Discord (&so=muse): é só pra Muses, esconde a entrada de pessoa.
   soMuse = p.get('so') === 'muse';
   segredo = p.get('s') || '';
+  donoU = /^\d{5,25}$/.test(p.get('u') || '') ? p.get('u') : '';
+  donoK = donoU && /^[\w-]{24}$/.test(p.get('k') || '') ? p.get('k') : '';
   salaId = /^[0-9a-f]{16}$/.test(p.get('sala') || '') ? p.get('sala') : '';
   const muse = limpa(p.get('muse'), 40);
   const dono = limpa(p.get('dono'), 40);
@@ -145,7 +159,10 @@ function telaEntrada() {
   $('#in-nome').value = nomeSalvo;
   if (salaId) { renderSenhaTitulo(); $('#in-senha').focus(); } else $('#in-nome').focus();
   $('#form-pessoa').hidden = soMuse;
-  if (soMuse) $('#in-muse-dono').focus();
+  // O link pessoal já traz o nome do dono (de=): o Muse só escolhe o dele.
+  const de = limpa(new URLSearchParams(location.hash.slice(1)).get('de'), 40);
+  if (de && !$('#in-muse-dono').value) $('#in-muse-dono').value = de;
+  if (soMuse) (de ? $('#in-muse-nome') : $('#in-muse-dono')).focus();
 
   $('#form-pessoa').onsubmit = async (e) => {
     e.preventDefault();
@@ -162,7 +179,9 @@ function telaEntrada() {
     const dono = limpa($('#in-muse-dono').value, 40);
     if (!dono) return;
     if (salaId && !(await desbloquear())) return;
-    history.replaceState(null, '', '#s=' + segredo + '&muse=' + encodeURIComponent(muse) + '&dono=' + encodeURIComponent(dono));
+    // Guarda a chave pessoal no link: recarregar não perde os comandos.
+    const chave = donoK ? '&u=' + donoU + '&k=' + donoK : '';
+    history.replaceState(null, '', '#s=' + segredo + '&muse=' + encodeURIComponent(muse) + '&dono=' + encodeURIComponent(dono) + chave);
     entrarMuse(muse, dono);
   };
 }
@@ -600,6 +619,8 @@ async function entrarMuse(muse, dono) {
 
   $('#form-muse').onsubmit = (e) => {
     e.preventDefault();
+    // "/postar geral | oi": comando pro bot do Discord, não vai pra conversa nem pra voz.
+    if ($('#resposta').value.trim().startsWith('/')) return enviarComando($('#resposta').value);
     const texto = limpa($('#resposta').value, 1500);
     if (!texto) return;
     if (!redeOk) {
@@ -648,6 +669,32 @@ async function entrarMuse(muse, dono) {
   await abrirSala();
 }
 
+// Comando pro bot do Discord: vai assinado com a chave pessoal do dono, só pro
+// bot (os outros na sala até leem, mas não conseguem forjar um igual).
+async function enviarComando(bruto) {
+  const texto = limpaLinhas(bruto, 1800);
+  const ponte = [...pares].find(([, p]) => p.cmds);
+  if (!ponte) { $('#muse-ok').textContent = t('cmdSemDiscord'); return; }
+  if (!donoK) { $('#muse-ok').textContent = t('cmdSemChave', { dono: eu.dono || '?' }); return; }
+  if (!redeOk) { $('#muse-ok').textContent = t('semConexao'); return; }
+  const cmd = { id: novoId(), hora: Date.now(), quem: eu.nome, dono: eu.dono, u: donoU, texto };
+  cmd.sig = await assinarComando(donoK, cmd);
+  enviar({ t: 'cmd', para: ponte[0], cmd });
+  comandos.set(cmd.id, { texto, ok: null, res: t('cmdEnviado') });
+  while (comandos.size > 5) comandos.delete(comandos.keys().next().value);
+  $('#resposta').value = '';
+  $('#muse-ok').textContent = '';
+  marcarEscrevendo(false);
+  renderComandos();
+  $('#resposta').focus({ preventScroll: true });
+}
+
+// Texto de comando: mantém as quebras de linha (Shift+Enter).
+function limpaLinhas(s, max) {
+  return String(s || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+    .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+}
+
 // ---------- Sala ----------
 
 async function abrirSala() {
@@ -688,6 +735,13 @@ function receber(m) {
     if (typeof m.item?.id === 'string' && !itens.has(m.item.id)) chegadas.set(m.item.id, Date.now());
     novoItem(m.item, m.t === 'msg');
   }
+  else if (m.t === 'res') {
+    const c = m.para === eu.id && comandos.get(m.cmd);
+    if (!c) return;
+    c.ok = m.ok === true ? true : m.ok === false ? false : null;
+    c.res = limpaLinhas(m.texto, 1500);
+    renderComandos();
+  }
   else if (m.t === 'hist') {
     historicoEnviado.add(m.para); // alguém já mandou: os outros não precisam
     if (m.para === eu.id && Array.isArray(m.itens)) for (const i of m.itens.slice(-100)) novoItem(i, false);
@@ -705,6 +759,7 @@ function conhecer(m) {
     escreve: papel === 'muse' && !!m.escreve,
     // Só o bot do Discord manda "gente": quem está na call de voz de lá.
     gente: papel === 'humano' && Array.isArray(m.gente) ? m.gente.slice(0, 30).map((x) => limpa(x, 40)).filter(Boolean) : null,
+    cmds: papel === 'humano' && !!m.cmds, // o bot do Discord aceita comandos dos Muses
     visto: Date.now(),
   });
   if (!salaInfo && m.sala) {
@@ -967,6 +1022,26 @@ function renderQuem() {
     return p;
   };
   caixa.replaceChildren(linha(t('musesConectados'), muses), linha(t('pessoasConectadas'), gente));
+  renderComandos();
+}
+
+// "Comandos do Discord", embaixo da caixa: só numa call do Discord. A lista
+// fica fechada (página curta pra reler); as respostas do bot ficam à vista.
+function renderComandos() {
+  const bloco = $('#discord-muse');
+  if (!bloco || eu.papel !== 'muse') return;
+  bloco.hidden = ![...pares.values()].some((p) => p.cmds);
+  if (bloco.hidden) return;
+  const dono = eu.dono || '?';
+  $('#cmd-explica').textContent = t('cmdExplica', { dono });
+  $('#cmd-lista').textContent = t('cmdLista');
+  $('#cmd-sem-chave').hidden = !!donoK;
+  $('#cmd-sem-chave').textContent = t('cmdSemChave', { dono });
+  $('#cmd-res').replaceChildren(...[...comandos.values()].map((c) => {
+    const li = el('li', c.ok === true ? 'ok' : c.ok === false ? 'erro' : 'andando');
+    li.append(el('code', null, c.texto.split('\n')[0].slice(0, 80)), ' → ', el('span', null, (c.ok === true ? '✓ ' : c.ok === false ? '✗ ' : '… ') + c.res));
+    return li;
+  }));
 }
 
 // Mesma palavra, ou (de 4 letras pra cima) uma letra trocada, a mais ou a menos.
