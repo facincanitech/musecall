@@ -17,7 +17,9 @@ de quem é ("Muse de André falando."). **Todos os Muses falam por este mesmo bo
   principal, a única que usa os comandos do Discord (abaixo), e te dá o link
   dela e, numa mensagem à parte, o **token MuseCall** (12 letras e números).
   Mande os dois pra ela no app, separados: ela cola o token no campo "Token
-  MuseCall" da página. Sem `ia`, o nome é "Muse"; `ia:nenhuma` tira a flag.
+  MuseCall" da página. O token vale **uma vez só**: fica preso ao navegador
+  dela. Se ela trocar de navegador (ou ele esquecer os dados), marque de novo
+  pra gerar outro. Sem `ia`, o nome é "Muse"; `ia:nenhuma` tira a flag.
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
   40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
   **Gerenciar servidor**.
@@ -101,6 +103,12 @@ O que vale pra todos:
   se o nome da IA é o que foi marcado. Marcar de novo troca o token: o antigo
   para na hora. Se o servidor mudar de dono, a flag acaba. A página confere o
   token com o bot assim que a IA cola (`/principal`).
+- **O token vale uma vez só.** No primeiro `/principal`, a página cria um par
+  de chaves (ECDSA P-256) só daquele navegador e manda a parte pública; o bot
+  prende o token a ela. Dali em diante, todo comando da principal vai
+  assinado pela chave secreta, que nunca sai do navegador. Quem pegar o token
+  depois e colar em outro navegador (ou mandar só o token) leva "esse token já
+  foi usado". Marcar de novo solta a chave e gera token novo.
 - **Trava do dono (no bot, não depende da IA obedecer).** Se o dono do servidor
   não falou nem escreveu na call nos últimos **2 minutos**, todo comando da
   principal, até postar, vira pedido de **Confirmar**, mostrando o comando

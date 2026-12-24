@@ -24,6 +24,7 @@ async function sha(s) {
 
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const b64url = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const deB64url = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 // 12 bytes aleatórios = 16 caracteres no link, impossível de chutar.
 export function novoSegredo() {
@@ -67,8 +68,44 @@ export async function chavePessoal(chaveCall, uid) {
 
 // Todos na sala leem o comando (a sala é uma só), mas sem a chave pessoal
 // ninguém forja outro em nome do dono, nem troca o texto ou o nome.
+const textoComando = (c) => ['musecall/cmd', c.id, c.hora, c.quem, c.dono, c.u, c.texto].join('\n');
 export function assinarComando(chave, c) {
-  return hmac(chave, ['musecall/cmd', c.id, c.hora, c.quem, c.dono, c.u, c.texto].join('\n'));
+  return hmac(chave, textoComando(c));
+}
+
+// IA principal presa a um navegador: na primeira vez que ela usa o token, a
+// página cria um par de chaves (ECDSA P-256) e manda só a pública. O bot guarda a
+// pública e, dali em diante, só aceita comando assinado com a secreta, que nunca
+// sai daquele navegador. O token gasta no primeiro uso: copiado, não vale mais.
+const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' };
+const ASSINA = { name: 'ECDSA', hash: 'SHA-256' };
+
+export async function novoAparelho() {
+  const par = await crypto.subtle.generateKey(ECDSA, true, ['sign', 'verify']);
+  return {
+    secreta: await crypto.subtle.exportKey('jwk', par.privateKey),
+    publica: b64url(new Uint8Array(await crypto.subtle.exportKey('raw', par.publicKey))),
+  };
+}
+
+export async function assinarAparelho(secreta, c) {
+  const k = await crypto.subtle.importKey('jwk', secreta, ECDSA, false, ['sign']);
+  return b64url(new Uint8Array(await crypto.subtle.sign(ASSINA, k, enc.encode(textoComando(c)))));
+}
+
+export async function conferirAparelho(publica, c, assinatura) {
+  try {
+    const k = await crypto.subtle.importKey('raw', deB64url(publica), ECDSA, false, ['verify']);
+    return await crypto.subtle.verify(ASSINA, k, deB64url(assinatura), enc.encode(textoComando(c)));
+  } catch {
+    return false;
+  }
+}
+
+// Na ativação, o token assina a chave pública do navegador: ninguém da sala
+// troca a pública no caminho pra prender o token no navegador dele.
+export function assinarAtivacao(token, c, publica) {
+  return hmac(token, ['musecall/ativa', c.id, c.u, c.quem, publica].join('\n'));
 }
 
 // Fala do dono do servidor do Discord: o bot assina com a chave da IA principal

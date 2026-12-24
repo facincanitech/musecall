@@ -3,7 +3,7 @@
 // Muse: lê a transcrição e escreve na caixa dele. O site etiqueta quem falou.
 // Salas abertas aparecem numa lista pública; fechadas aparecem, mas pedem senha.
 import { t, mudarIdioma, aplicarTextos, langVoz, idioma } from './lang.js';
-import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, assinarComando, assinarFala, LOBBY } from './sala.js';
+import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, assinarComando, assinarFala, novoAparelho, assinarAparelho, assinarAtivacao, LOBBY } from './sala.js';
 import { Chamada } from './chamada.js';
 import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse, corrigirNomes } from './voz.js';
 
@@ -710,7 +710,19 @@ async function enviarComando(bruto, auto = false) {
   if (!redeOk) return aviso(t('semConexao'));
   const cmd = { id: novoId(), hora: Date.now(), quem: eu.nome, dono: eu.dono, u: donoU, texto };
   cmd.sig = await assinarComando(donoK, cmd);
-  if (donoG) cmd.sg = await assinarComando(donoG, cmd);
+  if (donoG) {
+    cmd.sg = await assinarComando(donoG, cmd);
+    // A chave deste navegador assina tudo; no /principal vai também a pública
+    // (assinada pelo token): no primeiro uso, o bot prende o token aqui.
+    const ap = aparelho();
+    if (ap) {
+      cmd.sa = await assinarAparelho(ap.secreta, cmd);
+      if (/^\/(principal|main|token)\b/i.test(texto)) {
+        cmd.pk = ap.publica;
+        cmd.sk = await assinarAtivacao(donoG, cmd, ap.publica);
+      }
+    }
+  }
   enviar({ t: 'cmd', para: ponte[0], cmd });
   comandos.set(cmd.id, { texto, ok: null, res: t('cmdEnviado'), token: auto });
   while (comandos.size > 5) comandos.delete(comandos.keys().next().value);
@@ -734,6 +746,23 @@ function tokenGuardado() {
 }
 function guardarToken(v) { localStorage.setItem(chaveToken(), v); }
 
+// A chave deste navegador (ECDSA), presa ao token: a secreta nunca sai daqui.
+// O mesmo token colado de novo usa a mesma chave (senão o bot acharia que é
+// outro navegador); token novo, chave nova.
+const chaveAparelho = () => 'musecall.aparelho.' + donoU + '.' + segredo.slice(0, 10);
+function aparelho() {
+  try {
+    const ap = JSON.parse(localStorage.getItem(chaveAparelho()) || 'null');
+    return ap && ap.token === donoG && ap.secreta && ap.publica ? ap : null;
+  } catch {
+    return null;
+  }
+}
+async function garantirAparelho() {
+  if (!donoG || aparelho()) return;
+  localStorage.setItem(chaveAparelho(), JSON.stringify({ token: donoG, ...(await novoAparelho()) }));
+}
+
 function salvarToken(bruto) {
   const v = soLetras(bruto);
   if (!/^[A-Z0-9]{12}$/.test(v)) { $('#token-dica').textContent = t('tokenRuim'); return; }
@@ -744,10 +773,12 @@ function salvarToken(bruto) {
   conferirToken();
 }
 
-// Pergunta ao bot se o token é o da IA principal (o /principal não muda nada).
-function conferirToken() {
+// Manda o /principal: no primeiro uso, ativa o token neste navegador; depois,
+// só confere (não muda nada no servidor).
+async function conferirToken() {
   if (!donoG || !donoK || ![...pares.values()].some((p) => p.cmds)) return renderComandos();
   if ([...comandos.values()].some((c) => c.token && c.ok === null)) return;
+  await garantirAparelho();
   enviarComando('/principal', true);
 }
 

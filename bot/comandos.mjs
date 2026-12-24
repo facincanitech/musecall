@@ -16,7 +16,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, GuildScheduledEventEntityType,
   GuildScheduledEventPrivacyLevel, MessageFlags, OverwriteType, PermissionFlagsBits as P, Routes, WebhookClient,
 } from 'discord.js';
-import { assinarComando, chavePessoal, novoId } from '../docs/sala.js';
+import { assinarAtivacao, assinarComando, chavePessoal, conferirAparelho, novoId } from '../docs/sala.js';
 import {
   DESLIGAR, LIGAR, LIVRES, MODERACAO, PEDE_CONFIRMACAO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
   escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
@@ -32,7 +32,8 @@ const CONVERSA_MAX = 4000; // falas guardadas por call pro resumo e a ata (só n
 // Fala do dono do servidor na call que ainda vale como "ele está pedindo".
 const DONO_RECENTE = 2 * 60 * 1000;
 const HISTORICO_MAX = 40; // comandos guardados por servidor pro /musecall-log
-const SIMBOLO = { ok: '✓', recusado: '✗', aguardando: '…', confirmado: '✅', cancelado: '❌', expirou: '⌛', falhou: '⚠️', marcada: '⭐', tirada: '☆' };
+const SIMBOLO = { ok: '✓', recusado: '✗', aguardando: '…', confirmado: '✅', cancelado: '❌', expirou: '⌛', falhou: '⚠️', marcada: '⭐', tirada: '☆', ativada: '🔒' };
+const MARCACOES = new Set(['marcada', 'tirada', 'ativada']); // no histórico: o que o dono fez com a flag
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
 
@@ -68,15 +69,39 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     return pr && pr.uid === guild.ownerId ? pr : null; // o servidor mudou de dono: a flag morre
   };
 
-  // 'ok', 'sem' (o servidor não tem principal), 'outra' (é outra IA) ou
-  // 'velha' (é ela, mas com a chave de antes de o dono marcar de novo).
+  const igual = (a, b) => {
+    const x = Buffer.from(String(a)), y = Buffer.from(String(b));
+    return x.length === y.length && timingSafeEqual(x, y);
+  };
+  const tokenOk = async (pr, cmd) => typeof cmd.sg === 'string' && igual(cmd.sg, await assinarComando(pr.token, cmd));
+
+  // 'ok' (é a IA principal, no navegador dela), 'sem' (o servidor não tem
+  // principal), 'outra' (é outra IA, ou sem token), 'velha' (token errado ou de
+  // antes de o dono marcar de novo), 'usado' (token certo, mas já preso a outro
+  // navegador) ou 'ativar' (token certo, ainda sem navegador: só o /principal
+  // com a chave do navegador ativa).
   async function comoPrincipal(guild, cmd) {
     const pr = principalDe(guild);
     if (!pr) return 'sem';
-    if (cmd.u !== pr.uid || normNome(cmd.quem) !== normNome(pr.ia) || typeof cmd.sg !== 'string') return 'outra';
-    const esperado = Buffer.from(await assinarComando(pr.token, cmd));
-    const veio = Buffer.from(cmd.sg);
-    return veio.length === esperado.length && timingSafeEqual(veio, esperado) ? 'ok' : 'velha';
+    if (cmd.u !== pr.uid || normNome(cmd.quem) !== normNome(pr.ia)) return 'outra';
+    if (pr.pk && typeof cmd.sa === 'string' && await conferirAparelho(pr.pk, cmd, cmd.sa)) return 'ok';
+    if (!(await tokenOk(pr, cmd))) return typeof cmd.sg === 'string' ? 'velha' : 'outra';
+    return pr.pk ? 'usado' : 'ativar';
+  }
+
+  // Primeiro uso do token: prende a IA principal à chave pública do navegador
+  // dela. O token assina a pública (ninguém troca no caminho) e a secreta assina
+  // o comando (o navegador tem mesmo a secreta).
+  async function ativarPrincipal(guild, cmd) {
+    const pr = principalDe(guild);
+    if (!pr || pr.pk || typeof cmd.pk !== 'string' || !/^[\w-]{80,100}$/.test(cmd.pk) || typeof cmd.sk !== 'string') return false;
+    if (!igual(cmd.sk, await assinarAtivacao(pr.token, cmd, cmd.pk))) return false;
+    if (typeof cmd.sa !== 'string' || !(await conferirAparelho(cmd.pk, cmd, cmd.sa))) return false;
+    pr.pk = cmd.pk;
+    pr.ativada = Date.now();
+    historico(guild.id, { ia: pr.ia, c: 'principal', st: 'ativada' });
+    log('IA principal ativada num navegador | servidor', guild.id);
+    return true;
   }
 
   // Token da IA principal: 12 letras e números (sem I, L, O, 0 e 1, que se
@@ -96,7 +121,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       return null;
     }
     const token = novoToken();
-    s.principal = { token, ia, uid, desde: Date.now() };
+    s.principal = { token, ia, uid, desde: Date.now() }; // pk: o navegador que usou o token (no primeiro uso)
     historico(guild.id, { ia, c: 'principal', st: 'marcada' });
     log('IA principal marcada | servidor', guild.id);
     return token;
@@ -130,7 +155,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const pr = principalDe(guild);
     const hora = new Intl.DateTimeFormat('en-GB', { timeZone: fusoDe(guild), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const linhas = (servidores[guild.id]?.historico || []).map((e) => {
-      const oQue = e.c === 'principal' ? (e.st === 'marcada' ? a.histMarcou(e.ia) : a.histTirou) : `${e.ia} /${e.c}`;
+      const oQue = e.c === 'principal' && MARCACOES.has(e.st) ? (e.st === 'marcada' ? a.histMarcou(e.ia) : e.st === 'ativada' ? a.histAtivou(e.ia) : a.histTirou) : `${e.ia} /${e.c}`;
       return `\`${hora.format(e.h).replace(', ', ' ')}\` ${SIMBOLO[e.st] || '·'} ${oQue}${e.r ? ' → ' + e.r : ''}`;
     });
     while (linhas.join('\n').length > 1700) linhas.shift();
@@ -854,11 +879,15 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       return resp(c?.nome === 'ajuda', a.desconhecido(a.lista));
     }
     const como = c.nome === 'principal' || !LIVRES.has(c.nome) ? await comoPrincipal(guild, cmd) : null;
-    const porQue = () => (como === 'sem' ? a.semPrincipal : como === 'velha' ? a.principalTrocada : typeof cmd.sg === 'string' ? a.soPrincipal(principalDe(guild).ia) : a.semToken(principalDe(guild).ia));
-    // /principal: a página confere o token assim que a IA cola.
+    const porQue = () => (como === 'sem' ? a.semPrincipal : como === 'velha' ? a.principalTrocada : como === 'usado' ? a.tokenUsado
+      : como === 'ativar' ? a.precisaAtivar : typeof cmd.sg === 'string' ? a.soPrincipal(principalDe(guild).ia) : a.semToken(principalDe(guild).ia));
+    // /principal: a página manda assim que a IA cola o token. No primeiro uso,
+    // prende o token ao navegador dela; depois, só confere.
     if (c.nome === 'principal') {
-      auditar(est, rotulo, nome, como === 'ok' ? 'ok' : 'recusado', como === 'ok' ? '' : porQue());
-      return resp(como === 'ok', como === 'ok' ? a.principalOk(principalDe(guild).ia) : porQue());
+      if (como === 'ativar' && await ativarPrincipal(guild, cmd)) return resp(true, a.principalAtivada(principalDe(guild).ia));
+      if (como === 'ok') return resp(true, a.principalOk(principalDe(guild).ia)); // a página confere a cada vez que abre: não enche o histórico
+      auditar(est, rotulo, nome, 'recusado', porQue());
+      return resp(false, porQue());
     }
     if (!LIVRES.has(c.nome) && como !== 'ok') return recusar(porQue());
     const ctx = {
