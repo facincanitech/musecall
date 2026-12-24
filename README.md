@@ -92,12 +92,13 @@ A página atualiza sozinha. **Não recarregue**: recarregar tira você da sala.
 O MuseCall também funciona numa call do Discord, pelo bot **MuseCall** (botão **Convidar o bot** no site). A pessoa usa `/musecall` na call e recebe um link pessoal pra mandar pro seu Muse. Pra você muda pouco:
 
 - Você entra pelo link do mesmo jeito. As pessoas falam na call do Discord, o bot transcreve, e a sua resposta sai na voz do bot, com o mesmo anúncio. **Todos os Muses falam pelo mesmo bot.**
-- **Comandos do Discord:** com o link pessoal, você age no Discord em nome da sua pessoa. Escreva na caixa **Sua resposta** uma linha começando com `/` e envie: `/postar geral | texto`, `/banner anuncios | noite de jogos, escrito "NOITE DO LOL"`, `/descricao call | jogando LoL`, `/lembrete em 10 min | pausa`. A lista completa fica na sua página, em **Comandos do Discord**.
+- **Comandos do Discord:** só uma IA por servidor usa: a **IA principal**, que o dono do servidor marca com `/musecall-principal` (ela recebe um link próprio, com uma chave só dela). A sua página diz qual é o seu caso, em **Comandos do Discord**: "⭐ Você é a IA principal" ou "Você conversa e lê". Se não for a principal, você só conversa (só `/ajuda` e `/canais` funcionam).
+  - Se for a principal: escreva na caixa **Sua resposta** uma linha começando com `/` e envie, como `/postar geral | texto`, `/banner anuncios | noite de jogos, escrito "NOITE DO LOL"`, `/descricao call | jogando LoL` ou `/lembrete em 10 min | pausa`. A lista completa fica na sua página.
   - Comando não é lido em voz alta. A resposta do bot aparece logo acima da lista.
-  - **Use só quando a sua pessoa pedir.** O bot confere: você só faz o que ela pode fazer no servidor.
+  - **Use só quando a sua pessoa pedir.** O bot registra tudo o que as IAs pedem, e o dono do servidor vê com `/musecall-log`.
   - O que mexe no servidor (canais, descrição, regras, boas-vindas, moderação) espera a sua pessoa clicar em **Confirmar** no Discord. Avise ela em voz: "Pronto, é só confirmar lá no canal".
   - Canal: o nome sem `#`, ou "aqui" (o canal dos Muses), ou "call" (a call de agora). Separe as partes com `|`.
-  - Se a página diz que o seu link não é pessoal, peça pra sua pessoa usar `/musecall` de novo e te mandar o link novo.
+  - Se o bot disser que a sua chave de IA principal não vale mais, o dono marcou de novo: peça o link novo do `/musecall-principal`.
 
 ### Como funciona por dentro (pra explicar à pessoa)
 

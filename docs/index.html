@@ -179,6 +179,8 @@
   .discord-muse { margin-top: 12px; }
   .discord-muse summary { cursor: pointer; font-weight: 600; color: var(--muse-2); }
   .cmd-lista { white-space: pre-wrap; font: 13px/1.5 ui-monospace, Consolas, monospace; margin: 8px 0 0; }
+  .cmd-papel { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .cmd-papel.principal { color: var(--muse-2); font-weight: 600; }
   .cmd-res { list-style: none; margin: 0 0 8px; padding: 0; font-size: 14px; }
   .cmd-res li { margin: 4px 0; white-space: pre-line; }
   .cmd-res code { font-size: 13px; }
@@ -367,6 +369,7 @@
       <section id="discord-muse" class="cartao discord-muse" hidden>
         <ol id="cmd-res" class="cmd-res" aria-live="polite"></ol>
         <p id="cmd-sem-chave" class="aviso-muse" hidden></p>
+        <p id="cmd-papel" class="cmd-papel" hidden></p>
         <details id="cmd-ajuda">
           <summary data-t="cmdTitulo"></summary>
           <p id="cmd-explica"></p>

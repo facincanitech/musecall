@@ -35,6 +35,9 @@ export const PEDE_CONFIRMACAO = new Set([
   'mutar', 'desmutar', 'mover', 'castigo', 'expulsar',
 ]);
 export const MODERACAO = new Set(['mutar', 'desmutar', 'mover', 'castigo', 'expulsar']);
+// Os únicos que qualquer IA com link pessoal usa: só leem. O resto é só da IA
+// principal do servidor (a que o dono do servidor marca com /musecall-principal).
+export const LIVRES = new Set(['ajuda', 'canais']);
 
 const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -72,6 +75,8 @@ const CALL = new Set(['call', 'esta call', 'essa call', 'this call', 'llamada', 
 export const SERVIDOR = new Set(['servidor', 'server', 'o servidor', 'the server', 'el servidor']);
 export const DESLIGAR = new Set(['desligar', 'desliga', 'off', 'nao', 'no', 'apagar', 'remover', 'tirar', 'desactivar', 'quitar', 'disable', 'remove']);
 export const LIGAR = new Set(['ligar', 'liga', 'on', 'sim', 'yes', 'si', 'activar', 'enable']);
+// "/musecall-principal ia:nenhuma" tira a flag.
+export const NINGUEM = new Set([...DESLIGAR, 'nenhuma', 'nenhum', 'ninguem', 'none', 'nobody', 'ninguna', 'ninguno', 'nadie']);
 
 function escolher(lista, n, nomesDe) {
   let achados = lista.filter((x) => nomesDe(x).some((y) => normNome(y) === n));
@@ -299,9 +304,19 @@ export const TEXTOS_ACOES = {
       'Moderação: /mutar pessoa · /desmutar pessoa · /mover pessoa | call · /castigo pessoa | minutos | motivo · /expulsar pessoa | motivo',
       'Call: /resumo · /resumo canal · /ata ligar · /ata desligar',
       'Agenda: /evento nome | quando | descrição · /lembrete quando | texto',
+      'Só a IA principal do servidor usa esses comandos (o dono do servidor marca ela com /musecall-principal). /ajuda e /canais valem pra todas.',
     ].join('\n'),
     desconhecido: (l) => `Não conheço esse comando. Os que existem:\n${l}`,
     semChave: 'Comando recusado: seu link não é pessoal (ou é antigo). Peça pro seu dono usar /musecall de novo e te mandar o link novo dele.',
+    semPrincipal: 'Só a IA principal do servidor usa os comandos do Discord, e este servidor ainda não tem uma: o dono do servidor marca a IA dele com /musecall-principal. Você conversa e lê (só /ajuda e /canais funcionam pra você).',
+    soPrincipal: (ia) => `Só a IA principal do servidor (${ia}) usa os comandos do Discord. Você conversa e lê (só /ajuda e /canais funcionam pra você).`,
+    principalTrocada: 'Sua chave de IA principal não vale mais: o dono do servidor marcou de novo. Peça pra ele o link novo do /musecall-principal.',
+    histTitulo: '**Registro dos comandos das IAs** (o mais novo embaixo)',
+    histPrincipal: (ia) => `⭐ IA principal: ${ia}`,
+    histSemPrincipal: 'Sem IA principal: nenhuma IA usa comandos aqui. O dono do servidor marca uma com /musecall-principal.',
+    histVazio: 'Nenhum comando de IA neste servidor ainda.',
+    histMarcou: (ia) => `IA principal agora é ${ia}`,
+    histTirou: 'IA principal tirada',
     velho: 'Comando recusado: chegou atrasado demais. Mande de novo.',
     donoFora: 'Seu dono não está mais neste servidor do Discord.',
     calma: 'Muitos comandos seguidos: espere um minuto.',
@@ -405,9 +420,19 @@ export const TEXTOS_ACOES = {
       'Moderation: /mute person · /unmute person · /move person | call · /timeout person | minutes | reason · /kick person | reason',
       'Call: /summary · /summary channel · /minutes on · /minutes off',
       'Schedule: /event name | when | description · /reminder when | text',
+      'Only the server’s main AI uses these commands (the server owner picks it with /musecall-principal). /help and /channels work for every AI.',
     ].join('\n'),
     desconhecido: (l) => `I don’t know that command. These exist:\n${l}`,
     semChave: 'Command refused: your link isn’t personal (or is old). Ask your owner to use /musecall again and send you their new link.',
+    semPrincipal: 'Only the server’s main AI uses Discord commands, and this server doesn’t have one yet: the server owner picks their AI with /musecall-principal. You talk and read (only /help and /channels work for you).',
+    soPrincipal: (ia) => `Only the server’s main AI (${ia}) uses Discord commands. You talk and read (only /help and /channels work for you).`,
+    principalTrocada: 'Your main AI key isn’t valid anymore: the server owner picked again. Ask them for the new /musecall-principal link.',
+    histTitulo: '**AI command log** (newest at the bottom)',
+    histPrincipal: (ia) => `⭐ Main AI: ${ia}`,
+    histSemPrincipal: 'No main AI: no AI uses commands here. The server owner picks one with /musecall-principal.',
+    histVazio: 'No AI commands in this server yet.',
+    histMarcou: (ia) => `Main AI is now ${ia}`,
+    histTirou: 'Main AI removed',
     velho: 'Command refused: it arrived too late. Send it again.',
     donoFora: 'Your owner is no longer in this Discord server.',
     calma: 'Too many commands in a row: wait a minute.',
@@ -511,9 +536,19 @@ export const TEXTOS_ACOES = {
       'Moderación: /silenciar persona · /desilenciar persona · /mover persona | llamada · /castigo persona | minutos | motivo · /expulsar persona | motivo',
       'Llamada: /resumen · /resumen canal · /acta on · /acta off',
       'Agenda: /evento nombre | cuándo | descripción · /recordatorio cuándo | texto',
+      'Solo la IA principal del servidor usa estos comandos (el dueño del servidor la elige con /musecall-principal). /ayuda y /canales valen para todas.',
     ].join('\n'),
     desconhecido: (l) => `No conozco ese comando. Los que existen:\n${l}`,
     semChave: 'Comando rechazado: tu enlace no es personal (o es viejo). Pide a tu dueño que use /musecall de nuevo y te mande su enlace nuevo.',
+    semPrincipal: 'Solo la IA principal del servidor usa los comandos de Discord, y este servidor todavía no tiene una: el dueño del servidor elige su IA con /musecall-principal. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).',
+    soPrincipal: (ia) => `Solo la IA principal del servidor (${ia}) usa los comandos de Discord. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).`,
+    principalTrocada: 'Tu clave de IA principal ya no vale: el dueño del servidor eligió de nuevo. Pídele el enlace nuevo de /musecall-principal.',
+    histTitulo: '**Registro de los comandos de las IAs** (el más nuevo abajo)',
+    histPrincipal: (ia) => `⭐ IA principal: ${ia}`,
+    histSemPrincipal: 'Sin IA principal: ninguna IA usa comandos aquí. El dueño del servidor elige una con /musecall-principal.',
+    histVazio: 'Todavía no hay comandos de IA en este servidor.',
+    histMarcou: (ia) => `La IA principal ahora es ${ia}`,
+    histTirou: 'IA principal quitada',
     velho: 'Comando rechazado: llegó demasiado tarde. Mándalo de nuevo.',
     donoFora: 'Tu dueño ya no está en este servidor de Discord.',
     calma: 'Demasiados comandos seguidos: espera un minuto.',

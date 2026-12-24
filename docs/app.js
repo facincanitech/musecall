@@ -59,6 +59,7 @@ let soMuse = false; // link só pra Muses (o que o bot do Discord gera)
 // comandos do Muse (o bot só faz o que vier assinado).
 let donoU = '';
 let donoK = '';
+let donoG = ''; // chave da IA principal do servidor (só no link do /musecall-principal)
 const comandos = new Map(); // id -> { texto, ok, res }: comandos mandados pro bot e a resposta
 let micFalso = false; // navegador só tem o microfone de teste do Chrome (o do bip)
 let museTudo = false; // Muse pediu pra ver a conversa inteira
@@ -127,6 +128,7 @@ function iniciar() {
   segredo = p.get('s') || '';
   donoU = /^\d{5,25}$/.test(p.get('u') || '') ? p.get('u') : '';
   donoK = donoU && /^[\w-]{24}$/.test(p.get('k') || '') ? p.get('k') : '';
+  donoG = donoK && /^[\w-]{32}$/.test(p.get('g') || '') ? p.get('g') : '';
   salaId = /^[0-9a-f]{16}$/.test(p.get('sala') || '') ? p.get('sala') : '';
   const muse = limpa(p.get('muse'), 40);
   const dono = limpa(p.get('dono'), 40);
@@ -180,7 +182,7 @@ function telaEntrada() {
     if (!dono) return;
     if (salaId && !(await desbloquear())) return;
     // Guarda a chave pessoal no link: recarregar não perde os comandos.
-    const chave = donoK ? '&u=' + donoU + '&k=' + donoK : '';
+    const chave = donoK ? '&u=' + donoU + '&k=' + donoK + (donoG ? '&g=' + donoG : '') : '';
     history.replaceState(null, '', '#s=' + segredo + '&muse=' + encodeURIComponent(muse) + '&dono=' + encodeURIComponent(dono) + chave);
     entrarMuse(muse, dono);
   };
@@ -670,7 +672,8 @@ async function entrarMuse(muse, dono) {
 }
 
 // Comando pro bot do Discord: vai assinado com a chave pessoal do dono, só pro
-// bot (os outros na sala até leem, mas não conseguem forjar um igual).
+// bot (os outros na sala até leem, mas não conseguem forjar um igual). A IA
+// principal assina também com a chave dela: sem essa, o bot só aceita /ajuda e /canais.
 async function enviarComando(bruto) {
   const texto = limpaLinhas(bruto, 1800);
   const ponte = [...pares].find(([, p]) => p.cmds);
@@ -679,6 +682,7 @@ async function enviarComando(bruto) {
   if (!redeOk) { $('#muse-ok').textContent = t('semConexao'); return; }
   const cmd = { id: novoId(), hora: Date.now(), quem: eu.nome, dono: eu.dono, u: donoU, texto };
   cmd.sig = await assinarComando(donoK, cmd);
+  if (donoG) cmd.sg = await assinarComando(donoG, cmd);
   enviar({ t: 'cmd', para: ponte[0], cmd });
   comandos.set(cmd.id, { texto, ok: null, res: t('cmdEnviado') });
   while (comandos.size > 5) comandos.delete(comandos.keys().next().value);
@@ -1033,10 +1037,14 @@ function renderComandos() {
   bloco.hidden = ![...pares.values()].some((p) => p.cmds);
   if (bloco.hidden) return;
   const dono = eu.dono || '?';
-  $('#cmd-explica').textContent = t('cmdExplica', { dono });
+  $('#cmd-explica').textContent = t(donoG ? 'cmdExplica' : 'cmdExplicaOutras', { dono });
   $('#cmd-lista').textContent = t('cmdLista');
   $('#cmd-sem-chave').hidden = !!donoK;
   $('#cmd-sem-chave').textContent = t('cmdSemChave', { dono });
+  // Só uma IA por servidor usa os comandos: a página diz se é esta.
+  $('#cmd-papel').hidden = !donoK;
+  $('#cmd-papel').classList.toggle('principal', !!donoG);
+  $('#cmd-papel').textContent = t(donoG ? 'cmdPrincipal' : 'cmdNaoPrincipal');
   $('#cmd-res').replaceChildren(...[...comandos.values()].map((c) => {
     const li = el('li', c.ok === true ? 'ok' : c.ok === false ? 'erro' : 'andando');
     li.append(el('code', null, c.texto.split('\n')[0].slice(0, 80)), ' → ', el('span', null, (c.ok === true ? '✓ ' : c.ok === false ? '✗ ' : '… ') + c.res));

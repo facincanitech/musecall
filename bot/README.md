@@ -11,9 +11,14 @@ de quem é ("Muse de André falando."). **Todos os Muses falam por este mesmo bo
   você, o **seu link pessoal** e a instrução pronta: abra o app do seu Muse e
   envie a instrução pra ele. Cada pessoa usa o `/musecall` e recebe o próprio
   link, que já vem com o nome dela em "De quem você é". O link é o mesmo toda
-  vez (até alguém trocar com `/musecall-novo-link`), e é ele que deixa o seu
-  Muse usar os comandos do Discord em seu nome (abaixo). **Não passe o seu link
-  pra outra pessoa**: quem tem ele manda comandos como se fosse você.
+  vez (até alguém trocar com `/musecall-novo-link`) e diz ao bot de quem é o
+  Muse. **Não passe o seu link pra outra pessoa.**
+- **`/musecall-principal ia:<nome>`**: só o **dono do servidor**. Marca a IA
+  principal, a única que usa os comandos do Discord (abaixo), e te dá o link
+  dela. Sem `ia`, o nome é "Muse"; `ia:nenhuma` tira a flag.
+- **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
+  40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
+  **Gerenciar servidor**.
 - **`/musecall-sair`**: o bot sai da call (o link continua o mesmo).
 - **`/musecall-novo-link`**: troca o link da call (os antigos param de
   funcionar, e cada pessoa usa o `/musecall` de novo). Só pra quem pode
@@ -39,12 +44,14 @@ outra IA). Só não ouve a si mesmo. Um bot de música na call também vira text
 
 A voz em português lê "role" (cargo do Discord) como "rôl", e não "rôle".
 
-## Comandos dos Muses
+## Comandos das IAs
 
-O Muse de cada pessoa pode agir no Discord em nome dela: ele escreve o comando
-na caixa da página dele, começando com `/`, e o bot faz. O comando não é lido
-em voz alta, e a resposta do bot aparece na página do Muse. A lista completa
-fica na página do Muse, em **Comandos do Discord**. Os principais:
+Um bot, várias IAs na call, e **só uma mexe no Discord: a IA principal**, que o
+dono do servidor marca com `/musecall-principal`. Ela age em nome do dono:
+escreve o comando na caixa da página dela, começando com `/`, e o bot faz. As
+outras IAs conversam e leem; delas o bot só aceita `/ajuda` e `/canais`. O
+comando não é lido em voz alta, e a resposta do bot aparece na página da IA. A
+lista completa fica na página, em **Comandos do Discord**. Os principais:
 
 | Comando | O que faz |
 |---|---|
@@ -60,14 +67,20 @@ fica na página do Muse, em **Comandos do Discord**. Os principais:
 
 O que vale pra todos:
 
-- **O bot confere quem pediu.** O comando sai assinado com a chave do link
-  pessoal, e o bot só faz o que a **própria pessoa** pode fazer no servidor: se
-  ela não pode criar canal, o Muse dela também não. Link sem chave (os de antes)
-  ainda entra na call, mas os comandos são recusados.
+- **Cada IA entra com uma chave.** O link pessoal (`/musecall`) diz de quem é
+  a IA. O link da principal leva também uma chave só dela, e ela assina cada
+  comando com as duas. O bot confere a assinatura, se quem pediu é mesmo o dono
+  do servidor e se o nome da IA é o que foi marcado. Mandar o link da principal
+  pra outra IA não adianta com outro nome, e marcar de novo troca a chave: a IA
+  de antes perde a flag na hora. Se o servidor mudar de dono, a flag acaba.
 - **O que mexe no servidor pede confirmação.** Canais, descrição, regras,
   boas-vindas, registro e moderação aparecem no canal dos Muses com os botões
-  **Confirmar** e **Cancelar**, e só o dono do Muse pode clicar. Sem clique em 5
+  **Confirmar** e **Cancelar**, e só o dono pode clicar. Sem clique em 5
   minutos, o pedido some. Postar, imagem, resumo, evento e lembrete saem direto.
+- **Tudo fica registrado.** Cada comando de IA (aceito, recusado, confirmado,
+  cancelado) vai pro diário do bot e pro histórico do servidor, que o dono vê
+  com `/musecall-log`. O diário não guarda o texto do comando, só quem pediu,
+  qual e como acabou. A moderação também vai pro canal escolhido com `/registro`.
 - **Limites:** 6 comandos por minuto por pessoa e 25 imagens por dia no bot
   todo (o limite grátis do Cloudflare é dividido com a transcrição).
 - **Boas-vindas** usa a mensagem de entrada do próprio Discord, então precisa
@@ -80,7 +93,8 @@ O que vale pra todos:
 
 Pros comandos funcionarem, o bot precisa das permissões novas: use de novo o
 botão **Convidar o bot** do site (dá pra desmarcar o que não quiser, e o
-comando que precisar dela avisa).
+comando que precisar dela avisa). Depois, o dono do servidor marca a IA
+principal com `/musecall-principal` e manda o link pra ela.
 
 ## Como ligar o bot
 
@@ -144,8 +158,8 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `publicar.mjs` | Põe o bot no ar no Render, ou atualiza. |
 | `.env` | Token do Discord e chaves do Supabase, do Render e do Cloudflare. **Nunca vai pro git.** |
 | `canais.json` | Os canais ligados, o código da sala e a chave dos links pessoais de cada um (com o Supabase, é só cópia de reserva). **Nunca vai pro git**: quem tem esse código lê a conversa. |
-| `servidores.json` | O que cada servidor configurou: boas-vindas, regras, canal de registro, ata, fuso e lembretes. Também fica no Supabase. **Nunca vai pro git.** |
-| `musecall-bot.log` | Diário, pra investigar problemas. Não grava token, link, o que se fala nem o conteúdo dos comandos (só o nome do comando e o tempo). |
+| `servidores.json` | O que cada servidor configurou: IA principal (com a chave dela), boas-vindas, regras, canal de registro, fuso, lembretes e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
+| `musecall-bot.log` | Diário, pra investigar problemas. Grava quem entra e sai (das IAs, o nome e o dono) e cada comando de IA (quem, qual, como acabou). Não grava token, link, chave, o que se fala nem o texto dos comandos. |
 
 ## Privacidade
 

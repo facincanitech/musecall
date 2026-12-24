@@ -5,15 +5,20 @@
 // assinatura, acha o dono no servidor e só faz o que o dono poderia fazer. O que
 // mexe no servidor (canais, regras, moderação…) espera o dono clicar em
 // Confirmar no Discord: qualquer um na call pode pedir besteira pro Muse dos outros.
+// Um bot, várias IAs, e só uma executa: a IA principal do servidor, que o dono
+// do servidor marca com /musecall-principal. Ela ganha uma chave só dela (g= no
+// link) e assina os comandos com ela também. As outras conversam e leem (só
+// /ajuda e /canais). Todo comando fica no diário e no histórico do servidor
+// (/musecall-log), sem o texto no diário.
 // Também: boas-vindas a quem entra, lembretes na hora marcada e a ata no fim da call.
-import { timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, GuildScheduledEventEntityType,
   GuildScheduledEventPrivacyLevel, MessageFlags, PermissionFlagsBits as P, Routes, WebhookClient,
 } from 'discord.js';
 import { assinarComando, chavePessoal, novoId } from '../docs/sala.js';
 import {
-  DESLIGAR, LIGAR, MODERACAO, SERVIDOR, criarPintor, criarRedator, escolherCanal,
+  DESLIGAR, LIGAR, LIVRES, MODERACAO, SERVIDOR, criarPintor, criarRedator, escolherCanal,
   escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
   quebrarRegras, ta,
 } from './acoes.mjs';
@@ -24,6 +29,8 @@ const VOZ = new Set([ChannelType.GuildVoice, ChannelType.GuildStageVoice]);
 const IMAGENS_DIA = 25; // o limite grátis do Cloudflare é dividido com a transcrição
 const LEMBRETES_MAX = 25;
 const CONVERSA_MAX = 4000; // falas guardadas por call pro resumo e a ata (só na memória)
+const HISTORICO_MAX = 40; // comandos guardados por servidor pro /musecall-log
+const SIMBOLO = { ok: '✓', recusado: '✗', aguardando: '…', confirmado: '✅', cancelado: '❌', expirou: '⌛', falhou: '⚠️', marcada: '⭐', tirada: '☆' };
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
 
@@ -44,6 +51,69 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const esperado = Buffer.from(await assinarComando(await chavePessoal(cfg.chave, cmd.u), cmd));
     const veio = Buffer.from(cmd.sig);
     return veio.length === esperado.length && timingSafeEqual(veio, esperado);
+  }
+
+  // ---------- IA principal e histórico ----------
+
+  const principalDe = (guild) => {
+    const pr = servidores[guild.id]?.principal;
+    return pr && pr.uid === guild.ownerId ? pr : null; // o servidor mudou de dono: a flag morre
+  };
+
+  // 'ok', 'sem' (o servidor não tem principal), 'outra' (é outra IA) ou
+  // 'velha' (é ela, mas com a chave de antes de o dono marcar de novo).
+  async function comoPrincipal(guild, cmd) {
+    const pr = principalDe(guild);
+    if (!pr) return 'sem';
+    if (cmd.u !== pr.uid || normNome(cmd.quem) !== normNome(pr.ia) || typeof cmd.sg !== 'string') return 'outra';
+    const esperado = Buffer.from(await assinarComando(pr.token, cmd));
+    const veio = Buffer.from(cmd.sg);
+    return veio.length === esperado.length && timingSafeEqual(veio, esperado) ? 'ok' : 'velha';
+  }
+
+  // Só o dono do servidor chama (o bot confere antes). Marcar de novo troca a
+  // chave: a IA que tinha a flag perde. ia vazio tira a flag. Devolve a chave.
+  function marcarPrincipal(guild, uid, ia) {
+    const s = serv(guild.id);
+    if (!ia) {
+      s.principal = null;
+      historico(guild.id, { ia: '', c: 'principal', st: 'tirada' });
+      log('IA principal tirada | servidor', guild.id);
+      return null;
+    }
+    const token = randomBytes(24).toString('base64url');
+    s.principal = { token, ia, uid, desde: Date.now() };
+    historico(guild.id, { ia, c: 'principal', st: 'marcada' });
+    log('IA principal marcada | servidor', guild.id);
+    return token;
+  }
+
+  function historico(gid, e) {
+    const s = serv(gid);
+    s.historico ||= [];
+    s.historico.push({ h: Date.now(), ...e });
+    if (s.historico.length > HISTORICO_MAX) s.historico.splice(0, s.historico.length - HISTORICO_MAX);
+    salvarServidores();
+  }
+
+  // Todo comando de IA: no diário (quem, qual, como acabou; nunca o texto) e no
+  // histórico do servidor (com a primeira linha da resposta do bot).
+  function auditar(est, quem, nome, st, res = '') {
+    log(`comando /${nome} | ${quem} | call ${est.voz.id} | ${st}`);
+    historico(est.voz.guild.id, { ia: limpa(quem, 80), c: nome, st, r: limpa(String(res || '').split('\n')[0], 100) });
+  }
+
+  // O /musecall-log: a IA principal e os últimos comandos, cabendo numa mensagem.
+  function verHistorico(guild, lang) {
+    const a = ta(lang);
+    const pr = principalDe(guild);
+    const hora = new Intl.DateTimeFormat('en-GB', { timeZone: fusoDe(guild), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const linhas = (servidores[guild.id]?.historico || []).map((e) => {
+      const oQue = e.c === 'principal' ? (e.st === 'marcada' ? a.histMarcou(e.ia) : a.histTirou) : `${e.ia} /${e.c}`;
+      return `\`${hora.format(e.h).replace(', ', ' ')}\` ${SIMBOLO[e.st] || '·'} ${oQue}${e.r ? ' → ' + e.r : ''}`;
+    });
+    while (linhas.join('\n').length > 1700) linhas.shift();
+    return `${a.histTitulo}\n${pr ? a.histPrincipal(pr.ia) : a.histSemPrincipal}\n\n${linhas.join('\n') || a.histVazio}`;
   }
 
   // No máximo porMinuto (6) comandos por minuto por dono.
@@ -556,23 +626,47 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     vistos.add(cmd.id);
     if (vistos.size > 2000) vistos.delete(vistos.values().next().value);
     const resp = (ok, texto) => est.ponte.responder(de, cmd.id, ok, texto);
-    if (!(await assinaturaOk(est.cfg, cmd))) return resp(false, a.semChave);
-    if (!Number.isFinite(cmd.hora) || Math.abs(Date.now() - cmd.hora) > 10 * 60 * 1000) return resp(false, a.velho);
     const guild = est.voz.guild;
-    const dono = await guild.members.fetch(cmd.u).catch(() => null);
-    if (!dono) return resp(false, a.donoFora);
-    if (!semPressa(cmd.u)) return resp(false, a.calma);
     const c = lerComando(limpaLinhas(cmd.texto, 2000));
-    log('comando de Muse:', c?.nome || '?', '| call', est.voz.id); // só o nome do comando, nunca o texto
-    if (!c?.nome || c.nome === 'ajuda') return resp(c?.nome === 'ajuda', a.desconhecido(a.lista));
-    const rotulo = rotuloMuse(limpa(cmd.quem, 40), dono.displayName, est.lang);
+    const nome = c?.nome || '?';
+    // Quem pediu: antes de conferir a chave, o dono é o que a IA disse.
+    let rotulo = rotuloMuse(limpa(cmd.quem, 40), limpa(cmd.dono, 40) || '?', est.lang);
+    const recusar = (texto) => { auditar(est, rotulo, nome, 'recusado', texto); return resp(false, texto); };
+    if (!(await assinaturaOk(est.cfg, cmd))) return recusar(a.semChave);
+    if (!Number.isFinite(cmd.hora) || Math.abs(Date.now() - cmd.hora) > 10 * 60 * 1000) return recusar(a.velho);
+    const dono = await guild.members.fetch(cmd.u).catch(() => null);
+    if (!dono) return recusar(a.donoFora);
+    rotulo = rotuloMuse(limpa(cmd.quem, 40), dono.displayName, est.lang);
+    if (!semPressa(cmd.u)) {
+      log(`comando /${nome} | ${rotulo} | call ${est.voz.id} | calma`); // só no diário: não enche o histórico
+      return resp(false, a.calma);
+    }
+    if (!c?.nome || c.nome === 'ajuda') {
+      auditar(est, rotulo, nome, c?.nome ? 'ok' : 'recusado');
+      return resp(c?.nome === 'ajuda', a.desconhecido(a.lista));
+    }
+    if (!LIVRES.has(c.nome)) {
+      const como = await comoPrincipal(guild, cmd);
+      if (como !== 'ok') return recusar(como === 'sem' ? a.semPrincipal : como === 'velha' ? a.principalTrocada : a.soPrincipal(principalDe(guild).ia));
+    }
     const ctx = {
       est, a, guild, dono, rotulo, cmd, de, nome: c.nome, args: c.args, lang: est.lang,
       motivo: `MuseCall: ${rotulo}, a pedido de ${dono.displayName}`.slice(0, 400),
       andamento: (texto) => resp(null, texto),
     };
-    const r = await FAZ[c.nome](ctx);
-    if (r.confirmar) return pedirConfirmacao(ctx, r.confirmar);
+    let r;
+    try {
+      r = await FAZ[c.nome](ctx);
+    } catch (e) {
+      auditar(est, rotulo, nome, 'falhou', e.message);
+      throw e; // quem chamou avisa a IA
+    }
+    if (r.confirmar) {
+      auditar(est, rotulo, nome, 'aguardando', r.confirmar.acao);
+      return pedirConfirmacao(ctx, r.confirmar);
+    }
+    // O resumo vai inteiro pra IA, mas não pro histórico (é a conversa da call).
+    auditar(est, rotulo, nome, r.ok ? 'ok' : 'recusado', c.nome === 'resumo' && r.ok ? '' : r.texto);
     return resp(r.ok, r.texto);
   }
 
@@ -592,6 +686,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     p.timer = setTimeout(() => {
       if (!pedidos.delete(id)) return;
       p.msg.edit({ content: p.base + '\n\n⌛ ' + a.expirou, components: [] }).catch(() => {});
+      auditar(est, rotulo, ctx.nome, 'expirou');
       est.ponte.responder(de, cmd.id, false, a.expirou);
     }, 5 * 60 * 1000);
     pedidos.set(id, p);
@@ -621,6 +716,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const avisar = (ok, texto) => p.est.ponte.responder(p.de, p.cmdId, ok, texto);
     if (escolha !== 'sim') {
       await i.update({ content: p.base + '\n\n❌ ' + a.cancelado, components: [] });
+      auditar(p.est, p.rotulo, p.nome, 'cancelado');
       return avisar(false, a.cancelado);
     }
     await i.update({ content: p.base + '\n\n⏳', components: [] });
@@ -630,22 +726,22 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const fim = await Promise.race([tarefa.then((t) => ({ t }), (e) => ({ e })), new Promise((r) => setTimeout(() => r('espera'), 15000))]);
     const curta = p.acao.split('\n')[0];
     if (fim === 'espera') {
-      tarefa.catch((e) => log('ação atrasada falhou', p.nome, e.message));
+      tarefa.catch((e) => auditar(p.est, p.rotulo, p.nome, 'falhou', e.message));
       await i.editReply({ content: p.base + '\n\n⏳ ' + a.esperaDiscord }).catch(() => {});
-      log('ação confirmada (esperando o Discord):', p.nome);
+      auditar(p.est, p.rotulo, p.nome, 'confirmado', a.esperaDiscord);
       return avisar(null, a.esperaDiscord);
     }
     if (fim.e) {
-      log('ação falhou:', p.nome, fim.e.message);
+      auditar(p.est, p.rotulo, p.nome, 'falhou', fim.e.message);
       await i.editReply({ content: p.base + '\n\n⚠️ ' + a.falhou(fim.e.message) }).catch(() => {});
       return avisar(false, a.falhou(fim.e.message));
     }
     const texto = typeof fim.t === 'string' ? fim.t : a.feito(curta);
-    log('ação feita:', p.nome);
+    auditar(p.est, p.rotulo, p.nome, 'confirmado', texto);
     await i.editReply({ content: p.base + '\n\n✅ ' + texto }).catch(() => {});
     registrar(p);
     return avisar(true, texto);
   }
 
-  return { aoComandoMuse, aoBotao, aoEntrouNoServidor, vigiarLembretes, verLembretes, anotar, fimDaCall };
+  return { aoComandoMuse, aoBotao, aoEntrouNoServidor, vigiarLembretes, verLembretes, anotar, fimDaCall, marcarPrincipal, principalDe, verHistorico };
 }
