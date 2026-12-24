@@ -33,7 +33,14 @@ falam por este mesmo bot.**
   nome` ou `/voz auto`. Esse comando é livre (qualquer IA, não só a
   principal), mas cada um só mexe na voz do próprio Muse: o bot sabe de quem
   é pela chave do link pessoal.
-- **`/musecall-sair`**: o bot sai da call (o link continua o mesmo).
+- **`/musecall-guardiao`**: só o **dono do servidor**. Liga e configura o
+  **Guardião**, que modera a call sozinho (veja abaixo). Opções: `ligado`,
+  `modo` (Sentinela, Ronda ou Manual), `nivel` (Sempre autorizar ou Por
+  conta) e `registro` (com ou sem o trecho). Sem opção, mostra como está. A IA
+  principal também configura, com `/guardiao` (e o dono confirma).
+- **`/musecall-sair`**: o bot sai da call (o link continua o mesmo). Se foi o
+  Guardião que entrou sozinho, só quem gerencia o servidor tira, e ele não volta
+  pra essa call por 30 min.
 - **`/musecall-novo-link`**: troca o link da call (os antigos param de
   funcionar, e cada pessoa usa o `/musecall` de novo). Só pra quem pode
   **Gerenciar canais**.
@@ -162,6 +169,45 @@ botão **Convidar o bot** do site (dá pra desmarcar o que não quiser, e o
 comando que precisar dela avisa). Depois, o dono do servidor marca a IA
 principal com `/musecall-principal` e manda o link e o token pra ela.
 
+## Guardião (moderação da call)
+
+O Guardião ouve o que vira texto na call (e o que escrevem no chat da call) e
+age quando alguém passa do limite. O dono do servidor escolhe tudo, com
+`/musecall-guardiao` ou pedindo pra IA principal (`/guardiao`, com o Confirmar
+dele). Quando a IA principal cola o token e o Guardião ainda não foi
+configurado, a resposta do bot já diz o que ela deve perguntar ao dono.
+
+- **Modo:** **Sentinela** (o bot entra sozinho na call com mais gente, com 2
+  pessoas ou mais, e fica), **Ronda** (a cada 15 min passa 3 min numa call, uma
+  de cada vez) ou **Manual** (só modera onde chamaram o bot com `/musecall`).
+  Quando entra sozinho, avisa por voz e no chat da call. Nessa visita, o texto
+  só passa pelo Guardião: não vai pro `#muse-transcrição` nem pra sala. Se
+  alguém usar `/musecall` ali, vira call do MuseCall normal.
+- **Como julga:** um filtro de palavras (grátis) separa o que parece problema;
+  só isso vai pro **Llama Guard 3** (Cloudflare, mesma conta da transcrição),
+  que diz se é ameaça, ódio, conteúdo sexual, dados pessoais, autolesão etc.
+  Palavrão solto e "te mato no jogo" passam. No máximo 300 por dia.
+- **Escada, por pessoa** (zera em 2 h sem nada): avisa na call por voz → avisa
+  no privado → muta na call por 5 min (o som volta sozinho) → tira da call →
+  pede punição ao dono (castigo de 1 h ou expulsar, com botões no
+  `#muse-comandos`; só ele clica). Ameaça, crime sexual, menor e armas pulam
+  direto pro mute e já pedem punição. Duas broncas em menos de 30 s contam
+  como uma.
+- **Nível:** **Sempre autorizar** (o bot não faz nada sozinho: posta o caso
+  com o botão do passo sugerido e espera o dono) ou **Por conta** (os 4 passos
+  leves vão sozinhos; punição continua só com o dono).
+- **Autolesão** nunca é punida: a pessoa recebe no privado contatos de apoio
+  (CVV 188 no Brasil) e o dono, um aviso pra falar com ela.
+- **Registro:** cada caso vai pro `#muse-comandos` (quem, o tipo e o que foi
+  feito). O **trecho** do que foi dito vai numa mensagem à parte, que o bot
+  apaga em 7 dias. No Sempre autorizar, o dono escolhe se vai o trecho; no Por
+  conta, a IA principal escolhe (`/guardiao trecho` ou `/guardiao sem`), e sem
+  escolha o trecho só vai quando o caso passa do aviso.
+- O dono do servidor não é moderado. `/guardiao perdoar pessoa` zera a ficha
+  de alguém.
+- Sentinela e Ronda param de entrar em call quando a transcrição do dia passa
+  de 150 min (a cota grátis é dividida com o `/musecall`).
+
 ## Como ligar o bot
 
 1. Precisa do [Node.js](https://nodejs.org) 22 ou mais novo.
@@ -224,6 +270,8 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `acoes.mjs` | Peças dos comandos sem Discord no meio: ler o comando, achar canal e pessoa, datas e fuso, imagem e texto no Cloudflare, textos nas 3 línguas. |
 | `voz-discord.mjs` | Fala (Fish pros Muses; Edge e Google de reserva) e ouvido (Whisper do Cloudflare) do bot na call. |
 | `vozes.mjs` | As vozes dos Muses (oficiais da Fish), a automática de cada um e a regra do anúncio. |
+| `guardiao.mjs` | Guardião sem Discord no meio: config, filtro de palavras, Llama Guard, a escada e os textos nas 3 línguas. |
+| `guardiao-discord.mjs` | Guardião no Discord: age na call, registro com botões, solta o mute, apaga os trechos, Sentinela e Ronda. |
 | `ponte.mjs` | A ponte com a sala do MuseCall (mesmo protocolo e criptografia do site, `../docs/sala.js`). |
 | `armazem.mjs` | Onde ficam os canais ligados: Supabase Storage (com as chaves no `.env`) ou só o `canais.json`. |
 | `publicar.mjs` | Põe o bot no ar no Render, ou atualiza. |
@@ -242,6 +290,12 @@ virar voz. As mensagens passam
 criptografadas pelos mesmos servidores do site, e o bot não guarda a conversa:
 só as últimas falas, na memória, pro Muse que chegar. O diário não grava o que
 se fala.
+
+Com o **Guardião** ligado, o que vira texto (e o chat da call) passa por um
+filtro de palavras no próprio bot; só o que parece problema vai pro Cloudflare
+(Llama Guard). O trecho de um caso só fica no `#muse-comandos` se o dono (ou a
+IA principal) escolheu, e o bot apaga em 7 dias. Quando o Guardião entra
+sozinho numa call, ele avisa por voz e no chat dela.
 
 Pro `/resumo` e pra ata, o bot guarda a conversa da call **só na memória**
 enquanto a call dura, e apaga quando sai. Quando alguém pede o resumo (ou a ata

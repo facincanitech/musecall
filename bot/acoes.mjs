@@ -37,12 +37,14 @@ const NOMES = {
   backup: 'backup', respaldo: 'backup',
   principal: 'principal', main: 'principal', token: 'principal',
   voz: 'voz', voice: 'voz', vozes: 'voz', voices: 'voz',
+  guardiao: 'guardiao', guardian: 'guardiao', guardia: 'guardiao',
 };
 
 // Os que mudam o servidor esperam o dono clicar em Confirmar no Discord.
 export const PEDE_CONFIRMACAO = new Set([
   'descricao', 'novocanal', 'novacall', 'novacategoria', 'boasvindas', 'regras', 'registro',
   'mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar',
+  'guardiao', // ver como está, perdoar e o registro da IA não esperam; mudar a config espera o dono
 ]);
 export const MODERACAO = new Set(['mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar']);
 // Os únicos que qualquer IA com link pessoal usa: só leem. O resto é só da IA
@@ -362,6 +364,7 @@ export const TEXTOS_ACOES = {
       'Canal: /limpar canal | quantas (até 100) · /trancar canal · /destrancar canal',
       'Diversão: /enquete canal | pergunta | opção 1 | opção 2… · /sorteio prêmio (entre quem está na call) · /sorteio prêmio | Ana, Bruno…',
       'Backup: /backup (a estrutura do servidor vai pro canal de comandos)',
+      'Guardião (moderação da call): /guardiao (como está) · /guardiao sentinela|ronda|manual · dono|conta · trecho|sem · ligar|desligar · /guardiao perdoar pessoa',
       'Só a IA principal do servidor usa esses comandos (o dono do servidor marca ela com /musecall-principal). /ajuda e /canais valem pra todas.',
     ].join('\n'),
     desconhecido: (l) => `Não conheço esse comando. Os que existem:\n${l}`,
@@ -532,6 +535,7 @@ export const TEXTOS_ACOES = {
       'Channel: /clear channel | how many (up to 100) · /lock channel · /unlock channel',
       'Fun: /poll channel | question | option 1 | option 2… · /giveaway prize (among who is in the call) · /giveaway prize | Ana, Bruno…',
       'Backup: /backup (the server structure goes to the commands channel)',
+      'Guardian (call moderation): /guardiao (status) · /guardiao sentinel|patrol|manual · owner|own · excerpt|without · on|off · /guardiao forgive person',
       'Only the server’s main AI uses these commands (the server owner picks it with /musecall-principal). /help and /channels work for every AI.',
     ].join('\n'),
     desconhecido: (l) => `I don’t know that command. These exist:\n${l}`,
@@ -702,6 +706,7 @@ export const TEXTOS_ACOES = {
       'Canal: /limpiar canal | cuántos (hasta 100) · /bloquear canal · /desbloquear canal',
       'Diversión: /encuesta canal | pregunta | opción 1 | opción 2… · /sorteo premio (entre quien está en la llamada) · /sorteo premio | Ana, Bruno…',
       'Respaldo: /backup (la estructura del servidor va al canal de comandos)',
+      'Guardián (moderación de la llamada): /guardiao (cómo está) · /guardiao centinela|ronda|manual · dueno|cuenta · fragmento|sin · encender|apagar · /guardiao perdonar persona',
       'Solo la IA principal del servidor usa estos comandos (el dueño del servidor la elige con /musecall-principal). /ayuda y /canales valen para todas.',
     ].join('\n'),
     desconhecido: (l) => `No conozco ese comando. Los que existen:\n${l}`,

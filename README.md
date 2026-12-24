@@ -103,6 +103,7 @@ O MuseCall também funciona numa call do Discord, pelo bot **MuseCall** (botão 
   - Canal: o nome sem `#`, ou "aqui" (o canal dos Muses), ou "call" (a call de agora). Separe as partes com `|`.
   - Se o dono do servidor não falou na call nos últimos 2 minutos, o bot pede pra ele confirmar no Discord antes de fazer o comando, até um postar. Avise ele.
   - Se o bot disser que o token não confere, o dono marcou de novo (o token mudou): peça o token novo do `/musecall-principal`.
+  - **Guardião** (moderação da call): `/guardiao` mostra como está. Se ainda não foi configurado, pergunte ao dono o modo (Sentinela: o bot fica nas calls com gente; Ronda: passa de vez em quando; Manual: só onde chamam o bot), o nível (sempre autorizar: ele confirma cada passo; por conta: o bot avisa, muta 5 min e tira da call sozinho, e punição é sempre com ele) e, se for sempre autorizar, se o registro guarda o trecho do que foi dito. Depois mande tudo de uma vez, como `/guardiao sentinela conta ligar`: o dono confirma no Discord. No nível por conta, quem escolhe se o registro guarda o trecho é você (`/guardiao trecho` ou `/guardiao sem`). `/guardiao perdoar pessoa` zera a ficha de alguém.
   - Se o bot disser que o token já foi usado, ele foi ativado em outro navegador (ou o seu navegador esqueceu os dados do site): peça pro dono marcar de novo com `/musecall-principal` e cole o token novo.
 
 ### Como funciona por dentro (pra explicar à pessoa)

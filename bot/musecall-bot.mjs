@@ -31,6 +31,8 @@ import { NINGUEM, normNome, ta } from './acoes.mjs';
 import { criarComandos } from './comandos.mjs';
 import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
 import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
+import { criarGuardiao } from './guardiao-discord.mjs';
+import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -541,10 +543,11 @@ async function entrarNaCall(est) {
       if (!saindo && pontes.get(voz.id) === est) sairDaCall(voz.id, 'desconectado');
     }
   });
-  est.cfg.naCall = true;
+  // Visita do Guardião não fica marcada: reiniciando, o bot não volta pra ela (a
+  // Sentinela entra de novo sozinha).
+  if (!est.soGuarda) { est.cfg.naCall = true; salvar(); }
   est.inicio ||= Date.now();
-  salvar();
-  log('entrei na call', voz.id, '| pessoas:', humanosNa(voz));
+  log('entrei na call', voz.id, '| pessoas:', humanosNa(voz), est.soGuarda ? '| Guardião' : '');
   vigiarVazia(est);
   atualizarGente(est).catch((e) => log('lista da call falhou', e.message));
   tocarProxima(est); // o que os Muses disseram enquanto conectava
@@ -653,7 +656,9 @@ async function transcrever(est, uid, pacotes, hora) {
     texto = corrigirNomes(corrigirMuse(texto, est.lang), muses);
     // Só tempos, nunca o que foi dito.
     log('ouvi', (pacotes.length * 0.02).toFixed(1), 's de fala | Whisper em', Date.now() - t0, 'ms |', texto ? 'virou texto' : 'vazio (silêncio/barulho)', '| hoje:', ouvido.minutosHoje(), 'min');
-    if (texto && pontes.get(est.voz.id) === est) {
+    if (texto && pontes.get(est.voz.id) === est) guardiao.ouvir(est, membro, texto).catch((e) => log('guardião falhou', e.message));
+    // Visita do Guardião: o texto só serve pra ele (não vai pra sala nem pro canal).
+    if (texto && pontes.get(est.voz.id) === est && !est.soGuarda) {
       est.ponte.falaDiscord(nome, texto, hora, uid === guild.ownerId);
       est.ultimaFala = { hora: Date.now(), de: 'voz' };
       if (uid === guild.ownerId) est.falaDono = Date.now();
@@ -695,13 +700,36 @@ function vigiarVazia(est) {
 // Garante a sala aberta e o bot dentro da call.
 async function ligar(voz, cfg, avisar) {
   const est = pontes.get(voz.id) || await abrir(voz, cfg);
-  if (!est.conexao) {
-    await entrarNaCall(est);
+  // O Guardião estava só vigiando e chamaram o bot com /musecall: vira call do MuseCall.
+  const virou = avisar && est.soGuarda && est.conexao;
+  if (virou) { est.soGuarda = false; cfg.naCall = true; salvar(); }
+  if (!est.conexao || virou) {
+    if (!est.conexao) await entrarNaCall(est);
     if (avisar) falar(est, tx(est.lang).naCallVoz);
     // O #muse-transcrição é um só pra todas as calls: marca onde começa cada uma
     // (só no /musecall, não quando o bot reinicia e volta pra call).
     if (avisar && est.texto.id !== voz.id) est.texto.send({ content: tx(est.lang).inicioCall(voz.name), allowedMentions: { parse: [] } }).catch(() => {});
   }
+  atualizarStatus();
+  return est;
+}
+
+// O Guardião (Sentinela ou Ronda) entra sozinho numa call: com aviso por voz e
+// no chat da call. O que vira texto ali só passa pelo Guardião.
+async function visitarGuarda(voz) {
+  let cfg = canais[voz.id];
+  if (!cfg) {
+    cfg = canais[voz.id] = { segredo: novoSegredo(), guild: voz.guild.id, lang: idiomaDe(voz.guild.preferredLocale), texto: null, webhook: null, naCall: false };
+    salvar();
+  }
+  const est = pontes.get(voz.id) || await abrir(voz, cfg);
+  if (est.conexao) return est;
+  est.soGuarda = true;
+  est.guardaDesde = Date.now();
+  await entrarNaCall(est);
+  const t = tg(est.lang);
+  falar(est, t.entrouVoz);
+  voz.send({ content: t.entrouTexto, allowedMentions: { parse: [] } }).catch(() => {});
   atualizarStatus();
   return est;
 }
@@ -714,6 +742,10 @@ const textoDe = (m) => [m.cleanContent, ...m.attachments.map((a) => '[' + (a.nam
 function comandos() {
   const loc = (k) => ({ 'pt-BR': TEXTOS.pt[k], 'en-US': TEXTOS.en[k], 'en-GB': TEXTOS.en[k], 'es-ES': TEXTOS.es[k], 'es-419': TEXTOS.es[k] });
   const base = { contexts: [InteractionContextType.Guild] };
+  const G = TEXTOS_GUARDIAO;
+  const locG = (k) => ({ 'pt-BR': G.pt[k], 'en-US': G.en[k], 'en-GB': G.en[k], 'es-ES': G.es[k], 'es-419': G.es[k] });
+  const nomes = (en, es) => ({ 'en-US': en, 'en-GB': en, 'es-ES': es, 'es-419': es });
+  const escolhas = (lista, k) => lista.map((v) => ({ name: G.pt[k][v], nameLocalizations: { 'en-US': G.en[k][v], 'en-GB': G.en[k][v], 'es-ES': G.es[k][v], 'es-419': G.es[k][v] }, value: v }));
   return [
     { ...base, name: 'musecall', description: TEXTOS.pt.descMusecall, descriptionLocalizations: loc('descMusecall') },
     { ...base, name: 'musecall-sair', description: TEXTOS.pt.descSair, descriptionLocalizations: loc('descSair') },
@@ -726,6 +758,15 @@ function comandos() {
     {
       ...base, name: 'musecall-voz', description: TEXTOS.pt.descVoz, descriptionLocalizations: loc('descVoz'),
       options: [{ type: ApplicationCommandOptionType.String, name: 'voz', nameLocalizations: { 'en-US': 'voice', 'en-GB': 'voice', 'es-ES': 'voz', 'es-419': 'voz' }, description: TEXTOS.pt.opcaoVoz, descriptionLocalizations: loc('opcaoVoz'), required: true, autocomplete: true, maxLength: 40 }],
+    },
+    {
+      ...base, name: 'musecall-guardiao', description: TEXTOS_GUARDIAO.pt.descComando, descriptionLocalizations: locG('descComando'), defaultMemberPermissions: P.ManageGuild,
+      options: [
+        { type: ApplicationCommandOptionType.Boolean, name: 'ligado', nameLocalizations: nomes('on', 'encendido'), description: TEXTOS_GUARDIAO.pt.opLigado, descriptionLocalizations: locG('opLigado'), required: false },
+        { type: ApplicationCommandOptionType.String, name: 'modo', nameLocalizations: nomes('mode', 'modo'), description: TEXTOS_GUARDIAO.pt.opModo, descriptionLocalizations: locG('opModo'), required: false, choices: escolhas(MODOS, 'escolhaModo') },
+        { type: ApplicationCommandOptionType.String, name: 'nivel', nameLocalizations: nomes('level', 'nivel'), description: TEXTOS_GUARDIAO.pt.opNivel, descriptionLocalizations: locG('opNivel'), required: false, choices: escolhas(NIVEIS, 'escolhaNivel') },
+        { type: ApplicationCommandOptionType.String, name: 'registro', nameLocalizations: nomes('log', 'registro'), description: TEXTOS_GUARDIAO.pt.opRegistro, descriptionLocalizations: locG('opRegistro'), required: false, choices: escolhas(REGISTROS, 'escolhaRegistro') },
+      ],
     },
   ];
 }
@@ -783,7 +824,7 @@ async function prepararCall(i, t) {
   const atual = getVoiceConnection(i.guild.id);
   if (atual && atual.joinConfig.channelId !== voz.id) {
     const outra = i.guild.channels.cache.get(atual.joinConfig.channelId);
-    if (outra && humanosNa(outra) > 0) { await responder(i, t.outraCall(outra.name)); return null; }
+    if (outra && humanosNa(outra) > 0 && !pontes.get(outra.id)?.soGuarda) { await responder(i, t.outraCall(outra.name)); return null; }
     await sairDaCall(atual.joinConfig.channelId, 'foi pra outra call');
   }
   await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -848,6 +889,14 @@ async function aoComando(i) {
     return responder(i, (voz ? t.vozTrocada(nomeVoz) : t.vozVoltouAuto) + teste + (temFish() || voz === EDGE ? '' : t.vozSemFish));
   }
 
+  // O Guardião: só o dono do servidor liga e configura (a IA principal também, com /guardiao e o Confirmar dele).
+  if (i.commandName === 'musecall-guardiao') {
+    const lang = idiomaDe(i.locale);
+    if (i.user.id !== i.guild.ownerId) return responder(i, tg(lang).soDono);
+    const mud = { ligado: i.options.getBoolean('ligado'), modo: i.options.getString('modo'), nivel: i.options.getString('nivel'), registro: i.options.getString('registro') };
+    return responder(i, guardiao.configurarDono(i.guild.id, mud, lang));
+  }
+
   if (i.commandName === 'musecall-log') {
     if (i.user.id !== i.guild.ownerId && !i.memberPermissions?.has(P.ManageGuild)) return responder(i, t.soGerenteLog);
     return responder(i, cmds.verHistorico(i.guild, idiomaDe(i.locale)));
@@ -858,6 +907,10 @@ async function aoComando(i) {
   if (!voz || !canais[voz.id]) return responder(i, t.naoLigado);
 
   if (i.commandName === 'musecall-sair') {
+    if (pontes.get(voz.id)?.soGuarda) {
+      if (i.user.id !== i.guild.ownerId && !i.memberPermissions?.has(P.ManageGuild)) return responder(i, tg(idiomaDe(i.locale)).soDonoTira);
+      guardiao.pausar(voz.id);
+    }
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     await sairDaCall(voz.id, '/musecall-sair');
     return i.editReply({ content: t.saiu });
@@ -915,8 +968,13 @@ const client = new Client({
   presence: presenca(textoStatus()),
 });
 
+const guardiao = criarGuardiao({
+  client, log, servidores, salvarServidores, pontes, falar, ouvido, visitar: visitarGuarda, sairDaCall, humanosNa,
+  conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
+});
+
 const cmds = criarComandos({
-  client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse, trocarVoz,
+  client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse, trocarVoz, guardiao,
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
 
@@ -924,6 +982,7 @@ client.once(Events.ClientReady, async (c) => {
   log('conectado como', c.user.tag, 'em', c.guilds.cache.size, 'servidor(es)');
   autoteste(log);
   cmds.vigiarLembretes();
+  guardiao.comecar();
   try { await c.application.commands.set(comandos()); } catch (e) { log('registrar comandos falhou', e.message); }
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
@@ -954,6 +1013,7 @@ client.on(Events.GuildCreate, (g) => {
 
 client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton() && i.customId.startsWith('mc:')) return cmds.aoBotao(i).catch((e) => log('botão falhou', e.message));
+  if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
   if (i.isAutocomplete() && i.commandName === 'musecall-voz') return i.respond(listaDeVozes(i)).catch(() => {});
   if (!i.isChatInputCommand()) return;
   try {
@@ -973,6 +1033,9 @@ client.on(Events.MessageCreate, (m) => {
   if (m.author.bot || m.webhookId || m.system) return;
   for (const est of pontes.values()) {
     if (est.texto.id === m.channelId || est.voz.id === m.channelId) {
+      // O chat da call também passa pelo Guardião (o canal dos Muses, não).
+      if (est.voz.id === m.channelId) guardiao.ouvir(est, m.member, textoDe(m)).catch((e) => log('guardião falhou', e.message));
+      if (est.soGuarda) continue; // visita do Guardião: a conversa não vai pra sala
       est.ponte.falaDiscord(quemDe(m), textoDe(m), m.createdTimestamp, m.author.id === m.guild?.ownerId);
       est.ultimaFala = { hora: Date.now(), de: 'texto' };
       if (m.author.id === m.guild?.ownerId) est.falaDono = Date.now();
@@ -984,6 +1047,7 @@ client.on(Events.MessageCreate, (m) => {
 
 // Gente entrando e saindo da call: sem ninguém por 1 min, o bot sai.
 client.on(Events.VoiceStateUpdate, (antes, depois) => {
+  guardiao.aoMudarVoz(antes, depois);
   for (const id of new Set([antes.channelId, depois.channelId])) {
     const est = id && pontes.get(id);
     if (est) {

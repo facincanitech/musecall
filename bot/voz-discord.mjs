@@ -360,7 +360,9 @@ export function criarOuvido({ conta, token, log = () => {} }) {
       if (dica && so(dica).includes(so(texto))) return '';
       return texto;
     },
-    minutosHoje: () => Math.round(segundosHoje / 60),
+    minutosHoje: () => (dia === new Date().toISOString().slice(0, 10) ? Math.round(segundosHoje / 60) : 0),
+    // Cota grátis do dia acabou: até a virada, nada vira texto.
+    parado: () => Date.now() < paradoAte,
   };
 }
 

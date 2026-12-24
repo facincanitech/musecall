@@ -38,7 +38,7 @@ const MARCACOES = new Set(['marcada', 'tirada', 'ativada']); // no histórico: o
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
 
-export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, porMinuto = 6 }) {
+export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, guardiao = null, porMinuto = 6 }) {
   const pintor = criarPintor({ conta, token, log });
   const redator = criarRedator({ conta, token, log });
   const vistos = new Set(); // comandos já feitos (a mesma mensagem chega por vários caminhos)
@@ -290,6 +290,13 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     if (!auto && !voz) return { ok: false, texto: a.vozNaoAchei(limpa(pedido, 40)) };
     trocarVoz(est.voz.guild, cmd.u, voz, { nome: limpa(cmd.quem, 40) || 'Muse', dono: limpa(cmd.dono, 40) });
     return { ok: true, texto: voz ? a.vozMudou(nomeDe(voz)) : a.vozAutomatica };
+  };
+
+  // /guardiao: a config do Guardião (moderação da call). Ver como está, perdoar e
+  // o registro no nível "por conta" vão na hora; mudar a config espera o dono.
+  FAZ.guardiao = async (ctx) => {
+    if (!guardiao) return { ok: false, texto: ctx.a.semPintor };
+    return guardiao.comando({ ...ctx, acharPessoa: (alvo) => acharPessoa(ctx, alvo) });
   };
 
   FAZ.postar = async (ctx) => {
@@ -900,8 +907,10 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     // /principal: a página manda assim que a IA cola o token. No primeiro uso,
     // prende o token ao navegador dela; depois, só confere.
     if (c.nome === 'principal') {
-      if (como === 'ativar' && await ativarPrincipal(guild, cmd)) return resp(true, a.principalAtivada(principalDe(guild).ia));
-      if (como === 'ok') return resp(true, a.principalOk(principalDe(guild).ia)); // a página confere a cada vez que abre: não enche o histórico
+      // Com o Guardião ainda sem config, a resposta já diz o que perguntar ao dono.
+      const dica = guardiao?.dica(guild.id, est.lang) || '';
+      if (como === 'ativar' && await ativarPrincipal(guild, cmd)) return resp(true, a.principalAtivada(principalDe(guild).ia) + dica);
+      if (como === 'ok') return resp(true, a.principalOk(principalDe(guild).ia) + dica); // a página confere a cada vez que abre: não enche o histórico
       auditar(est, rotulo, nome, 'recusado', porQue());
       return resp(false, porQue());
     }
