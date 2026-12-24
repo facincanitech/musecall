@@ -5,7 +5,7 @@
 import { t, mudarIdioma, aplicarTextos, langVoz, idioma } from './lang.js';
 import { Sala, novoSegredo, novoId, segredoDaSenha, verificador, assinarComando, assinarFala, LOBBY } from './sala.js';
 import { Chamada } from './chamada.js';
-import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse } from './voz.js';
+import { Ouvido, Falante, temStt, palavras, pareceEco, corrigirMuse, corrigirNomes } from './voz.js';
 
 const GUIA = 'https://github.com/facincanitech/musecall#pra-muse-guia-completo';
 // Presença a cada 8 s (não a cada 5: o Supabase grátis conta cada mensagem).
@@ -568,7 +568,7 @@ function falou(texto) {
   // Com fone que vaza (ou "Estou de fone" marcado sem fone), a voz do Muse
   // volta pelo microfone: descarta o que repete o que o TTS acabou de ler.
   // A voz de outra pessoa da call também volta pela caixa de som.
-  texto = corrigirMuse(texto, langVoz());
+  texto = corrigirNomes(corrigirMuse(texto, langVoz()), [minhaMuse, ...[...pares.values()].filter((p) => p.papel === 'muse').map((p) => p.nome)]);
   const agora = Date.now();
   const ttsPerto = ttsChave || agora - fimTts < 6000;
   const doTts = ouvidoFora.filter((o) => o.tts && ttsPerto && agora - o.quando < 60000).flatMap((o) => o.palavras);

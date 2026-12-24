@@ -166,6 +166,50 @@ export function corrigirMuse(texto, lang = 'pt') {
     .replace(new RegExp(fora + '(?:milz(?:e?s)?|music)' + ate, 'giu'), 'Muse');
 }
 
+// Nome de Muse que a transcrição escreve errado ("Muserfolis", "Muse Folis"
+// por "Musérfoles"): junta até 3 palavras seguidas (só separadas por espaço ou
+// hífen) e troca pelo nome certo se ficar perto o bastante. Só nomes de 6 letras
+// pra cima e com a mesma primeira letra: nome curto parece palavra comum demais.
+export function corrigirNomes(texto, nomes) {
+  const junto = (s) => palavras(s).join('');
+  const alvos = [...new Set(nomes || [])]
+    .map((nome) => ({ nome, n: junto(nome) }))
+    .filter((x) => x.n.length >= 6 && x.n !== 'muse')
+    .map((x) => ({ ...x, tol: Math.floor(x.n.length / 4) }));
+  if (!texto || !alvos.length) return texto;
+  const ws = [...texto.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ i: m.index, f: m.index + m[0].length, w: m[0] }));
+  const trocas = [];
+  for (let i = 0; i < ws.length; i++) {
+    let melhor = null;
+    for (let k = 1; k <= 3 && i + k <= ws.length; k++) {
+      if (k > 1 && !/^[\s-]*$/.test(texto.slice(ws[i + k - 2].f, ws[i + k - 1].i))) break;
+      const n = junto(texto.slice(ws[i].i, ws[i + k - 1].f));
+      for (const a of alvos) {
+        if (n[0] !== a.n[0] || Math.abs(n.length - a.n.length) > a.tol) continue;
+        const d = distancia(n, a.n);
+        if (d <= a.tol && (!melhor || d < melhor.d)) melhor = { d, k, nome: a.nome };
+      }
+    }
+    if (melhor) {
+      trocas.push([ws[i].i, ws[i + melhor.k - 1].f, melhor.nome]);
+      i += melhor.k - 1;
+    }
+  }
+  for (const [i, f, nome] of trocas.reverse()) texto = texto.slice(0, i) + nome + texto.slice(f);
+  return texto;
+}
+
+// Quantas letras trocar, pôr ou tirar pra ir de a até b (Levenshtein).
+function distancia(a, b) {
+  let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(ant[j] + 1, cur[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    ant = cur;
+  }
+  return ant[b.length];
+}
+
 // Palavra de Discord que a voz em português lê errado: "role" (cargo) sai
 // "róli". Só pra voz: na tela continua como foi escrito.
 export function pronuncia(texto, lang = 'pt') {

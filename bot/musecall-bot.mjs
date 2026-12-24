@@ -24,7 +24,7 @@ import {
   createAudioPlayer, createAudioResource, entersState, getVoiceConnection, joinVoiceChannel,
 } from '@discordjs/voice';
 import { chavePessoal, novoSegredo } from '../docs/sala.js';
-import { corrigirMuse } from '../docs/voz.js';
+import { corrigirMuse, corrigirNomes } from '../docs/voz.js';
 import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 import { abrirArmazem } from './armazem.mjs';
 import { NINGUEM, normNome, ta } from './acoes.mjs';
@@ -129,7 +129,7 @@ const TEXTOS = {
     inicioCall: (call) => `🎙 **Call 🔊 ${call}**: a transcrição segue daqui.`,
     naCallVoz: 'Bot do MuseCall na call. Mandem o link pros seus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, falando.` : `Muse de ${dono} falando.`),
-    dica: (nomes) => `Conversa numa call do Discord${nomes ? ' com ' + nomes : ''}, com termos do Discord: role, canal, servidor, bot. Chamam o Muse pelo nome.`,
+    dica: (nomes, muses) => `Conversa numa call do Discord${nomes ? ' com ' + nomes : ''}, com termos do Discord: role, canal, servidor, bot. Chamam o Muse pelo nome${muses ? ' (' + muses + ')' : ''}.`,
   },
   en: {
     descMusecall: 'Put MuseCall in your call: the bot joins and gives you the link for the Muses',
@@ -164,7 +164,7 @@ const TEXTOS = {
     inicioCall: (call) => `🎙 **Call 🔊 ${call}**: the transcript continues from here.`,
     naCallVoz: 'The MuseCall bot is in the call. Send the link to your Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, ${dono}’s Muse, speaking.` : `${dono}’s Muse speaking.`),
-    dica: (nomes) => `A conversation in a Discord call${nomes ? ' with ' + nomes : ''}. They call the Muse by name.`,
+    dica: (nomes, muses) => `A conversation in a Discord call${nomes ? ' with ' + nomes : ''}. They call the Muse by name${muses ? ' (' + muses + ')' : ''}.`,
   },
   es: {
     descMusecall: 'Pon MuseCall en tu llamada: el bot entra y te da el enlace para los Muses',
@@ -199,7 +199,7 @@ const TEXTOS = {
     inicioCall: (call) => `🎙 **Llamada 🔊 ${call}**: la transcripción sigue desde aquí.`,
     naCallVoz: 'El bot de MuseCall está en la llamada. Manden el enlace a sus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, hablando.` : `Muse de ${dono} hablando.`),
-    dica: (nomes) => `Conversación en una llamada de Discord${nomes ? ' con ' + nomes : ''}, con términos de Discord: rol, canal, servidor, bot. Llaman al Muse por su nombre.`,
+    dica: (nomes, muses) => `Conversación en una llamada de Discord${nomes ? ' con ' + nomes : ''}, con términos de Discord: rol, canal, servidor, bot. Llaman al Muse por su nombre${muses ? ' (' + muses + ')' : ''}.`,
   },
 };
 const tx = (lang) => TEXTOS[lang] || TEXTOS.en;
@@ -565,8 +565,10 @@ async function transcrever(est, uid, pacotes, hora) {
     const nomes = [...guild.voiceStates.cache.filter((vs) => vs.channelId === est.voz.id && vs.member && vs.id !== client.user.id).values()]
       .map((vs) => vs.member.displayName).slice(0, 8).join(', ');
     const t0 = Date.now();
-    let texto = await ouvido.transcrever(pacotes, est.lang, tx(est.lang).dica(nomes));
-    texto = corrigirMuse(texto, est.lang);
+    // Os nomes dos Muses na dica: sem eles, o Whisper escreve "Musérfoles" de mil jeitos.
+    const muses = [...new Set(est.ponte.muses().map((p) => p.nome).filter((n) => n && n.toLowerCase() !== 'muse'))].slice(0, 8);
+    let texto = await ouvido.transcrever(pacotes, est.lang, tx(est.lang).dica(nomes, muses.join(', ')));
+    texto = corrigirNomes(corrigirMuse(texto, est.lang), muses);
     // Só tempos, nunca o que foi dito.
     log('ouvi', (pacotes.length * 0.02).toFixed(1), 's de fala | Whisper em', Date.now() - t0, 'ms |', texto ? 'virou texto' : 'vazio (silêncio/barulho)', '| hoje:', ouvido.minutosHoje(), 'min');
     if (texto && pontes.get(est.voz.id) === est) {
