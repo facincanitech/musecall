@@ -734,7 +734,9 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const { args, a, dono, guild, est, lang } = ctx;
     if (args.length < 2) return { ok: false, texto: a.uso.evento };
     const fuso = fusoDe(guild);
-    const quando = lerQuando(args[1], Date.now(), fuso);
+    // Muse que escreve "quando | nome" em vez de "nome | quando" também vale.
+    let quando = lerQuando(args[1], Date.now(), fuso);
+    if (!quando && (quando = lerQuando(args[0], Date.now(), fuso))) [args[0], args[1]] = [args[1], args[0]];
     if (!quando) return { ok: false, texto: a.quandoRuim };
     if (quando <= Date.now()) return { ok: false, texto: a.quandoPassado };
     const call = est.voz;

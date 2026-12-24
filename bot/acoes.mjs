@@ -135,6 +135,13 @@ const DIAS = {
   sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6,
   lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5,
 };
+const MESES = {
+  janeiro: 1, jan: 1, fevereiro: 2, fev: 2, marco: 3, mar: 3, abril: 4, abr: 4, maio: 5, mai: 5, junho: 6, jun: 6,
+  julho: 7, jul: 7, agosto: 8, ago: 8, setembro: 9, set: 9, outubro: 10, out: 10, novembro: 11, nov: 11, dezembro: 12, dez: 12,
+  january: 1, february: 2, feb: 2, march: 3, april: 4, apr: 4, may: 5, june: 6, july: 7, august: 8, aug: 8,
+  september: 9, sep: 9, sept: 9, october: 10, oct: 10, november: 11, december: 12, dec: 12,
+  enero: 1, ene: 1, febrero: 2, marzo: 3, mayo: 5, junio: 6, julio: 7, septiembre: 9, octubre: 10, noviembre: 11, diciembre: 12, dic: 12,
+};
 const UNIDADE = { d: 86400000, h: 3600000, m: 60000, s: 1000 };
 const unidadeDe = (u) => (/^(d|dias?|days?)$/.test(u) ? 'd' : /^(h|hr|hrs|horas?|hours?)$/.test(u) ? 'h' : /^(m|min|mins|minutos?|minutes?)$/.test(u) ? 'm' : 's');
 
@@ -181,8 +188,10 @@ function lerDuracao(s) {
 }
 
 // "20:30", "20h", "amanhã 9h", "sábado 20h", "27/12 20:30", "2026-12-27 20:30",
-// "8pm", "em 10 min", "daqui 2 horas", "1h30" (com "em"). Devolve o instante
-// (ms) no fuso dado, ou null se não entendeu.
+// "8pm", "em 10 min", "daqui 2 horas", "1h30" (com "em"), e do jeito que se fala:
+// "dia 28 às 20 horas", "28 de dezembro", "8 da noite", "meio-dia", "depois de
+// amanhã", "el sábado a las 8 de la noche". Devolve o instante (ms) no fuso
+// dado, ou null se não entendeu (melhor perguntar que marcar a hora errada).
 export function lerQuando(texto, agora, fuso) {
   let s = semAcento(String(texto || '')).toLowerCase().replace(/-feira/g, '').replace(/\s+/g, ' ').trim();
   if (!s) return null;
@@ -191,18 +200,40 @@ export function lerQuando(texto, agora, fuso) {
     const d = lerDuracao(rel[2]);
     return d == null ? null : agora + d;
   }
-  // "10 min", "2 horas" sem "em" também é daqui a pouco (mas "20h" é hora do dia).
-  if (/^\d+(?:[.,]\d+)?\s*(minutos?|minutes?|mins?|horas?|hours?|hrs?|dias?|days?)\b/.test(s)) {
+  // "10 min" sem "em" também é daqui a pouco. Mas "20 horas" e "20h" são hora do
+  // dia: daqui a tantas horas só com "em" ou "daqui".
+  if (/^\d+(?:[.,]\d+)?\s*(minutos?|minutes?|mins?|dias?|days?)\b/.test(s)) {
     const d = lerDuracao(s);
     if (d != null) return agora + d;
   }
-  s = s.replace(/\b(as|at|a las|las|a|de|del|proximo|proxima|next|el|la|o|on|this|esta|este)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  // "p.m.", "meio-dia", "meia-noite" e a parte do dia ("8 da noite": 20h).
+  s = s.replace(/\b([ap])\.\s?m\.?/g, '$1m')
+    .replace(/\b(meio dia|meio-dia|mediodia|medio dia|noon|midday)\b/g, ' 12h ')
+    .replace(/\b(meia noite|meia-noite|medianoche|midnight)\b/g, ' 0h ')
+    .replace(/\bo'?clock\b/g, 'h');
+  let periodo = null;
+  s = s.replace(/\b(?:(?:da|de la|in the|a la|por la|pela|a|at)\s+)?(?:noite|noche|night|evening|tarde|afternoon)\b/g, () => { periodo = 'pm'; return ' '; })
+    .replace(/\b(?:da|pela|de la|por la)\s+(?:manha|manana|madrugada)\b|\b(?:in the\s+)?morning\b|\bmanha\b|\bmadrugada\b/g, () => { periodo = 'am'; return ' '; });
   const hoje = partesEm(agora, fuso);
+  const meses = Object.keys(MESES).join('|');
   let dia = null; // { ano, mes, dia } ou { semana }
   let m;
-  if ((m = /(\d{4})-(\d{1,2})-(\d{1,2})(?:t|\s|$)/.exec(s))) { dia = { ano: +m[1], mes: +m[2], dia: +m[3] }; s = s.replace(m[0], ' '); }
-  else if ((m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(s))) {
-    dia = { ano: m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : null, mes: +m[2], dia: +m[1] };
+  // Primeiro a data escrita (ela manda: "sábado dia 28" fica com o 28).
+  if ((m = /(\d{4})-(\d{1,2})-(\d{1,2})(?:t|\s|$)/.exec(s))) dia = { ano: +m[1], mes: +m[2], dia: +m[3] };
+  else if ((m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(s))) dia = { ano: m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : null, mes: +m[2], dia: +m[1] };
+  else if ((m = new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th|º)?\\s+(?:de\\s+|of\\s+)?(' + meses + ')\\b(?:,?\\s+(?:de\\s+)?(\\d{4}))?').exec(s))) dia = { ano: m[3] ? +m[3] : null, mes: MESES[m[2]], dia: +m[1] };
+  else if ((m = new RegExp('\\b(' + meses + ')\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4}))?').exec(s))) dia = { ano: m[3] ? +m[3] : null, mes: MESES[m[1]], dia: +m[2] };
+  else if ((m = /\b(?:dia|day|el dia)\s+(\d{1,2})\b/.exec(s))) {
+    // "dia 28": deste mês, ou do próximo se o 28 já passou.
+    const n = +m[1];
+    const prox = n < hoje.dia ? (hoje.mes === 12 ? { ano: hoje.ano + 1, mes: 1 } : { ano: hoje.ano, mes: hoje.mes + 1 }) : { ano: hoje.ano, mes: hoje.mes };
+    dia = { ...prox, dia: n };
+  }
+  if (dia) {
+    s = s.replace(m[0], ' ').replace(new RegExp('\\b(' + Object.keys(DIAS).join('|') + ')\\b', 'g'), ' ');
+  } else if ((m = /\b(depois de amanha|pasado manana|day after tomorrow)\b/.exec(s))) {
+    const p = partesEm(agora + 2 * 86400000, fuso);
+    dia = { ano: p.ano, mes: p.mes, dia: p.dia };
     s = s.replace(m[0], ' ');
   } else if ((m = /\b(hoje|today|hoy)\b/.exec(s))) { dia = { ano: hoje.ano, mes: hoje.mes, dia: hoje.dia }; s = s.replace(m[0], ' '); }
   else if ((m = /\b(amanha|tomorrow|manana)\b/.exec(s))) {
@@ -210,16 +241,18 @@ export function lerQuando(texto, agora, fuso) {
     dia = { ano: p.ano, mes: p.mes, dia: p.dia };
     s = s.replace(m[0], ' ');
   } else if ((m = new RegExp('\\b(' + Object.keys(DIAS).join('|') + ')\\b').exec(s))) { dia = { semana: DIAS[m[1]] }; s = s.replace(m[0], ' '); }
-  s = s.trim();
+  s = s.replace(/\b(que vem|as|at|a las|las|a|de|del|do|da|dos|das|no|na|em|of|the|dia|day|proximo|proxima|next|el|la|o|on|this|esta|este|pra|para|for|por volta|around|sobre)\b/g, ' ').replace(/\s+/g, ' ').trim();
   let hora = null, min = 0;
-  if ((m = /^(\d{1,2})(?::(\d{2})|\s*h\s*(\d{2})?)?\s*(am|pm)?$/.exec(s))) {
-    if (!m[2] && !m[3] && !m[4] && !/h/.test(s) && !dia) return null; // número solto não é hora
+  if ((m = /^(\d{1,2})(?:(?::|h)\s*(\d{2}))?\s*(h|hs|hrs?|horas?|hours?)?\s*(am|pm)?$/.exec(s))) {
+    if (!m[2] && !m[3] && !m[4] && !periodo && !dia) return null; // número solto não é hora
     hora = +m[1];
-    min = +(m[2] || m[3] || 0);
-    if (m[4] === 'pm' && hora < 12) hora += 12;
-    if (m[4] === 'am' && hora === 12) hora = 0;
+    min = +(m[2] || 0);
+    const pm = m[4] === 'pm' || (!m[4] && periodo === 'pm');
+    const am = m[4] === 'am' || (!m[4] && periodo === 'am');
+    if (pm && hora < 12) hora += 12;
+    if (am && hora === 12) hora = 0;
   } else if (s) return null;
-  if (hora == null) { if (!dia) return null; hora = 9; } // só o dia: 9 da manhã
+  if (hora == null) { if (!dia || periodo) return null; hora = 9; } // só o dia: 9 da manhã ("sábado à noite" não diz a hora)
   if (hora > 23 || min > 59) return null;
   if (!dia) {
     let t = deParede(hoje.ano, hoje.mes, hoje.dia, hora, min, fuso);
@@ -435,7 +468,7 @@ export const TEXTOS_ACOES = {
     ataLigada: 'Ata ligada: quando a call acabar, eu posto a ata no canal dos Muses.',
     ataDesligada: 'Ata desligada.',
     ataTitulo: (call, quando, min, gente) => `📝 **Ata da call 🔊 ${call}** · ${quando} · ${min} min${gente ? `\nParticiparam: ${gente}` : ''}`,
-    quandoRuim: 'Não entendi a data ou hora. Use, por exemplo, "20:30", "amanhã 9h", "sábado 20h", "27/12 20:30" ou "em 10 min".',
+    quandoRuim: 'Não entendi a data ou hora. Reescreva o comando com ela assim: "28/12 20:00", "sábado 20h", "amanhã 9h", "20:30" ou "em 10 min". Se a pessoa já disse a data e a hora, não pergunte de novo.',
     quandoPassado: 'Essa hora já passou.',
     quandoLonge: 'Longe demais: lembrete vale até 30 dias pra frente.',
     eventoCriado: (nome, quando, link) => `Evento "${nome}" criado pra ${quando}: ${link}`,
@@ -590,7 +623,7 @@ export const TEXTOS_ACOES = {
     ataLigada: 'Minutes on: when the call ends, I’ll post the minutes in the Muses channel.',
     ataDesligada: 'Minutes off.',
     ataTitulo: (call, quando, min, gente) => `📝 **Minutes of the call 🔊 ${call}** · ${quando} · ${min} min${gente ? `\nAttended: ${gente}` : ''}`,
-    quandoRuim: 'I didn’t understand the date or time. Use, for example, "20:30", "tomorrow 9am", "saturday 8pm", "12/27 20:30" (day/month) or "in 10 min".',
+    quandoRuim: 'I didn’t understand the date or time. Rewrite the command with it like this: "28/12 20:00" (day/month), "saturday 8pm", "tomorrow 9am", "20:30" or "in 10 min". If the person already said the date and time, don’t ask again.',
     quandoPassado: 'That time has already passed.',
     quandoLonge: 'Too far ahead: reminders go up to 30 days.',
     eventoCriado: (nome, quando, link) => `Event "${nome}" created for ${quando}: ${link}`,
@@ -745,7 +778,7 @@ export const TEXTOS_ACOES = {
     ataLigada: 'Acta activada: cuando termine la llamada, publico el acta en el canal de los Muses.',
     ataDesligada: 'Acta desactivada.',
     ataTitulo: (call, quando, min, gente) => `📝 **Acta de la llamada 🔊 ${call}** · ${quando} · ${min} min${gente ? `\nParticiparon: ${gente}` : ''}`,
-    quandoRuim: 'No entendí la fecha u hora. Usa, por ejemplo, "20:30", "mañana 9h", "sábado 20h", "27/12 20:30" o "en 10 min".',
+    quandoRuim: 'No entendí la fecha u hora. Reescribe el comando con ella así: "28/12 20:00", "sábado 20h", "mañana 9h", "20:30" o "en 10 min". Si la persona ya dijo la fecha y la hora, no vuelvas a preguntar.',
     quandoPassado: 'Esa hora ya pasó.',
     quandoLonge: 'Demasiado lejos: los recordatorios valen hasta 30 días.',
     eventoCriado: (nome, quando, link) => `Evento "${nome}" creado para ${quando}: ${link}`,

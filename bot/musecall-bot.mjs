@@ -411,6 +411,9 @@ async function fechar(id) {
 function aoMuse(est, item) {
   const t = tx(est.lang);
   const rotulo = rotuloMuse(item.quem, item.dono, est.lang);
+  // Verificador de demora: quanto o Muse levou desde a última fala de gente
+  // (já transcrita) que chegou pra ele. Só o tempo, nunca o que foi dito.
+  if (est.ultimaFala) log('Muse respondeu |', rotulo, '|', ((Date.now() - est.ultimaFala.hora) / 1000).toFixed(1), 's depois da última fala (' + est.ultimaFala.de + ')');
   escrever(est, rotulo, item.texto, imagemMuse(rotulo));
   cmds.anotar(est, rotulo, item.texto);
   const proprio = item.quem && item.quem.toLowerCase() !== 'muse' ? item.quem : '';
@@ -573,6 +576,7 @@ async function transcrever(est, uid, pacotes, hora) {
     log('ouvi', (pacotes.length * 0.02).toFixed(1), 's de fala | Whisper em', Date.now() - t0, 'ms |', texto ? 'virou texto' : 'vazio (silêncio/barulho)', '| hoje:', ouvido.minutosHoje(), 'min');
     if (texto && pontes.get(est.voz.id) === est) {
       est.ponte.falaDiscord(nome, texto, hora, uid === guild.ownerId);
+      est.ultimaFala = { hora: Date.now(), de: 'voz' };
       cmds.anotar(est, nome, texto);
       escrever(est, nome + ' 🎙', texto, membro?.displayAvatarURL({ extension: 'png', size: 128 }));
     }
@@ -842,6 +846,7 @@ client.on(Events.MessageCreate, (m) => {
   for (const est of pontes.values()) {
     if (est.texto.id === m.channelId || est.voz.id === m.channelId) {
       est.ponte.falaDiscord(quemDe(m), textoDe(m), m.createdTimestamp, m.author.id === m.guild?.ownerId);
+      est.ultimaFala = { hora: Date.now(), de: 'texto' };
       cmds.anotar(est, quemDe(m), textoDe(m));
       return;
     }
