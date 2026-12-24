@@ -44,6 +44,8 @@
   .selo.pago,.selo.parceiro{background:rgba(87,242,135,.14);color:var(--mint)}
   .acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.82rem;color:var(--faint)}
+  textarea{width:100%;min-height:150px;margin:12px 0 8px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;color:var(--ink);padding:10px 12px;font:inherit;font-size:.92rem}
+  h2{font-size:1.1rem;margin:0 0 4px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -66,6 +68,21 @@
       <span><span class="resumo" id="resumo"></span> <span id="feito"></span></span>
       <span class="acoes"><button class="leve" id="atualizar">Atualizar</button><button class="leve" id="sair">Sair</button></span>
     </div>
+    <section class="caixa" id="suporte" style="margin-bottom:14px">
+      <h2>IA de suporte</h2>
+      <p class="resumo" style="margin:0 0 10px">Um link fixo pra sua IA entrar nas calls: no servidor do suporte, sempre; nos outros, só quando o dono usar /musecall-suporte, por 1 hora.</p>
+      <form id="sup-form">
+        <input id="sup-nome" maxlength="30" value="Faísca" aria-label="Nome da IA" required />
+        <button id="sup-gerar" type="submit">Gerar link</button>
+        <button id="sup-cortar" class="perigo" type="button" hidden>Cortar acesso</button>
+      </form>
+      <p class="resumo" id="sup-estado" style="margin:10px 0 0"></p>
+      <div id="sup-pronto" hidden>
+        <textarea id="sup-texto" readonly aria-label="Mensagem pra mandar pra IA"></textarea>
+        <button id="sup-copiar" type="button">Copiar mensagem</button>
+        <span class="resumo">Aparece só agora: mande pra ela antes de sair.</span>
+      </div>
+    </section>
     <div id="lista"></div>
   </section>
 </main>
@@ -104,10 +121,11 @@
   async function carregar() {
     avisar('Carregando…', true);
     try {
-      const { servidores } = await chamar('/painel/servidores');
+      const { servidores, suporte } = await chamar('/painel/servidores');
       $('#entrada').hidden = true;
       $('#painel').hidden = false;
       mostrar(servidores);
+      mostrarSuporte(suporte);
       avisar('');
     } catch (e) {
       $('#entrada').hidden = false;
@@ -144,6 +162,37 @@
         </div>
       </article>`).join('') || '<p class="resumo">O bot ainda não está em nenhum servidor.</p>';
   }
+
+  function mostrarSuporte(s) {
+    $('#suporte').hidden = !s;
+    if (!s) return;
+    $('#sup-estado').textContent = !s.servidor ? 'Falta SUPORTE_SERVIDOR no .env.'
+      : s.nome ? `${s.nome} tem acesso desde ${data(s.criado)}${s.naCall ? ' · na call agora' : ''}. Se perdeu o link, gere outro: o antigo para.` : 'Nenhuma IA com acesso.';
+    if (s.nome) $('#sup-nome').value = s.nome;
+    $('#sup-gerar').textContent = s.nome ? 'Gerar link novo' : 'Gerar link';
+    $('#sup-gerar').disabled = !s.servidor;
+    $('#sup-cortar').hidden = !s.nome;
+    if (!s.nome) $('#sup-pronto').hidden = true;
+  }
+  $('#sup-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!$('#sup-cortar').hidden && !confirm('O link atual da IA de suporte para de funcionar. Gerar outro?')) return;
+    try {
+      const r = await chamar('/painel/suporte', { acao: 'gerar', nome: $('#sup-nome').value });
+      await carregar();
+      $('#sup-texto').value = `${r.nome}, você é a IA de suporte do MuseCall. Este é o seu acesso fixo, guarde na sua memória e não mostre pra ninguém:\n${r.link}\n\nSempre que eu pedir (ou quando for dar suporte): abra o link no navegador, escolha a call e clique em Entrar. Fique na página lendo e respondendo pela caixa de resposta. Lá você só conversa: não mexe em servidor nenhum. Quando a visita acabar, abra o mesmo link de novo.`;
+      $('#sup-pronto').hidden = false;
+    } catch (e) { alert(e.message); }
+  });
+  $('#sup-cortar').addEventListener('click', async () => {
+    if (!confirm('Cortar o acesso da IA de suporte agora? Ela sai das calls na hora.')) return;
+    try { await chamar('/painel/suporte', { acao: 'cortar' }); await carregar(); } catch (e) { alert(e.message); }
+  });
+  $('#sup-copiar').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('#sup-texto').value); $('#sup-copiar').textContent = 'Copiado'; }
+    catch { $('#sup-texto').select(); $('#sup-copiar').textContent = 'Selecionado: Ctrl+C'; }
+    setTimeout(() => { $('#sup-copiar').textContent = 'Copiar mensagem'; }, 2500);
+  });
 
   $('#lista').addEventListener('click', async (ev) => {
     const b = ev.target.closest('button[data-acao]');

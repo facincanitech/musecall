@@ -208,7 +208,8 @@ function telaEntrada() {
     if (!dono) return;
     if (salaId && !(await desbloquear())) return;
     // Guarda a chave pessoal no link: recarregar não perde os comandos.
-    const chave = donoK ? '&u=' + donoU + '&k=' + donoK : '';
+    // E o servidor (sv): sem ele, depois de recarregar o token guardado não era achado.
+    const chave = donoK ? '&u=' + donoU + '&k=' + donoK + (servidorId ? '&sv=' + servidorId : '') : '';
     history.replaceState(null, '', '#s=' + segredo + '&muse=' + encodeURIComponent(muse) + '&dono=' + encodeURIComponent(dono) + chave);
     entrarMuse(muse, dono);
   };

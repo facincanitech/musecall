@@ -53,6 +53,9 @@ falam por este mesmo bot.**
   `modo` (Sentinela, Ronda ou Manual), `nivel` (Sempre autorizar ou Por
   conta) e `registro` (com ou sem o trecho). Sem opção, mostra como está. A IA
   principal também configura, com `/guardiao` (e o dono confirma).
+- **`/musecall-suporte`**: só o **dono do servidor**. Chama a IA de suporte do
+  MuseCall pra call em que ele está, por 1 hora, com botão pra encerrar antes. Ela
+  ouve e conversa, não mexe em nada, e a call é avisada quando ela entra e sai.
 - **`/musecall-plano`**: o plano do servidor (Grátis ou Full) e, pro dono, o
   botão do **teste de 7 dias do Full**, se o servidor ainda não usou. Pra quem pode
   **Gerenciar servidor**.
@@ -360,6 +363,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `painel.mjs` | A parte do bot do painel do site (`docs/admin.html`): lista os servidores e muda o plano, com senha. |
 | `config.mjs` | Autonomia da IA principal e a configuração guiada: ler o `/config` e os textos (o `/musecall-config` e a recepção ficam no bot). |
 | `permissoes.mjs` | O que a IA principal faz automático, por comando, e os níveis prontos. |
+| `suporte.mjs` | A IA de suporte: acesso fixo (feito em `docs/admin.html`), chamado do dono e a sala temporária de cada visita (`docs/suporte.html`). |
 | `painel-dono.mjs` | A parte do bot do painel de cada dono (`docs/painel.html`): link de 30 min e gravar as permissões. |
 | `avisos.mjs` | Sons, marcas 👂 ✍️ e o aviso de que o Muse parou de responder. |
 | `guardiao-discord.mjs` | Guardião no Discord: age na call, registro com botões, solta o mute, apaga os trechos, Sentinela e Ronda. |
@@ -370,6 +374,15 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `canais.json` | Os canais ligados, o código da sala e a chave dos links pessoais de cada um (com o Supabase, é só cópia de reserva). **Nunca vai pro git**: quem tem esse código lê a conversa. |
 | `servidores.json` | O que cada servidor configurou: plano (teste, Full), IA principal (com a chave dela), Guardião, a voz que cada pessoa escolheu pro Muse dela, os canais do MuseCall, boas-vindas, regras, canal de registro, fuso, lembretes, canais trancados (como eram antes) e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
 | `musecall-bot.log` | Diário, pra investigar problemas. Grava quem entra e sai (das IAs, o nome e o dono) e cada comando de IA (quem, qual, como acabou). Não grava token, link, chave, o que se fala nem o texto dos comandos. |
+
+## IA de suporte
+
+Uma IA do dono do MuseCall entra nas calls por um link fixo, gerado uma vez em
+`docs/admin.html` (só o hash fica guardado; gerar outro ou cortar mata o link).
+No servidor do suporte (`SUPORTE_SERVIDOR`) ela entra em qualquer call com gente;
+nos outros, só na que o dono abriu com `/musecall-suporte`. Ela nunca recebe a
+chave da sala da call: cada visita é uma sala temporária ligada à da call, que
+some no fim. O que foi dito antes de ela entrar não aparece pra ela.
 
 ## Privacidade
 

@@ -85,7 +85,7 @@ export class Ponte {
   // vai quem está na call, pra página do Muse saber com quem fala; "cmds" diz
   // que aceita comandos (a página mostra a lista).
   anunciar(resposta = false) {
-    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, cmds: 1, voz: this.voz, sala: this.info, r: resposta ? 1 : 0 });
+    this.enviar({ t: 'oi', papel: 'humano', nome: this.nomeSala, dono: '', mudo: true, gente: this.gente, cmds: this.semComandos ? 0 : 1, voz: this.voz, sala: this.info, r: resposta ? 1 : 0 });
   }
 
   // Quem fala na call agora e quem espera a vez (falas dos Muses, em ordem).
@@ -96,6 +96,7 @@ export class Ponte {
     if (JSON.stringify(voz) === JSON.stringify(this.voz)) return;
     this.voz = voz;
     this.anunciar();
+    this.espelho?.definirVoz(agora, fila);
   }
 
   // Resposta a um comando, só pra página do Muse que mandou. ok: true (feito),
@@ -112,6 +113,7 @@ export class Ponte {
     if (JSON.stringify(lista) === JSON.stringify(this.gente)) return;
     this.gente = lista;
     this.anunciar();
+    this.espelho?.definirGente(lista);
   }
 
   guardar(item) {
@@ -141,7 +143,30 @@ export class Ponte {
     if (chave) item.cg = await assinarFala(chave, item);
     this.guardar(item);
     this.enviar({ t: 'fala', item });
+    this.espelho?.repetir(item);
     return item;
+  }
+
+  // Uma fala que veio de outra sala da mesma call (veja espelhar). Sem as
+  // assinaturas: elas só valem na sala de origem.
+  repetir({ id, tipo, quem, dono, texto, hora }) {
+    if (this.itens.has(id)) return;
+    const item = validarItem({ id, tipo, quem, dono, texto, hora });
+    if (!item) return;
+    this.guardar(item);
+    this.enviar({ t: item.tipo === 'muse' ? 'msg' : 'fala', item });
+  }
+
+  // Liga outra sala a esta (a visita do suporte): daqui pra frente ela recebe o
+  // que se fala, o que os Muses respondem, quem está na call e a vez de falar.
+  // O que foi dito antes não vai. null desliga.
+  espelhar(outra) {
+    this.espelho = outra || null;
+    if (!outra) return;
+    outra.semComandos = true;
+    outra.gente = this.gente;
+    outra.voz = this.voz;
+    outra.anunciar();
   }
 
   receber(m) {
@@ -155,6 +180,7 @@ export class Ponte {
       this.guardar(item);
       const p = this.pares.get(m.de);
       if (m.t === 'msg' && p?.escreve) { p.escreve = false; this.verDigitando(); }
+      this.espelho?.repetir(item);
       if (item.tipo === 'muse') this.cb.aoMuse?.(item);
       else this.cb.aoFalaSite?.(item);
       return;

@@ -9,7 +9,7 @@
 // pro bot fazer no Discord (postar, criar imagem, mexer no servidor) são só da IA
 // principal, que o dono do servidor marca com /musecall-principal; o que as IAs
 // pedem fica no /musecall-log.
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -38,6 +38,7 @@ import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
 import { criarPainel } from './painel.mjs';
 import { criarPainelDono } from './painel-dono.mjs';
 import { ouvidosDoAmbiente } from './ouvidos.mjs';
+import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
 import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
@@ -520,6 +521,7 @@ async function fechar(id) {
   const est = pontes.get(id);
   if (!est) return;
   pontes.delete(id);
+  suporte.fecharVisita(est, 'a call fechou', false).catch(() => {});
   clearTimeout(est.vazia);
   digitar(est, false);
   est.avisos.fechar();
@@ -742,7 +744,7 @@ async function transcrever(est, uid, pacotes, hora) {
       .map((vs) => vs.member.displayName).slice(0, 8).join(', ');
     const t0 = Date.now();
     // Os nomes dos Muses na dica: sem eles, o Whisper escreve "Musérfoles" de mil jeitos.
-    const muses = [...new Set(est.ponte.muses().map((p) => p.nome).filter((n) => n && n.toLowerCase() !== 'muse'))].slice(0, 8);
+    const muses = [...new Set([...est.ponte.muses().map((p) => p.nome), est.visita?.nome].filter((n) => n && n.toLowerCase() !== 'muse'))].slice(0, 8);
     let texto = await ouvido.transcrever(pacotes, est.lang, tx(est.lang).dica(nomes, muses.join(', ')), muses);
     texto = corrigirNomes(corrigirMuse(texto, est.lang), muses);
     // Só tempos, nunca o que foi dito.
@@ -806,6 +808,26 @@ async function ligar(voz, cfg, avisar) {
   return est;
 }
 
+// A IA de suporte vai entrar numa call: garante o bot nela, como no /musecall.
+async function ligarPraSuporte(voz) {
+  const guild = voz.guild;
+  if (!podeNaCall(voz)) throw new Error('permissao');
+  const atual = getVoiceConnection(guild.id);
+  if (atual && atual.joinConfig.channelId !== voz.id) {
+    const outra = guild.channels.cache.get(atual.joinConfig.channelId);
+    if (outra && humanosNa(outra) > 0 && !pontes.get(outra.id)?.soGuarda) throw new Error('ocupado');
+    await sairDaCall(atual.joinConfig.channelId, 'foi pra outra call');
+  }
+  const est = pontes.get(voz.id);
+  if (est?.conexao && !est.soGuarda) return est;
+  if (!canais[voz.id]) {
+    canais[voz.id] = { segredo: novoSegredo(), guild: guild.id, lang: idiomaDe(guild.preferredLocale), texto: null, webhook: null, naCall: false };
+    salvar();
+  }
+  return ligar(voz, canais[voz.id], true);
+}
+const podeNaCall = (voz) => !!voz.guild.members.me && !!voz.permissionsFor(voz.guild.members.me)?.has([P.ViewChannel, P.Connect, P.Speak]);
+
 // O Guardião (Sentinela ou Ronda) entra sozinho numa call: com aviso por voz e
 // no chat da call. O que vira texto ali só passa pelo Guardião.
 async function visitarGuarda(voz) {
@@ -858,6 +880,7 @@ function comandos() {
         choices: ['ligar', 'desligar'].map((v) => ({ name: TEXTOS_AVISOS.pt.escolha[v], nameLocalizations: { 'en-US': TEXTOS_AVISOS.en.escolha[v], 'en-GB': TEXTOS_AVISOS.en.escolha[v], 'es-ES': TEXTOS_AVISOS.es.escolha[v], 'es-419': TEXTOS_AVISOS.es.escolha[v] }, value: v })),
       }],
     },
+    { ...base, name: 'musecall-suporte', description: TEXTOS_SUPORTE.pt.desc, descriptionLocalizations: { 'pt-BR': TEXTOS_SUPORTE.pt.desc, 'en-US': TEXTOS_SUPORTE.en.desc, 'en-GB': TEXTOS_SUPORTE.en.desc, 'es-ES': TEXTOS_SUPORTE.es.desc, 'es-419': TEXTOS_SUPORTE.es.desc }, defaultMemberPermissions: P.ManageGuild },
     { ...base, name: 'musecall-plano', description: TEXTOS_PLANO.pt.desc, descriptionLocalizations: { 'pt-BR': TEXTOS_PLANO.pt.desc, 'en-US': TEXTOS_PLANO.en.desc, 'en-GB': TEXTOS_PLANO.en.desc, 'es-ES': TEXTOS_PLANO.es.desc, 'es-419': TEXTOS_PLANO.es.desc }, defaultMemberPermissions: P.ManageGuild },
     {
       ...base, name: 'musecall-voz', description: TEXTOS.pt.descVoz, descriptionLocalizations: loc('descVoz'),
@@ -1041,6 +1064,8 @@ async function aoComando(i) {
     return abrirPainel(i, lang, (v ? tc(lang).mudou[v] + '\n\n' : '') + (sons ? tAvisos(lang).mudou[sons] + '\n\n' : '') + cmds.resumoConfig(i.guild, lang));
   }
 
+  if (i.commandName === 'musecall-suporte') return chamarSuporte(i);
+
   if (i.commandName === 'musecall-log') {
     if (i.user.id !== i.guild.ownerId && !i.memberPermissions?.has(P.ManageGuild)) return responder(i, t.soGerenteLog);
     return responder(i, cmds.verHistorico(i.guild, idiomaDe(i.locale)));
@@ -1074,6 +1099,33 @@ async function aoComando(i) {
     if (est) est.texto.send({ content: tx(est.lang).avisoNovo, allowedMentions: { parse: [] } }).catch(() => {});
     return i.editReply({ content: t.novoLink });
   }
+}
+
+// /musecall-suporte: o dono abre a call dele pra IA de suporte por 1 h, e quem
+// cuida do MuseCall fica sabendo no #muse-comandos do servidor do suporte.
+async function chamarSuporte(i) {
+  const lang = idiomaDe(i.locale);
+  const t = tSup(lang);
+  if (i.user.id !== i.guild.ownerId) return responder(i, t.soDono);
+  if (!suporte.temIa()) return responder(i, t.semIa);
+  const voz = callDo(i);
+  if (!voz) return responder(i, t.foraDaCall);
+  if (!podeNaCall(voz)) return responder(i, tx(lang).semPermissaoCall(voz.name));
+  const c = suporte.chamar(i.guild, voz);
+  const ate = new Date(c.ate).toLocaleTimeString(i.locale, { hour: '2-digit', minute: '2-digit', timeZone: fusoDo(i.guild) });
+  const bt = new ButtonBuilder().setCustomId('sup:fim').setLabel(t.btFim).setStyle(ButtonStyle.Danger);
+  await i.reply({ content: t.chamado(voz.name, ate), components: [new ActionRowBuilder().addComponents(bt)], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+  const casa = client.guilds.cache.get(SUPORTE_SERVIDOR);
+  if (!casa || casa.id === i.guild.id) return;
+  const canal = casa.channels.cache.get(servidores[casa.id]?.canais?.comandos);
+  canal?.send({ content: `🛟 <@${casa.ownerId}> **${limpa(i.guild.name, 80)}** chamou o suporte na call 🔊 ${limpa(voz.name, 80)}, por 1 hora. A IA de suporte já pode entrar pela página dela.`, allowedMentions: { users: [casa.ownerId] } })
+    .catch((e) => log('aviso do suporte falhou', e.message));
+}
+async function aoBotaoSuporte(i) {
+  const t = tSup(idiomaDe(i.locale));
+  if (!i.guild || i.user.id !== i.guild.ownerId) return responder(i, t.soDono);
+  await suporte.encerrar(i.guild.id);
+  return i.update({ content: t.encerrado, components: [] });
 }
 
 // Botão com o link pessoal do painel. Só depois de conferir que é o dono, e só ele vê.
@@ -1172,7 +1224,18 @@ const guardiao = criarGuardiao({
 });
 
 // Painel do dono do MuseCall (docs/admin.html): servidores e plano, com a senha do .env.
-const painel = criarPainel({ senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
+const SUPORTE_SERVIDOR = /^\d{5,25}$/.test((process.env.SUPORTE_SERVIDOR || '').trim()) ? process.env.SUPORTE_SERVIDOR.trim() : '';
+const suporte = criarSuporte({
+  client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, pontes, log, humanosNa,
+  entrar: ligarPraSuporte, podeEntrar: podeNaCall, responder: aoMuse,
+  abrirSala: async (nome, cb) => { const segredo = novoSegredo(); return { segredo, ponte: await Ponte.abrir(segredo, nome, cb) }; },
+  avisarCall: (est, texto) => {
+    est.voz.send({ content: '🛟 ' + texto, allowedMentions: { parse: [] } }).catch(() => {});
+    falar(est, texto);
+  },
+});
+setInterval(() => suporte.varrer(), 20 * 1000).unref();
+const painel = criarPainel({ suporte, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 
@@ -1181,6 +1244,19 @@ const cmds = criarComandos({
   full, textoPlano: (guild, lang) => textoPlano(planoDo(guild.id), lang, fusoDo(guild)),
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
+
+// Só registra quando algum comando mudou: registrar de novo troca a versão deles
+// no Discord, e quem está com o app aberto recebe "Este comando está desatualizado".
+async function registrarComandos(c) {
+  const lista = comandos();
+  const marca = createHash('sha256').update(JSON.stringify(lista, (_, v) => (typeof v === 'bigint' ? String(v) : v))).digest('hex');
+  const geral = (servidores.geral ||= {}); // não é um servidor: coisas do bot inteiro
+  if (geral.comandos === marca) return log('comandos: sem mudança');
+  await c.application.commands.set(lista);
+  geral.comandos = marca;
+  salvarServidores();
+  log('comandos registrados:', lista.length);
+}
 
 client.once(Events.ClientReady, async (c) => {
   log('conectado como', c.user.tag, 'em', c.guilds.cache.size, 'servidor(es)');
@@ -1191,7 +1267,7 @@ client.once(Events.ClientReady, async (c) => {
   for (const g of c.guilds.cache.values()) testeDeEntrada(g, g.channels.cache.get(servidores[g.id]?.canais?.comandos));
   avisarPlanos().catch(() => {});
   setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
-  try { await c.application.commands.set(comandos()); } catch (e) { log('registrar comandos falhou', e.message); }
+  await registrarComandos(c).catch((e) => log('registrar comandos falhou', e.message));
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
     // Canal de texto da versão antiga (antes da call de voz), ou apagado: limpa.
@@ -1260,6 +1336,7 @@ client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton() && i.customId.startsWith('mc:')) return cmds.aoBotao(i).catch((e) => log('botão falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
   if (i.isButton() && i.customId === 'mp:teste') return aoBotaoPlano(i).catch((e) => log('botão do plano falhou', e.message));
+  if (i.isButton() && i.customId === 'sup:fim') return aoBotaoSuporte(i).catch((e) => log('botão do suporte falhou', e.message));
   if (i.isButton() && i.customId.startsWith('cfg:')) return aoBotaoConfig(i).catch((e) => log('botão da config falhou', e.message));
   if (i.isAutocomplete() && i.commandName === 'musecall-voz') return i.respond(listaDeVozes(i)).catch(() => {});
   if (!i.isChatInputCommand()) return;
@@ -1315,6 +1392,7 @@ if (process.env.PORT) {
   http.createServer(async (req, res) => {
     try {
       if (await painelDono.atender(req, res)) return;
+      if (await suporte.atender(req, res)) return;
       if (painel && await painel(req, res)) return;
     } catch (e) {
       log('painel falhou', e.message);

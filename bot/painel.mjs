@@ -12,7 +12,7 @@ const ERROS_MAX = 5;
 const ESPERA = 15 * 60 * 1000;
 const hash = (s) => createHash('sha256').update(String(s)).digest();
 
-export function criarPainel({ senha, client, servidores, salvarServidores, planoDo, parceirosEnv = new Set(), pontes = new Map(), log = () => {}, origensExtra = [] }) {
+export function criarPainel({ suporte = null, senha, client, servidores, salvarServidores, planoDo, parceirosEnv = new Set(), pontes = new Map(), log = () => {}, origensExtra = [] }) {
   if (!senha || String(senha).length < 20) return null; // senha curta: painel desligado
   const alvo = hash(senha);
   const origens = new Set([...ORIGENS, ...origensExtra]);
@@ -104,7 +104,14 @@ export function criarPainel({ senha, client, servidores, salvarServidores, plano
     const e = entrou(req);
     if (e === 'travado') { responder(res, 429, { erro: 'Muitas senhas erradas. Espere 15 minutos.' }); return true; }
     if (e !== 'ok') { responder(res, 401, { erro: 'Senha errada.' }); return true; }
-    if (req.method === 'GET' && url.pathname === '/painel/servidores') { responder(res, 200, { servidores: lista() }); return true; }
+    if (req.method === 'GET' && url.pathname === '/painel/servidores') { responder(res, 200, { servidores: lista(), suporte: suporte?.resumo() || null }); return true; }
+    if (req.method === 'POST' && url.pathname === '/painel/suporte' && suporte) {
+      let corpo;
+      try { corpo = await lerCorpo(req); } catch { responder(res, 400, { erro: 'Pedido inválido.' }); return true; }
+      const r = corpo.acao === 'gerar' ? await suporte.gerar(corpo.nome) : corpo.acao === 'cortar' ? await suporte.cortar() : { erro: 'Ação desconhecida.' };
+      responder(res, r.erro ? 400 : 200, r);
+      return true;
+    }
     if (req.method === 'POST' && url.pathname === '/painel/plano') {
       let corpo;
       try { corpo = await lerCorpo(req); } catch { responder(res, 400, { erro: 'Pedido inválido.' }); return true; }
