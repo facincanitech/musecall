@@ -49,7 +49,9 @@ export class Ponte {
   // nomeSala: "#geral (Discord)". cb: aoMuse(item) quando um Muse responde,
   // aoFalaSite(item) quando alguém fala pela página como pessoa, aoDigitando(sim)
   // quando algum Muse começa/para de escrever, aoEntrou(p)/aoSaiu(p), aoRede(n),
-  // aoComando(cmd, de) quando um Muse manda um comando pro Discord.
+  // aoComando(cmd, de) quando um Muse manda um comando pro Discord,
+  // aoCaptou(par, id) quando uma fala chega na página do Muse como "pra você", e
+  // aoEscreve(par) quando ele começa a escrever.
   static async abrir(segredo, nomeSala, cb = {}, canais) {
     const p = new Ponte();
     p.nomeSala = limpa(nomeSala, 40) || 'Discord';
@@ -167,15 +169,21 @@ export class Ponte {
   }
 
   conhecer(m) {
-    const novo = !this.pares.has(m.de);
+    const antes = this.pares.get(m.de);
+    const novo = !antes;
     const papel = m.papel === 'muse' ? 'muse' : 'humano';
     const par = { papel, nome: limpa(m.nome, 40) || '?', dono: papel === 'muse' ? limpa(m.dono, 40) : '', escreve: papel === 'muse' && !!m.escreve, visto: Date.now() };
+    // Falas que a página marcou como pra ele e ainda sem resposta (até 3).
+    par.pede = papel === 'muse' && Array.isArray(m.pede) ? m.pede.filter((x) => typeof x === 'string' && this.itens.get(x)?.tipo === 'humano').slice(-3) : [];
     this.pares.set(m.de, par);
     if (novo) {
       if (!m.r) this.anunciar(true); // pra quem chegou saber do canal já
       // O bot é quem tem a conversa do canal: manda o histórico na hora.
       if (this.itens.size) this.enviar({ t: 'hist', para: m.de, itens: this.historico() });
       this.cb.aoEntrou?.(par);
+    } else {
+      for (const id of par.pede) if (!antes.pede.includes(id)) this.cb.aoCaptou?.(par, id);
+      if (par.escreve && !antes.escreve) this.cb.aoEscreve?.(par);
     }
     this.verDigitando();
   }

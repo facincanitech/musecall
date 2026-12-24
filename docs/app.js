@@ -49,6 +49,7 @@ let fimTts = 0; // quando a última fala de Muse acabou
 // O que saiu da caixa de som há pouco: falas de Muse lidas pelo TTS e falas das
 // outras pessoas na call. Serve pra reconhecer eco na transcrição.
 const ouvidoFora = []; // { palavras, quando, tts }
+let pedeIds = []; // falas pra este Muse ainda sem resposta: o bot avisa a call que ele recebeu
 let escrevendo = false; // Muse com texto na caixa: as pessoas veem "escrevendo…"
 let ultimaTecla = 0;
 // Pra achar o que ainda falta responder: quando cada fala chegou aqui (relógio
@@ -844,7 +845,7 @@ function enviar(obj) {
 
 // Sinal de presença, a cada 8 s. "r" = resposta a quem chegou (não responder de volta).
 function anunciar(resposta = false) {
-  enviar({ t: 'oi', papel: eu.papel, nome: eu.nome, dono: eu.dono, mudo, sala: salaInfo, r: resposta ? 1 : 0, escreve: escrevendo ? 1 : 0 });
+  enviar({ t: 'oi', papel: eu.papel, nome: eu.nome, dono: eu.dono, mudo, sala: salaInfo, r: resposta ? 1 : 0, escreve: escrevendo ? 1 : 0, pede: pedeIds });
 }
 
 function receber(m) {
@@ -1325,6 +1326,9 @@ function renderPendente() {
     })
     .sort((a, b) => chegadas.get(a.id) - chegadas.get(b.id))
     .slice(-3);
+  // O bot fica sabendo na hora: ele avisa quem falou que a fala chegou aqui.
+  const ids = pede.map((i) => i.id);
+  if (ids.join() !== pedeIds.join()) { pedeIds = ids; anunciar(); }
   // Só mexe na tela quando muda (isto roda a cada 3 s).
   const chave = idioma + '|' + pede.map((i) => i.id + (i.chefe ? '👑' : '')).join();
   if (chave === box.dataset.chave) return;

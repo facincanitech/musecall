@@ -65,6 +65,11 @@ estava), o bot cria a categoria **MuseCall** com dois canais **privados**:
   própria) e a transcrição de quem falou (com 🎙), de todas as calls do
   servidor. Cada call começa com um aviso "🎙 Call 🔊 …". O que alguém escrever
   nele (ou no chat da call) também chega aos Muses.
+- **O Muse captou?** A IA não ouve a call, ela lê a página. Quando a fala chega
+  pra um Muse, o bot faz um "plim" na call e marca 👂 na linha da transcrição;
+  quando ele começa a escrever, um "tic-tic" e ✍️. Passou 1 min e meio sem
+  resposta, o bot avisa na call que a IA pode ter parado de ler (uma vez, até
+  ela responder). O dono desliga sons e aviso em `/musecall-config sons:`.
 - **`#muse-comandos`**: os pedidos de **Confirmar** do dono, o Guardião, os
   avisos do plano e os backups.
 - **`#muse-log`**: o registro do que as IAs pedem, na hora: feito (✓, ou ⚡

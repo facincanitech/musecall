@@ -33,6 +33,7 @@ import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './v
 import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
 import { criarGuardiao } from './guardiao-discord.mjs';
 import { AUTONOMIAS, TEXTOS_CONFIG, tc } from './config.mjs';
+import { TEXTOS_AVISOS, criarAvisos, tAvisos } from './avisos.mjs';
 import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
 import { criarPainel } from './painel.mjs';
 import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
@@ -324,7 +325,7 @@ async function criarCanaisDoServidor(guild) {
   // Só dá pra pôr nas permissões o que o próprio bot tem.
   const privado = [
     { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: [P.ViewChannel] },
-    { id: eu.id, type: OverwriteType.Member, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.ManageWebhooks, P.AttachFiles, P.EmbedLinks, P.ManageMessages].filter((x) => eu.permissions.has(x)) },
+    { id: eu.id, type: OverwriteType.Member, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.ManageWebhooks, P.AttachFiles, P.EmbedLinks, P.ManageMessages, P.AddReactions].filter((x) => eu.permissions.has(x)) },
   ];
   try {
     let cat = await existe(c.categoria);
@@ -411,17 +412,30 @@ async function webhookDe(canal, cfg) {
   }
 }
 
+// Devolve a mensagem postada (pra marcar 👂 e ✍️ nela), ou null.
 async function escrever(est, nome, texto, imagem) {
   const content = texto.slice(0, 2000);
   if (est.webhook) {
     try {
       // allowedMentions vazio: ninguém consegue marcar @everyone nem pessoas por aqui.
-      await est.webhook.send({ content, username: nomeWebhook(nome), avatarURL: imagem, allowedMentions: { parse: [] } });
-      return;
+      return await est.webhook.send({ content, username: nomeWebhook(nome), avatarURL: imagem, allowedMentions: { parse: [] } });
     } catch (e) { log('webhook falhou', est.texto.id, e.message); }
   }
-  await est.texto.send({ content: `**${nome}:** ${content}`.slice(0, 2000), allowedMentions: { parse: [] } })
-    .catch((e) => log('escrever no canal falhou', est.texto.id, e.message));
+  return est.texto.send({ content: `**${nome}:** ${content}`.slice(0, 2000), allowedMentions: { parse: [] } })
+    .catch((e) => { log('escrever no canal falhou', est.texto.id, e.message); return null; });
+}
+
+// Liga a fala (id na sala) à mensagem dela no Discord.
+function ligarLinha(est, fala, msg, canal = est.texto) {
+  Promise.all([fala, msg]).then(([item, m]) => { if (item && m?.id) est.avisos.lembrar(item.id, { canal, id: m.id }); })
+    .catch((e) => log('ligar a linha falhou', e.message));
+}
+
+// Som curto na call, só com o bot calado e sem nada na fila.
+function tocarSom(est, som) {
+  if (est.tocando || est.fila.length || !est.conexao || est.player?.state.status !== AudioPlayerStatus.Idle) return false;
+  est.player.play(createAudioResource(Readable.from([som]), { inputType: StreamType.Arbitrary }));
+  return true;
 }
 
 // "MuseCall Bot está digitando…" no canal dos Muses enquanto algum Muse escreve.
@@ -446,16 +460,37 @@ async function abrir(voz, cfg) {
     vozDe: new Map(), // Muse -> id da voz nesta call
     museDe: new Map(), // id do Discord do dono -> nome do Muse dele (pro teste de voz)
   };
+  est.avisos = criarAvisos({
+    ligado: () => servidores[voz.guild.id]?.sons !== false,
+    tocar: (som) => tocarSom(est, som),
+    reagir: ({ canal, id }, emoji) => canal.messages.react(id, emoji).catch((e) => {
+      if (!est.semReagir) log('marcar a linha falhou', voz.id, e.message); // sem a permissão, uma vez só no diário
+      est.semReagir = true;
+    }),
+    parado: (p) => {
+      log('Muse sem responder |', p.nome, 'de', p.dono, '| call', voz.id);
+      const texto = tAvisos(est.lang).parado(p.nome, p.dono);
+      est.texto.send({ content: '⏳ ' + texto, allowedMentions: { parse: [] } }).catch(() => {});
+      falar(est, texto);
+    },
+  });
   est.ponte = await Ponte.abrir(cfg.segredo, '🔊 ' + voz.name + ' (Discord)', {
     aoMuse: (item) => aoMuse(est, item),
     aoDigitando: (sim) => digitar(est, sim),
-    aoComando: (cmd, de) => cmds.aoComandoMuse(est, cmd, de).catch((e) => {
-      log('comando de Muse falhou', e.stack || e.message);
-      est.ponte.responder(de, String(cmd.id || ''), false, ta(est.lang).postarFalhou(e.message));
-    }),
+    aoCaptou: (p, id) => est.avisos.captou(p, id),
+    aoEscreve: (p) => est.avisos.escreve(p),
+    aoComando: (cmd, de) => {
+      const p = est.ponte.pares.get(de);
+      if (p) est.avisos.ativo(p.nome, p.dono);
+      return cmds.aoComandoMuse(est, cmd, de).catch((e) => {
+        log('comando de Muse falhou', e.stack || e.message);
+        est.ponte.responder(de, String(cmd.id || ''), false, ta(est.lang).postarFalhou(e.message));
+      });
+    },
     // Quem entra e sai fica no diário; das IAs, com o nome e o dono (de gente, só o papel).
     aoEntrou: (p) => { log('entrou na sala', voz.id, p.papel, p.papel === 'muse' ? `| ${p.nome} de ${p.dono}` : ''); atualizarStatus(); },
     aoSaiu: (p) => {
+      est.avisos.ativo(p.nome, p.dono);
       log('saiu da sala', voz.id, p.papel, p.papel === 'muse' ? `| ${p.nome} de ${p.dono}` : '');
       atualizarStatus();
     },
@@ -473,6 +508,7 @@ async function fechar(id) {
   pontes.delete(id);
   clearTimeout(est.vazia);
   digitar(est, false);
+  est.avisos.fechar();
   for (const f of est.ouvindo.values()) f.destroy();
   est.ouvindo.clear();
   est.fila = [];
@@ -488,6 +524,7 @@ async function fechar(id) {
 function aoMuse(est, item) {
   const t = tx(est.lang);
   const rotulo = rotuloMuse(item.quem, item.dono, est.lang);
+  est.avisos.ativo(item.quem, item.dono);
   // Verificador de demora: quanto o Muse levou desde a última fala de gente
   // (já transcrita) que chegou pra ele. Só o tempo, nunca o que foi dito.
   if (est.ultimaFala) log('Muse respondeu |', rotulo, '|', ((Date.now() - est.ultimaFala.hora) / 1000).toFixed(1), 's depois da última fala (' + est.ultimaFala.de + ')');
@@ -699,11 +736,11 @@ async function transcrever(est, uid, pacotes, hora) {
     if (texto && pontes.get(est.voz.id) === est) guardiao.ouvir(est, membro, texto).catch((e) => log('guardião falhou', e.message));
     // Visita do Guardião: o texto só serve pra ele (não vai pra sala nem pro canal).
     if (texto && pontes.get(est.voz.id) === est && !est.soGuarda) {
-      est.ponte.falaDiscord(nome, texto, hora, uid === guild.ownerId);
+      const fala = est.ponte.falaDiscord(nome, texto, hora, uid === guild.ownerId);
       est.ultimaFala = { hora: Date.now(), de: 'voz' };
       if (uid === guild.ownerId) est.falaDono = Date.now();
       cmds.anotar(est, nome, texto);
-      escrever(est, nome + ' 🎙', texto, membro?.displayAvatarURL({ extension: 'png', size: 128 }));
+      ligarLinha(est, fala, escrever(est, nome + ' 🎙', texto, membro?.displayAvatarURL({ extension: 'png', size: 128 })));
     }
   } catch (e) {
     log('transcrever falhou', e.message);
@@ -801,6 +838,9 @@ function comandos() {
       options: [{
         type: ApplicationCommandOptionType.String, name: 'autonomia', nameLocalizations: nomes('autonomy', 'autonomia'), description: TEXTOS_CONFIG.pt.opAutonomia, descriptionLocalizations: locC('opAutonomia'), required: false,
         choices: AUTONOMIAS.map((v) => ({ name: TEXTOS_CONFIG.pt.escolha[v], nameLocalizations: { 'en-US': TEXTOS_CONFIG.en.escolha[v], 'en-GB': TEXTOS_CONFIG.en.escolha[v], 'es-ES': TEXTOS_CONFIG.es.escolha[v], 'es-419': TEXTOS_CONFIG.es.escolha[v] }, value: v })),
+      }, {
+        type: ApplicationCommandOptionType.String, name: 'sons', nameLocalizations: nomes('sounds', 'sonidos'), description: TEXTOS_AVISOS.pt.opSons, descriptionLocalizations: { 'pt-BR': TEXTOS_AVISOS.pt.opSons, 'en-US': TEXTOS_AVISOS.en.opSons, 'en-GB': TEXTOS_AVISOS.en.opSons, 'es-ES': TEXTOS_AVISOS.es.opSons, 'es-419': TEXTOS_AVISOS.es.opSons }, required: false,
+        choices: ['ligar', 'desligar'].map((v) => ({ name: TEXTOS_AVISOS.pt.escolha[v], nameLocalizations: { 'en-US': TEXTOS_AVISOS.en.escolha[v], 'en-GB': TEXTOS_AVISOS.en.escolha[v], 'es-ES': TEXTOS_AVISOS.es.escolha[v], 'es-419': TEXTOS_AVISOS.es.escolha[v] }, value: v })),
       }],
     },
     { ...base, name: 'musecall-plano', description: TEXTOS_PLANO.pt.desc, descriptionLocalizations: { 'pt-BR': TEXTOS_PLANO.pt.desc, 'en-US': TEXTOS_PLANO.en.desc, 'en-GB': TEXTOS_PLANO.en.desc, 'es-ES': TEXTOS_PLANO.es.desc, 'es-419': TEXTOS_PLANO.es.desc }, defaultMemberPermissions: P.ManageGuild },
@@ -981,7 +1021,9 @@ async function aoComando(i) {
     if (i.user.id !== i.guild.ownerId) return responder(i, tc(lang).soDono);
     const v = i.options.getString('autonomia');
     if (AUTONOMIAS.includes(v)) cmds.mudarAutonomia(i.guild.id, v);
-    return responder(i, (v ? tc(lang).mudou[v] + '\n\n' : '') + cmds.resumoConfig(i.guild, lang));
+    const sons = i.options.getString('sons');
+    if (sons) { (servidores[i.guild.id] ||= {}).sons = sons === 'ligar'; salvarServidores(); }
+    return responder(i, (v ? tc(lang).mudou[v] + '\n\n' : '') + (sons ? tAvisos(lang).mudou[sons] + '\n\n' : '') + cmds.resumoConfig(i.guild, lang));
   }
 
   if (i.commandName === 'musecall-log') {
@@ -1197,7 +1239,7 @@ client.on(Events.MessageCreate, (m) => {
       // O chat da call também passa pelo Guardião (o canal dos Muses, não).
       if (est.voz.id === m.channelId) guardiao.ouvir(est, m.member, textoDe(m)).catch((e) => log('guardião falhou', e.message));
       if (est.soGuarda) continue; // visita do Guardião: a conversa não vai pra sala
-      est.ponte.falaDiscord(quemDe(m), textoDe(m), m.createdTimestamp, m.author.id === m.guild?.ownerId);
+      ligarLinha(est, est.ponte.falaDiscord(quemDe(m), textoDe(m), m.createdTimestamp, m.author.id === m.guild?.ownerId), m, m.channel);
       est.ultimaFala = { hora: Date.now(), de: 'texto' };
       if (m.author.id === m.guild?.ownerId) est.falaDono = Date.now();
       cmds.anotar(est, quemDe(m), textoDe(m));
