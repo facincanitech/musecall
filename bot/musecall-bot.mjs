@@ -16,7 +16,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import {
-  ActivityType, ApplicationCommandOptionType, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType, MessageFlags, MessageType,
+  ActionRowBuilder, ActivityType, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType, MessageFlags, MessageType,
   OverwriteType, PermissionFlagsBits as P, WebhookClient,
 } from 'discord.js';
 import {
@@ -27,12 +27,14 @@ import { assinarMsg, chavePessoal, novoSegredo } from '../docs/sala.js';
 import { corrigirMuse, corrigirNomes } from '../docs/voz.js';
 import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 import { abrirArmazem } from './armazem.mjs';
-import { NINGUEM, normNome, ta } from './acoes.mjs';
+import { NINGUEM, fusoPadrao, normNome, ta } from './acoes.mjs';
 import { criarComandos } from './comandos.mjs';
 import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
 import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
 import { criarGuardiao } from './guardiao-discord.mjs';
 import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
+import { criarPainel } from './painel.mjs';
+import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -90,6 +92,14 @@ try {
   process.exit(1);
 }
 const salvarServidores = () => armazemServ.salvar(servidores);
+
+// ---------- Plano (Grátis ou Full) ----------
+// Servidor parceiro tem o Full sem pagar (PARCEIROS no .env, ids separados por vírgula).
+const PARCEIROS = lerParceiros(process.env.PARCEIROS);
+log('servidores parceiros (Full):', PARCEIROS.size);
+const planoDo = (gid) => planoDe(servidores[gid], gid, PARCEIROS);
+const full = (gid) => temFull(planoDo(gid));
+const fusoDo = (guild) => servidores[guild.id]?.fuso || fusoPadrao(guild.preferredLocale);
 
 const ouvido = criarOuvido({ conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN, log });
 if (!ouvido) log('sem CLOUDFLARE_ACCOUNT_ID/CLOUDFLARE_API_TOKEN: o bot fala na call, mas não transcreve');
@@ -755,6 +765,7 @@ function comandos() {
       options: [{ type: ApplicationCommandOptionType.String, name: 'ia', description: TEXTOS.pt.opcaoIa, descriptionLocalizations: loc('opcaoIa'), required: false, maxLength: 40 }],
     },
     { ...base, name: 'musecall-log', description: TEXTOS.pt.descLog, descriptionLocalizations: loc('descLog'), defaultMemberPermissions: P.ManageGuild },
+    { ...base, name: 'musecall-plano', description: TEXTOS_PLANO.pt.desc, descriptionLocalizations: { 'pt-BR': TEXTOS_PLANO.pt.desc, 'en-US': TEXTOS_PLANO.en.desc, 'en-GB': TEXTOS_PLANO.en.desc, 'es-ES': TEXTOS_PLANO.es.desc, 'es-419': TEXTOS_PLANO.es.desc }, defaultMemberPermissions: P.ManageGuild },
     {
       ...base, name: 'musecall-voz', description: TEXTOS.pt.descVoz, descriptionLocalizations: loc('descVoz'),
       options: [{ type: ApplicationCommandOptionType.String, name: 'voz', nameLocalizations: { 'en-US': 'voice', 'en-GB': 'voice', 'es-ES': 'voz', 'es-419': 'voz' }, description: TEXTOS.pt.opcaoVoz, descriptionLocalizations: loc('opcaoVoz'), required: true, autocomplete: true, maxLength: 40 }],
@@ -875,6 +886,8 @@ async function aoComando(i) {
     await i.followUp({ content: t.tokenPrincipal(ia, token.match(/.{4}/g).join('-')), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     // Todo mundo vê qual IA tem a flag (o link só o dono vê).
     est.texto.send({ content: tx(est.lang).avisoPrincipal(ia, quemDe(i)), allowedMentions: { parse: [] } }).catch(() => {});
+    // No Grátis a principal só conversa: o dono fica sabendo na hora.
+    if (!full(i.guild.id)) await i.followUp({ content: tp(idiomaDe(i.locale)).principalGratis, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     return;
   }
 
@@ -895,6 +908,10 @@ async function aoComando(i) {
     if (i.user.id !== i.guild.ownerId) return responder(i, tg(lang).soDono);
     const mud = { ligado: i.options.getBoolean('ligado'), modo: i.options.getString('modo'), nivel: i.options.getString('nivel'), registro: i.options.getString('registro') };
     return responder(i, guardiao.configurarDono(i.guild.id, mud, lang));
+  }
+
+  if (i.commandName === 'musecall-plano') {
+    return i.reply({ ...respostaPlano(i.guild, idiomaDe(i.locale)), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   }
 
   if (i.commandName === 'musecall-log') {
@@ -929,6 +946,42 @@ async function aoComando(i) {
     const est = pontes.get(voz.id);
     if (est) est.texto.send({ content: tx(est.lang).avisoNovo, allowedMentions: { parse: [] } }).catch(() => {});
     return i.editReply({ content: t.novoLink });
+  }
+}
+
+// O plano do servidor, com o botão do teste de 7 dias quando ele ainda não foi usado.
+function respostaPlano(guild, lang) {
+  const pl = planoDo(guild.id);
+  const botao = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('mp:teste').setLabel(tp(lang).btTeste).setStyle(ButtonStyle.Success));
+  return { content: textoPlano(pl, lang, fusoDo(guild)), components: pl.tipo === 'gratis' && !pl.testeUsado ? [botao] : [] };
+}
+
+// Botão "Começar teste de 7 dias": só o dono do servidor, uma vez por servidor.
+async function aoBotaoPlano(i) {
+  const lang = idiomaDe(i.locale);
+  const t = tp(lang);
+  if (i.user.id !== i.guild.ownerId) return i.reply({ content: t.soDonoTeste, flags: MessageFlags.Ephemeral });
+  const s = (servidores[i.guild.id] ||= {});
+  if (planoDo(i.guild.id).tipo !== 'gratis' || !comecarTeste(s)) return i.update(respostaPlano(i.guild, lang));
+  salvarServidores();
+  log('teste do Full começou | servidor', i.guild.id);
+  return i.update({ content: t.testeComecou(dataDoPlano(lang, fusoDo(i.guild), s.plano.teste.fim)), components: [] });
+}
+
+// Avisa o dono no #muse-comandos: falta 1 dia pro teste acabar, e quando acaba.
+async function avisarPlanos() {
+  for (const guild of client.guilds.cache.values()) {
+    const s = servidores[guild.id];
+    if (!s?.plano?.teste || PARCEIROS.has(guild.id)) continue;
+    const aviso = avisoDoTeste(s);
+    if (!aviso) continue;
+    salvarServidores();
+    const lang = idiomaDe(guild.preferredLocale);
+    const t = tp(lang);
+    const texto = aviso === 'umDia' ? t.avisoUmDia(dataDoPlano(lang, fusoDo(guild), s.plano.teste.fim)) : t.avisoAcabou + ' ' + t.assinar;
+    const canal = s.canais?.comandos && guild.channels.cache.get(s.canais.comandos);
+    log('aviso do teste |', aviso, '| servidor', guild.id, canal ? '' : '(sem #muse-comandos)');
+    canal?.send({ content: `<@${guild.ownerId}> ${texto}`, allowedMentions: { users: [guild.ownerId] } }).catch((e) => log('aviso do teste falhou', e.message));
   }
 }
 
@@ -969,12 +1022,17 @@ const client = new Client({
 });
 
 const guardiao = criarGuardiao({
-  client, log, servidores, salvarServidores, pontes, falar, ouvido, visitar: visitarGuarda, sairDaCall, humanosNa,
+  client, log, servidores, salvarServidores, pontes, falar, ouvido, visitar: visitarGuarda, sairDaCall, humanosNa, full,
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
 
+// Painel do dono do MuseCall (docs/admin.html): servidores e plano, com a senha do .env.
+const painel = criarPainel({ senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
+if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
+
 const cmds = criarComandos({
   client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse, trocarVoz, guardiao,
+  full, textoPlano: (guild, lang) => textoPlano(planoDo(guild.id), lang, fusoDo(guild)),
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
 
@@ -983,6 +1041,8 @@ client.once(Events.ClientReady, async (c) => {
   autoteste(log);
   cmds.vigiarLembretes();
   guardiao.comecar();
+  avisarPlanos().catch(() => {});
+  setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
   try { await c.application.commands.set(comandos()); } catch (e) { log('registrar comandos falhou', e.message); }
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
@@ -1014,6 +1074,7 @@ client.on(Events.GuildCreate, (g) => {
 client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton() && i.customId.startsWith('mc:')) return cmds.aoBotao(i).catch((e) => log('botão falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
+  if (i.isButton() && i.customId === 'mp:teste') return aoBotaoPlano(i).catch((e) => log('botão do plano falhou', e.message));
   if (i.isAutocomplete() && i.commandName === 'musecall-voz') return i.respond(listaDeVozes(i)).catch(() => {});
   if (!i.isChatInputCommand()) return;
   try {
@@ -1065,7 +1126,14 @@ client.on(Events.Error, (e) => log('erro do Discord', e.message));
 // E o grátis dorme com 15 min sem visita (a conexão com o Discord não conta),
 // então o bot visita a própria página a cada 10 min.
 if (process.env.PORT) {
-  http.createServer((req, res) => {
+  http.createServer(async (req, res) => {
+    try {
+      if (painel && await painel(req, res)) return;
+    } catch (e) {
+      log('painel falhou', e.message);
+      if (!res.headersSent) { res.writeHead(500); res.end(); }
+      return;
+    }
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify({ ok: true, pronto: client.isReady() }));
   // No PC só local (senão o firewall do Windows pergunta); no Render, aberta.

@@ -269,6 +269,7 @@ export const TEXTOS_GUARDIAO = {
     expulsou: 'expulsou do servidor',
     soDonoBotao: 'Só o dono do servidor decide isso.',
     soDonoTira: 'Quem pôs o Guardião nesta call foi o dono do servidor: só ele (ou quem gerencia o servidor) tira.',
+    paradoFull: '💎 Parado: o Guardião é do plano Full, e este servidor está no Grátis. Teste o Full 7 dias grátis com /musecall-plano.',
   },
   en: {
     cat: { ameaca: 'threat', crime: 'crime', crimeSexual: 'sex crime', menor: 'involves a minor', difamacao: 'defamation', dados: 'personal data', armas: 'weapons', odio: 'hate', autolesao: 'self-harm', sexual: 'sexual content' },
@@ -333,6 +334,7 @@ export const TEXTOS_GUARDIAO = {
     expulsou: 'kicked from the server',
     soDonoBotao: 'Only the server owner decides this.',
     soDonoTira: 'The server owner put the Guardian in this call: only they (or whoever manages the server) can remove it.',
+    paradoFull: '💎 Paused: the Guardian is part of the Full plan, and this server is on Free. Try Full free for 7 days with /musecall-plano.',
   },
   es: {
     cat: { ameaca: 'amenaza', crime: 'delito', crimeSexual: 'delito sexual', menor: 'involucra a un menor', difamacao: 'difamación', dados: 'datos personales', armas: 'armas', odio: 'odio/prejuicio', autolesao: 'autolesión', sexual: 'contenido sexual' },
@@ -397,6 +399,7 @@ export const TEXTOS_GUARDIAO = {
     expulsou: 'expulsado del servidor',
     soDonoBotao: 'Solo el dueño del servidor decide esto.',
     soDonoTira: 'Quien puso al Guardián en esta llamada fue el dueño del servidor: solo él (o quien administra el servidor) lo saca.',
+    paradoFull: '💎 En pausa: el Guardián es del plan Full, y este servidor está en el Gratis. Prueba el Full 7 días gratis con /musecall-plano.',
   },
 };
 

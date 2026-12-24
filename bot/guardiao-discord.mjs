@@ -26,7 +26,7 @@ const PAUSA = 30 * 60 * 1000; // tiraram o Guardião da call com /musecall-sair:
 
 export function criarGuardiao({
   client, log, servidores, salvarServidores, pontes, falar, ouvido, conta, token, vigia: vigiaPronto,
-  visitar = async () => {}, sairDaCall = async () => {}, humanosNa = () => 0,
+  visitar = async () => {}, sairDaCall = async () => {}, humanosNa = () => 0, full = () => true,
 }) {
   const vigia = vigiaPronto || criarVigia({ conta, token, log });
   const fichas = criarFichas();
@@ -38,7 +38,8 @@ export function criarGuardiao({
   const pausas = new Map(); // call -> até quando o Guardião não entra nela
 
   const cfgDe = (gid) => ({ ...configPadrao(), ...(servidores[gid]?.guardiao || {}) });
-  const ligadoEm = (gid) => { const g = cfgDe(gid); return g.ligado && !falta(g).length; };
+  // O Guardião é do plano Full: fora dele, a config fica guardada, mas ele não age.
+  const ligadoEm = (gid) => { const g = cfgDe(gid); return g.ligado && !falta(g).length && full(gid); };
   function guardar(gid, mud) {
     const s = (servidores[gid] ||= {});
     s.guardiao = { ...cfgDe(gid), ...mud };
@@ -298,8 +299,8 @@ export function criarGuardiao({
       const est = [...pontes.values()].find((e) => e.voz.guild.id === guild.id && e.conexao);
       const vigiando = est?.soGuarda;
       // Guardião desligado, em manual ou sem cota: sai das calls onde entrou sozinho.
-      if (!g.ligado || falta(g).length || g.modo === 'manual' || semCota()) {
-        if (vigiando) await sairDaCall(est.voz.id, 'guardião: ' + (semCota() ? 'sem cota de transcrição' : 'desligado'));
+      if (!g.ligado || falta(g).length || g.modo === 'manual' || semCota() || !full(guild.id)) {
+        if (vigiando) await sairDaCall(est.voz.id, 'guardião: ' + (semCota() ? 'sem cota de transcrição' : !full(guild.id) ? 'fora do plano Full' : 'desligado'));
         continue;
       }
       const r = rondas.get(guild.id) || { ultima: 0, visitadas: new Map() };
@@ -340,7 +341,7 @@ export function criarGuardiao({
     const g = cfgDe(gid);
     const hora = new Intl.DateTimeFormat('en-GB', { timeZone: servidores[gid]?.fuso || 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const lista = (recentes.get(gid) || []).map((x) => t.recente(hora.format(x.h), x.nome, x.cats, x.passo));
-    return t.status(g, falta(g), lista);
+    return t.status(g, falta(g), lista) + (g.ligado && !full(gid) ? '\n' + t.paradoFull : '');
   }
 
   // O dono mudou pelo /musecall-guardiao: { ligado, modo, nivel, registro } (o que veio).

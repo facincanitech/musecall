@@ -38,7 +38,7 @@ const MARCACOES = new Set(['marcada', 'tirada', 'ativada']); // no histórico: o
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
 
-export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, guardiao = null, porMinuto = 6 }) {
+export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 6 }) {
   const pintor = criarPintor({ conta, token, log });
   const redator = criarRedator({ conta, token, log });
   const vistos = new Set(); // comandos já feitos (a mesma mensagem chega por vários caminhos)
@@ -298,6 +298,9 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     if (!guardiao) return { ok: false, texto: ctx.a.semPintor };
     return guardiao.comando({ ...ctx, acharPessoa: (alvo) => acharPessoa(ctx, alvo) });
   };
+
+  // /plano: o plano do servidor (Grátis ou Full) e o que dá pra fazer. Livre.
+  FAZ.plano = async ({ guild, lang }) => ({ ok: true, texto: textoPlano(guild, lang) });
 
   FAZ.postar = async (ctx) => {
     const { args, a, dono, est, rotulo } = ctx;
@@ -766,7 +769,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
 
   // Call acabou de verdade (não é o bot reiniciando): posta a ata, se estiver ligada.
   async function fimDaCall(est) {
-    if (!est.cfg.ata || !redator) return;
+    if (!est.cfg.ata || !redator || !full(est.voz.guild.id)) return; // a ata é do plano Full
     const { texto, linhas } = transcricao(est);
     const pessoas = new Set((est.conversa || []).map((f) => f.quem));
     if (linhas < 6) return;
@@ -908,13 +911,15 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     // prende o token ao navegador dela; depois, só confere.
     if (c.nome === 'principal') {
       // Com o Guardião ainda sem config, a resposta já diz o que perguntar ao dono.
-      const dica = guardiao?.dica(guild.id, est.lang) || '';
+      const dica = full(guild.id) ? guardiao?.dica(guild.id, est.lang) || '' : a.dicaPlano;
       if (como === 'ativar' && await ativarPrincipal(guild, cmd)) return resp(true, a.principalAtivada(principalDe(guild).ia) + dica);
       if (como === 'ok') return resp(true, a.principalOk(principalDe(guild).ia) + dica); // a página confere a cada vez que abre: não enche o histórico
       auditar(est, rotulo, nome, 'recusado', porQue());
       return resp(false, porQue());
     }
     if (!LIVRES.has(c.nome) && como !== 'ok') return recusar(porQue());
+    // A IA moderadora (tudo fora os livres) é do plano Full.
+    if (!LIVRES.has(c.nome) && !full(guild.id)) return recusar(a.soFull);
     const ctx = {
       est, a, guild, dono, rotulo, cmd, de, nome: c.nome, args: c.args, lang: est.lang,
       motivo: `MuseCall: ${rotulo}, a pedido de ${dono.displayName}`.slice(0, 400),

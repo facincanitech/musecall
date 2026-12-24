@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>MuseCall · Painel</title>
+<style>
+  /* Painel do dono do MuseCall: servidores com o bot e o plano de cada um.
+     A senha fica só neste navegador; quem confere é o bot. */
+  :root{
+    --bg:#070812; --panel:#12132a; --panel2:#171936; --line:rgba(148,155,255,.16); --line2:rgba(148,155,255,.28);
+    --ink:#f2f3ff; --muted:#a7aad0; --faint:#6f729c; --blurple:#5865f2; --mint:#57f287; --pink:#eb459e; --amber:#ffb02e; --red:#ff5c5c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope",system-ui,sans-serif;font-size:15px;line-height:1.5}
+  main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:1.5rem;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 22px}
+  .caixa{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+  form{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  input{background:var(--panel2);border:1px solid var(--line2);border-radius:10px;color:var(--ink);padding:9px 12px;font:inherit;min-width:0}
+  input[type=password]{flex:1 1 260px}
+  input[type=number]{width:70px}
+  button{background:var(--blurple);color:#fff;border:0;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;min-height:2.25rem}
+  button.leve{background:var(--panel2);border:1px solid var(--line2);color:var(--ink)}
+  button.perigo{background:transparent;border:1px solid rgba(255,92,92,.5);color:#ffb3b3}
+  button:disabled{opacity:.5;cursor:default}
+  label{color:var(--muted);display:flex;gap:6px;align-items:center}
+  #aviso{margin:14px 0 0;color:var(--amber);min-height:1.2em}
+  #aviso.ok,#feito{color:var(--mint)}
+  .topo{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 12px;flex-wrap:wrap}
+  .resumo{color:var(--muted)}
+  .serv{display:grid;grid-template-columns:48px 1fr;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+  .icone{width:48px;height:48px;border-radius:14px;background:var(--panel2);display:grid;place-items:center;font-weight:800;color:var(--muted);overflow:hidden}
+  .icone img{width:100%;height:100%;object-fit:cover}
+  .nome{font-weight:800;font-size:1.05rem}
+  .info{color:var(--muted);font-size:.9rem;display:flex;gap:6px 14px;flex-wrap:wrap;margin:2px 0 10px}
+  .selo{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.8rem;font-weight:800;margin-left:8px;vertical-align:2px}
+  .selo.gratis{background:rgba(167,170,208,.15);color:var(--muted)}
+  .selo.teste{background:rgba(255,176,46,.15);color:var(--amber)}
+  .selo.pago,.selo.parceiro{background:rgba(87,242,135,.14);color:var(--mint)}
+  .acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.82rem;color:var(--faint)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Painel do MuseCall</h1>
+  <p class="sub">Servidores com o bot e o plano de cada um. Só pra quem tem a senha do painel.</p>
+
+  <div class="caixa" id="entrada">
+    <form id="form-senha">
+      <input type="password" id="senha" placeholder="Senha do painel (PAINEL_SENHA no bot\.env)" autocomplete="current-password" required />
+      <label><input type="checkbox" id="lembrar" /> lembrar neste navegador</label>
+      <button type="submit">Entrar</button>
+    </form>
+    <p id="aviso"></p>
+  </div>
+
+  <section id="painel" hidden>
+    <div class="topo">
+      <span><span class="resumo" id="resumo"></span> <span id="feito"></span></span>
+      <span class="acoes"><button class="leve" id="atualizar">Atualizar</button><button class="leve" id="sair">Sair</button></span>
+    </div>
+    <div id="lista"></div>
+  </section>
+</main>
+
+<script>
+  // O bot no Render. Pra teste local dá pra trocar por ?bot=http://localhost:PORTA
+  // (só localhost: nunca manda a senha pra outro lugar).
+  const BOT = (() => {
+    const q = new URLSearchParams(location.search).get('bot') || '';
+    return /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(q) ? q : 'https://musecall-bot.onrender.com';
+  })();
+  const GUARDA = 'musecall.painel';
+  const $ = (s) => document.querySelector(s);
+  let senha = localStorage.getItem(GUARDA) || sessionStorage.getItem(GUARDA) || '';
+
+  const NOME_PLANO = { gratis: 'Grátis', teste: 'Full em teste', pago: 'Full', parceiro: 'Full · parceiro' };
+  const data = (h) => new Date(h).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function avisar(texto, ok = false) {
+    $('#aviso').textContent = texto;
+    $('#aviso').className = ok ? 'ok' : '';
+  }
+
+  async function chamar(caminho, corpo) {
+    const r = await fetch(BOT + caminho, {
+      method: corpo ? 'POST' : 'GET',
+      headers: { authorization: 'Bearer ' + senha, ...(corpo ? { 'content-type': 'application/json' } : {}) },
+      body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.erro || 'O bot respondeu ' + r.status), { status: r.status });
+    return j;
+  }
+
+  async function carregar() {
+    avisar('Carregando…', true);
+    try {
+      const { servidores } = await chamar('/painel/servidores');
+      $('#entrada').hidden = true;
+      $('#painel').hidden = false;
+      mostrar(servidores);
+      avisar('');
+    } catch (e) {
+      $('#entrada').hidden = false;
+      $('#painel').hidden = true;
+      if (e.status === 401) { esquecer(); avisar('Senha errada.'); }
+      else avisar(e.status ? e.message : 'Não achei o bot (ele pode estar reiniciando). Tente de novo em 1 minuto.');
+    }
+  }
+
+  function mostrar(lista) {
+    const full = lista.filter((s) => s.plano !== 'gratis').length;
+    $('#resumo').textContent = `${lista.length} servidor${lista.length === 1 ? '' : 'es'} com o bot · ${full} no Full`;
+    $('#lista').innerHTML = lista.map((s) => `
+      <article class="serv" data-id="${esc(s.id)}">
+        <div class="icone">${s.icone ? `<img src="${esc(s.icone)}" alt="" />` : esc(s.nome.slice(0, 1).toUpperCase())}</div>
+        <div>
+          <div class="nome">${esc(s.nome)}<span class="selo ${esc(s.plano)}">${NOME_PLANO[s.plano] || esc(s.plano)}</span></div>
+          <div class="info">
+            <span>${s.membros} membros</span>
+            ${s.ate ? `<span>até ${data(s.ate)}</span>` : ''}
+            ${s.plano === 'gratis' ? `<span>${s.testeUsado ? 'já usou o teste' : 'teste livre'}</span>` : ''}
+            <span>${s.principal ? 'IA principal ✓' : 'sem IA principal'}</span>
+            <span>${s.guardiao ? 'Guardião ligado' : 'Guardião desligado'}</span>
+            <span>${s.naCall ? `na call agora (${s.muses} Muse${s.muses === 1 ? '' : 's'})` : 'fora de call'}</span>
+            ${s.entrou ? `<span>bot desde ${data(s.entrou)}</span>` : ''}
+            <span class="mono">${esc(s.id)}</span>
+          </div>
+          <div class="acoes">
+            <button data-acao="teste">Liberar teste de 7 dias</button>
+            <button class="leve" data-acao="full">Full +</button><input type="number" min="1" max="3660" value="30" aria-label="dias" /><span class="resumo">dias</span>
+            <button class="leve" data-acao="parceiro" ${s.plano === 'parceiro' ? 'disabled' : ''}>Parceiro</button>
+            <button class="perigo" data-acao="gratis" ${s.plano === 'gratis' || s.parceiroEnv ? 'disabled' : ''} ${s.parceiroEnv ? 'title="Parceiro pelo .env (PARCEIROS)"' : ''}>Voltar pro Grátis</button>
+          </div>
+        </div>
+      </article>`).join('') || '<p class="resumo">O bot ainda não está em nenhum servidor.</p>';
+  }
+
+  $('#lista').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button[data-acao]');
+    if (!b) return;
+    const card = b.closest('.serv');
+    const nome = card.querySelector('.nome').firstChild.textContent;
+    const acao = b.dataset.acao;
+    const dias = Number(card.querySelector('input[type=number]').value);
+    const pergunta = { teste: `Liberar 7 dias de teste do Full pro ${nome}?`, full: `Dar mais ${dias} dias de Full pro ${nome}?`, parceiro: `Marcar ${nome} como parceiro (Full sem prazo)?`, gratis: `Voltar ${nome} pro Grátis agora?` }[acao];
+    if (!confirm(pergunta)) return;
+    b.disabled = true;
+    try {
+      await chamar('/painel/plano', { servidor: card.dataset.id, acao, dias });
+      await carregar();
+      $('#feito').textContent = '· feito: ' + nome;
+    } catch (e) {
+      alert(e.message);
+      b.disabled = false;
+    }
+  });
+
+  function esquecer() { senha = ''; localStorage.removeItem(GUARDA); sessionStorage.removeItem(GUARDA); }
+
+  $('#form-senha').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    senha = $('#senha').value.trim();
+    $('#senha').value = '';
+    ($('#lembrar').checked ? localStorage : sessionStorage).setItem(GUARDA, senha);
+    carregar();
+  });
+  $('#atualizar').addEventListener('click', carregar);
+  $('#sair').addEventListener('click', () => { esquecer(); $('#painel').hidden = true; $('#entrada').hidden = false; avisar(''); });
+
+  if (senha) carregar();
+</script>
+</body>
+</html>

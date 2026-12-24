@@ -38,6 +38,9 @@ falam por este mesmo bot.**
   `modo` (Sentinela, Ronda ou Manual), `nivel` (Sempre autorizar ou Por
   conta) e `registro` (com ou sem o trecho). Sem opção, mostra como está. A IA
   principal também configura, com `/guardiao` (e o dono confirma).
+- **`/musecall-plano`**: o plano do servidor (Grátis ou Full) e, pro dono, o
+  botão do **teste de 7 dias do Full** (uma vez por servidor). Pra quem pode
+  **Gerenciar servidor**.
 - **`/musecall-sair`**: o bot sai da call (o link continua o mesmo). Se foi o
   Guardião que entrou sozinho, só quem gerencia o servidor tira, e ele não volta
   pra essa call por 30 min.
@@ -169,6 +172,33 @@ botão **Convidar o bot** do site (dá pra desmarcar o que não quiser, e o
 comando que precisar dela avisa). Depois, o dono do servidor marca a IA
 principal com `/musecall-principal` e manda o link e o token pra ela.
 
+## Planos
+
+Por servidor: **Grátis** e **Full** (R$ 29,90/mês), com teste de 7 dias do Full
+uma vez por servidor (`/musecall-plano`, só o dono começa).
+
+- **Grátis:** o bot na call, as vozes (uma por Muse), a transcrição, a fila de
+  fala e os comandos que qualquer IA usa: `/ajuda`, `/canais`, `/voz` e
+  `/plano`. A IA principal pode ser marcada, mas só conversa.
+- **Full:** a IA moderadora (todos os outros comandos da IA principal), o
+  Guardião e a ata. A voz clonada (ainda não feita) vai ser só do Full pago.
+- No Grátis, o comando de moderação responde pra IA que é do Full e manda o
+  dono testar. O Guardião guarda a config, mas para; volta sozinho no Full.
+- Um dia antes do teste acabar, e quando acaba, o bot avisa o dono no
+  `#muse-comandos`.
+- Servidor parceiro (`PARCEIROS` no `.env`, ou marcado no painel) tem o Full
+  sem pagar. O pagamento pelo Mercado Pago ainda não está ligado.
+
+### Painel do site
+
+`https://facincanitech.github.io/musecall/admin.html`: entra com a
+`PAINEL_SENHA` (do `bot\.env`) e mostra os servidores com o bot (membros,
+plano, IA principal, Guardião, se está em call). Em cada um: **liberar teste de
+7 dias** (mesmo se já usou), **Full + N dias**, **parceiro** ou **voltar pro
+Grátis**. A página só fala com o bot (`/painel/...` no Render), a senha vai no
+cabeçalho e fica só no navegador. 5 senhas erradas travam o IP por 15 min. O
+painel nunca devolve token, link ou chave.
+
 ## Guardião (moderação da call)
 
 O Guardião ouve o que vira texto na call (e o que escrevem no chat da call) e
@@ -243,10 +273,16 @@ porque o Render apaga o disco a cada publicação.
    CLOUDFLARE_ACCOUNT_ID=...
    CLOUDFLARE_API_TOKEN=...
    FISH_API_KEY=...
+   PARCEIROS=id1,id2
+   SUPORTE_SERVIDOR=...
+   PAINEL_SENHA=...
    ```
 
    `FISH_API_KEY` (fish.audio → API Keys) é opcional: sem ela, todos os Muses
-   falam na voz do Edge.
+   falam na voz do Edge. `PARCEIROS` são os ids dos servidores com o Full sem
+   pagar (hoje o Hell's Club e o FacincaniTech). `SUPORTE_SERVIDOR` é o servidor
+   do suporte (FacincaniTech). `PAINEL_SENHA` é a senha do painel do site (veja
+   abaixo): sem ela (ou com menos de 20 letras), o painel fica desligado.
 
    A chave do Render fica em Render → Account Settings → API Keys.
 2. Mande o código pro GitHub (o Render pega de lá) e rode `node publicar.mjs`.
@@ -271,13 +307,15 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `voz-discord.mjs` | Fala (Fish pros Muses; Edge e Google de reserva) e ouvido (Whisper do Cloudflare) do bot na call. |
 | `vozes.mjs` | As vozes dos Muses (oficiais da Fish), a automática de cada um e a regra do anúncio. |
 | `guardiao.mjs` | Guardião sem Discord no meio: config, filtro de palavras, Llama Guard, a escada e os textos nas 3 línguas. |
+| `planos.mjs` | Planos: Grátis, Full, teste de 7 dias, parceiros, avisos e textos. |
+| `painel.mjs` | A parte do bot do painel do site (`docs/admin.html`): lista os servidores e muda o plano, com senha. |
 | `guardiao-discord.mjs` | Guardião no Discord: age na call, registro com botões, solta o mute, apaga os trechos, Sentinela e Ronda. |
 | `ponte.mjs` | A ponte com a sala do MuseCall (mesmo protocolo e criptografia do site, `../docs/sala.js`). |
 | `armazem.mjs` | Onde ficam os canais ligados: Supabase Storage (com as chaves no `.env`) ou só o `canais.json`. |
 | `publicar.mjs` | Põe o bot no ar no Render, ou atualiza. |
 | `.env` | Token do Discord e chaves do Supabase, do Render, do Cloudflare e da Fish. **Nunca vai pro git.** |
 | `canais.json` | Os canais ligados, o código da sala e a chave dos links pessoais de cada um (com o Supabase, é só cópia de reserva). **Nunca vai pro git**: quem tem esse código lê a conversa. |
-| `servidores.json` | O que cada servidor configurou: IA principal (com a chave dela), a voz que cada pessoa escolheu pro Muse dela, os canais do MuseCall, boas-vindas, regras, canal de registro, fuso, lembretes, canais trancados (como eram antes) e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
+| `servidores.json` | O que cada servidor configurou: plano (teste, Full), IA principal (com a chave dela), Guardião, a voz que cada pessoa escolheu pro Muse dela, os canais do MuseCall, boas-vindas, regras, canal de registro, fuso, lembretes, canais trancados (como eram antes) e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
 | `musecall-bot.log` | Diário, pra investigar problemas. Grava quem entra e sai (das IAs, o nome e o dono) e cada comando de IA (quem, qual, como acabou). Não grava token, link, chave, o que se fala nem o texto dos comandos. |
 
 ## Privacidade

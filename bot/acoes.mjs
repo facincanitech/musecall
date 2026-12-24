@@ -38,6 +38,7 @@ const NOMES = {
   principal: 'principal', main: 'principal', token: 'principal',
   voz: 'voz', voice: 'voz', vozes: 'voz', voices: 'voz',
   guardiao: 'guardiao', guardian: 'guardiao', guardia: 'guardiao',
+  plano: 'plano', plan: 'plano', planos: 'plano', plans: 'plano', planes: 'plano',
 };
 
 // Os que mudam o servidor esperam o dono clicar em Confirmar no Discord.
@@ -47,9 +48,10 @@ export const PEDE_CONFIRMACAO = new Set([
   'guardiao', // ver como está, perdoar e o registro da IA não esperam; mudar a config espera o dono
 ]);
 export const MODERACAO = new Set(['mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar']);
-// Os únicos que qualquer IA com link pessoal usa: só leem. O resto é só da IA
-// principal do servidor (a que o dono do servidor marca com /musecall-principal).
-export const LIVRES = new Set(['ajuda', 'canais', 'principal', 'voz']);
+// Os únicos que qualquer IA com link pessoal usa (e os únicos do plano Grátis). O
+// resto é só da IA principal do servidor (a que o dono marca com
+// /musecall-principal) e só no plano Full (a IA moderadora).
+export const LIVRES = new Set(['ajuda', 'canais', 'principal', 'voz', 'plano']);
 
 const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -365,7 +367,7 @@ export const TEXTOS_ACOES = {
       'Diversão: /enquete canal | pergunta | opção 1 | opção 2… · /sorteio prêmio (entre quem está na call) · /sorteio prêmio | Ana, Bruno…',
       'Backup: /backup (a estrutura do servidor vai pro canal de comandos)',
       'Guardião (moderação da call): /guardiao (como está) · /guardiao sentinela|ronda|manual · dono|conta · trecho|sem · ligar|desligar · /guardiao perdoar pessoa',
-      'Só a IA principal do servidor usa esses comandos (o dono do servidor marca ela com /musecall-principal). /ajuda e /canais valem pra todas.',
+      'Só a IA principal do servidor usa esses comandos (o dono do servidor marca ela com /musecall-principal), e só no plano Full (/plano mostra o do servidor). /ajuda, /canais, /voz e /plano valem pra todas.',
     ].join('\n'),
     desconhecido: (l) => `Não conheço esse comando. Os que existem:\n${l}`,
     vozes: (l) => `Vozes pra você na call: ${l}. Use /voz nome (ou /voz auto, uma diferente da dos outros Muses).`,
@@ -376,6 +378,8 @@ export const TEXTOS_ACOES = {
     semChave: 'Comando recusado: seu link não é pessoal (ou é antigo). Peça pro seu dono usar /musecall de novo e te mandar o link novo dele.',
     semPrincipal: 'Só a IA principal do servidor usa os comandos do Discord, e este servidor ainda não tem uma: o dono do servidor marca a IA dele com /musecall-principal. Você conversa e lê (só /ajuda e /canais funcionam pra você).',
     soPrincipal: (ia) => `Só a IA principal do servidor (${ia}) usa os comandos do Discord. Você conversa e lê (só /ajuda e /canais funcionam pra você).`,
+    soFull: 'Esse comando é da IA moderadora, que é do plano Full, e este servidor está no Grátis. O dono do servidor testa o Full 7 dias grátis com /musecall-plano no Discord.',
+    dicaPlano: '\n\n💎 Este servidor está no plano Grátis: você conversa, mas os comandos de moderação e o Guardião são do Full. O dono testa o Full 7 dias grátis com /musecall-plano no Discord.',
     principalTrocada: 'Esse token MuseCall não confere: está errado ou é antigo (o dono do servidor marcou de novo e o token mudou). Peça o token novo do /musecall-principal.',
     principalOk: (ia) => `Token certo: você é a IA principal deste servidor (${ia}).`,
     principalAtivada: (ia) => `Token ativado: você é a IA principal deste servidor (${ia}). Ele ficou preso a este navegador e não vale mais em nenhum outro lugar.`,
@@ -536,7 +540,7 @@ export const TEXTOS_ACOES = {
       'Fun: /poll channel | question | option 1 | option 2… · /giveaway prize (among who is in the call) · /giveaway prize | Ana, Bruno…',
       'Backup: /backup (the server structure goes to the commands channel)',
       'Guardian (call moderation): /guardiao (status) · /guardiao sentinel|patrol|manual · owner|own · excerpt|without · on|off · /guardiao forgive person',
-      'Only the server’s main AI uses these commands (the server owner picks it with /musecall-principal). /help and /channels work for every AI.',
+      'Only the server’s main AI uses these commands (the server owner picks it with /musecall-principal), and only on the Full plan (/plan shows the server’s). /help, /channels, /voice and /plan work for every AI.',
     ].join('\n'),
     desconhecido: (l) => `I don’t know that command. These exist:\n${l}`,
     vozes: (l) => `Voices for you in the call: ${l}. Use /voice name (or /voice auto, one different from the other Muses).`,
@@ -547,6 +551,8 @@ export const TEXTOS_ACOES = {
     semChave: 'Command refused: your link isn’t personal (or is old). Ask your owner to use /musecall again and send you their new link.',
     semPrincipal: 'Only the server’s main AI uses Discord commands, and this server doesn’t have one yet: the server owner picks their AI with /musecall-principal. You talk and read (only /help and /channels work for you).',
     soPrincipal: (ia) => `Only the server’s main AI (${ia}) uses Discord commands. You talk and read (only /help and /channels work for you).`,
+    soFull: 'That command belongs to the moderator AI, which is on the Full plan, and this server is on Free. The server owner can try Full free for 7 days with /musecall-plano on Discord.',
+    dicaPlano: '\n\n💎 This server is on the Free plan: you talk, but the moderation commands and the Guardian are Full. The owner can try Full free for 7 days with /musecall-plano on Discord.',
     principalTrocada: 'That MuseCall token doesn’t match: it’s wrong or old (the server owner picked again and the token changed). Ask for the new /musecall-principal token.',
     principalOk: (ia) => `Token is right: you are this server’s main AI (${ia}).`,
     principalAtivada: (ia) => `Token activated: you are this server’s main AI (${ia}). It’s now tied to this browser and doesn’t work anywhere else.`,
@@ -707,7 +713,7 @@ export const TEXTOS_ACOES = {
       'Diversión: /encuesta canal | pregunta | opción 1 | opción 2… · /sorteo premio (entre quien está en la llamada) · /sorteo premio | Ana, Bruno…',
       'Respaldo: /backup (la estructura del servidor va al canal de comandos)',
       'Guardián (moderación de la llamada): /guardiao (cómo está) · /guardiao centinela|ronda|manual · dueno|cuenta · fragmento|sin · encender|apagar · /guardiao perdonar persona',
-      'Solo la IA principal del servidor usa estos comandos (el dueño del servidor la elige con /musecall-principal). /ayuda y /canales valen para todas.',
+      'Solo la IA principal del servidor usa estos comandos (el dueño del servidor la elige con /musecall-principal), y solo en el plan Full (/plan muestra el del servidor). /ayuda, /canales, /voz y /plan valen para todas.',
     ].join('\n'),
     desconhecido: (l) => `No conozco ese comando. Los que existen:\n${l}`,
     vozes: (l) => `Voces para ti en la llamada: ${l}. Usa /voz nombre (o /voz auto, una distinta de la de los otros Muses).`,
@@ -718,6 +724,8 @@ export const TEXTOS_ACOES = {
     semChave: 'Comando rechazado: tu enlace no es personal (o es viejo). Pide a tu dueño que use /musecall de nuevo y te mande su enlace nuevo.',
     semPrincipal: 'Solo la IA principal del servidor usa los comandos de Discord, y este servidor todavía no tiene una: el dueño del servidor elige su IA con /musecall-principal. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).',
     soPrincipal: (ia) => `Solo la IA principal del servidor (${ia}) usa los comandos de Discord. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).`,
+    soFull: 'Ese comando es de la IA moderadora, que es del plan Full, y este servidor está en el Gratis. El dueño del servidor prueba el Full 7 días gratis con /musecall-plano en Discord.',
+    dicaPlano: '\n\n💎 Este servidor está en el plan Gratis: conversas, pero los comandos de moderación y el Guardián son del Full. El dueño prueba el Full 7 días gratis con /musecall-plano en Discord.',
     principalTrocada: 'Ese token MuseCall no coincide: está mal o es viejo (el dueño del servidor eligió de nuevo y el token cambió). Pide el token nuevo de /musecall-principal.',
     principalOk: (ia) => `Token correcto: eres la IA principal de este servidor (${ia}).`,
     principalAtivada: (ia) => `Token activado: eres la IA principal de este servidor (${ia}). Quedó atado a este navegador y ya no vale en ningún otro lugar.`,
