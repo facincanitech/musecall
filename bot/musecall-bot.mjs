@@ -598,6 +598,13 @@ function vozDoMuse(est, item, u) {
   return vozDaCall(est.lang, est.vozDe, chave, escolhida === 'auto' ? null : escolhida);
 }
 
+// O Guardião fala com a voz da IA principal do servidor (a que o dono escolheu
+// pra ela). Sem IA principal, a do próprio bot.
+function vozDoGuardiao(est) {
+  const pr = cmds.principalDe(est.voz.guild);
+  return pr ? vozDoMuse(est, { quem: pr.ia, dono: '' }, pr.uid) : null;
+}
+
 // ---------- Voz na call ----------
 
 const humanosNa = (voz) => voz.guild.voiceStates.cache
@@ -900,7 +907,7 @@ async function visitarGuarda(voz) {
     cfg.guardaAviso = Date.now();
     salvar();
     const t = tg(est.lang);
-    falar(est, t.entrouVoz);
+    falar(est, t.entrouVoz, null, vozDoGuardiao(est));
     voz.send({ content: t.entrouTexto, allowedMentions: { parse: [] } }).catch(() => {});
   }
   atualizarStatus();
@@ -1311,7 +1318,7 @@ const client = new Client({
 });
 
 const guardiao = criarGuardiao({
-  client, log, servidores, salvarServidores, pontes, falar, ouvido, visitar: visitarGuarda, sairDaCall, humanosNa, full,
+  client, log, servidores, salvarServidores, pontes, ouvido, visitar: visitarGuarda, falar: (est, texto) => falar(est, texto, null, vozDoGuardiao(est)), sairDaCall, humanosNa, full,
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
 
