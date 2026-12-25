@@ -29,6 +29,7 @@ import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 import { abrirArmazem } from './armazem.mjs';
 import { NINGUEM, fusoPadrao, normNome, ta } from './acoes.mjs';
 import { criarComandos } from './comandos.mjs';
+import { criarMuseGuard } from './museguard.mjs';
 import { criarAcompanhar, origemDe, tAcompanhar } from './acompanhar.mjs';
 import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
 import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
@@ -610,10 +611,19 @@ function vozDoGuardiao(est) {
 const humanosNa = (voz) => voz.guild.voiceStates.cache
   .filter((vs) => vs.channelId === voz.id && vs.id !== client.user.id && !vs.member?.user.bot).size;
 
+// O MuseGuard (segundo bot) tem as calls dele à parte: id da call -> est.
+const museguard = criarMuseGuard({ token: (process.env.GUARDIAO_TOKEN || '').trim(), log });
+const guardas = new Map();
+const viva = (est) => (est.museguard ? guardas : pontes).get(est.voz.id) === est;
+const largar = (est, motivo) => (est.museguard ? sairGuarda(est, motivo) : sairDaCall(est.voz.id, motivo));
+// Nem o MuseCall nem o MuseGuard se ouvem, e nenhum conta como gente da call.
+const souEu = (uid) => uid === client.user.id || uid === museguard.euId();
+
 async function entrarNaCall(est) {
   const voz = est.voz;
   const con = joinVoiceChannel({
-    channelId: voz.id, guildId: voz.guild.id, adapterCreator: voz.guild.voiceAdapterCreator,
+    channelId: voz.id, guildId: voz.guild.id,
+    ...(est.museguard ? { adapterCreator: museguard.adaptador(voz.guild.id), group: 'museguard' } : { adapterCreator: voz.guild.voiceAdapterCreator }),
     selfDeaf: false, selfMute: false, debug: true,
   });
   // Diário do aperto de mão da criptografia (DAVE): só as linhas de texto da
@@ -650,14 +660,16 @@ async function entrarNaCall(est) {
     try {
       await Promise.race([entersState(con, VoiceConnectionStatus.Signalling, 5000), entersState(con, VoiceConnectionStatus.Connecting, 5000)]);
     } catch {
-      if (!saindo && pontes.get(voz.id) === est) sairDaCall(voz.id, 'desconectado');
+      if (!saindo && est.voz.id === voz.id && viva(est)) largar(est, 'desconectado');
     }
   });
   // Visita do Guardião não fica marcada: reiniciando, o bot não volta pra ela (a
   // Sentinela entra de novo sozinha).
   if (!est.soGuarda) { est.cfg.naCall = true; salvar(); }
   est.inicio ||= Date.now();
-  log('entrei na call', voz.id, '| pessoas:', humanosNa(voz), est.soGuarda ? '| Guardião' : '');
+  log('entrei na call', voz.id, '| pessoas:', humanosNa(voz), est.museguard ? '| MuseGuard' : est.soGuarda ? '| Guardião' : '');
+  // O MuseCall chegou na call que o MuseGuard vigiava: daqui pra frente ele modera.
+  if (!est.museguard && !est.soGuarda && guardas.has(voz.id)) sairGuarda(guardas.get(voz.id), 'o MuseCall entrou').catch(() => {});
   vigiarVazia(est);
   atualizarGente(est).catch((e) => log('lista da call falhou', e.message));
   tocarProxima(est); // o que os Muses disseram enquanto conectava
@@ -762,7 +774,7 @@ async function tocarProxima(est) {
 // Outro bot que fala na call (como a Sugran) também é ouvido: só o próprio
 // MuseCall fica de fora, senão ele transcreveria a voz dos Muses.
 function ouvir(est, uid) {
-  if (!ouvido || !est.conexao || est.ouvindo.has(uid) || uid === client.user.id) return;
+  if (!ouvido || !est.conexao || est.ouvindo.has(uid) || souEu(uid)) return;
   const fluxo = est.conexao.receiver.subscribe(uid, { end: { behavior: EndBehaviorType.AfterSilence, duration: 700 } });
   est.ouvindo.set(uid, fluxo);
   let pacotes = [], hora = Date.now();
@@ -789,7 +801,7 @@ async function transcrever(est, uid, pacotes, hora) {
     const guild = est.voz.guild;
     const membro = guild.members.cache.get(uid) || await guild.members.fetch(uid).catch(() => null);
     const nome = limpa(membro?.displayName || 'Alguém', 40);
-    const nomes = [...guild.voiceStates.cache.filter((vs) => vs.channelId === est.voz.id && vs.member && vs.id !== client.user.id).values()]
+    const nomes = [...guild.voiceStates.cache.filter((vs) => vs.channelId === est.voz.id && vs.member && !souEu(vs.id)).values()]
       .map((vs) => vs.member.displayName).slice(0, 8).join(', ');
     const t0 = Date.now();
     // Os nomes dos Muses na dica: sem eles, o Whisper escreve "Musérfoles" de mil jeitos.
@@ -798,7 +810,7 @@ async function transcrever(est, uid, pacotes, hora) {
     texto = corrigirNomes(corrigirMuse(texto, est.lang), muses);
     // Só tempos, nunca o que foi dito.
     log('ouvi', (pacotes.length * 0.02).toFixed(1), 's de fala |', ouvido.motor(), 'em', Date.now() - t0, 'ms |', texto ? 'virou texto' : 'vazio (silêncio/barulho)', '| hoje:', ouvido.minutosHoje(), 'min');
-    if (texto && pontes.get(est.voz.id) === est) guardiao.ouvir(est, membro, texto).catch((e) => log('guardião falhou', e.message));
+    if (texto && viva(est)) guardiao.ouvir(est, membro, texto).catch((e) => log('guardião falhou', e.message));
     // Visita do Guardião: o texto só serve pra ele (não vai pra sala nem pro canal).
     if (texto && pontes.get(est.voz.id) === est && !est.soGuarda) {
       const fala = est.ponte.falaDiscord(nome, texto, hora, uid === guild.ownerId);
@@ -822,7 +834,7 @@ async function atualizarGente(est) {
   if (!est.conexao) return est.ponte.definirGente([]);
   const guild = est.voz.guild;
   const nomes = [];
-  for (const vs of guild.voiceStates.cache.filter((x) => x.channelId === est.voz.id && x.id !== client.user.id).values()) {
+  for (const vs of guild.voiceStates.cache.filter((x) => x.channelId === est.voz.id && !souEu(x.id)).values()) {
     const m = vs.member || await guild.members.fetch(vs.id).catch(() => null);
     if (m) nomes.push(m.displayName); // outros bots da call (a Sugran) entram também
   }
@@ -836,7 +848,7 @@ function vigiarVazia(est) {
   if (est.vazia) return;
   est.vazia = setTimeout(() => {
     est.vazia = null;
-    if (humanosNa(est.voz) === 0 && pontes.get(est.voz.id) === est) sairDaCall(est.voz.id, 'call vazia');
+    if (humanosNa(est.voz) === 0 && viva(est)) largar(est, 'call vazia');
   }, VAZIA_SAI);
 }
 
@@ -912,6 +924,46 @@ async function visitarGuarda(voz) {
   }
   atualizarStatus();
   return est;
+}
+
+// O mesmo, com o MuseGuard: sem sala e sem canal, porque ali só se modera.
+async function visitarComMuseGuard(voz) {
+  if (guardas.has(voz.id)) return guardas.get(voz.id);
+  const est = {
+    voz, museguard: true, soGuarda: true, guardaDesde: Date.now(), cfg: {}, texto: null,
+    lang: canais[voz.id]?.lang || idiomaDaCall(voz.guild),
+    ponte: { muses: () => [], definirGente() {}, definirVoz() {} },
+    conexao: null, player: null, fila: [], tocando: false, ouvindo: new Map(), vazia: null, vozDe: new Map(),
+  };
+  guardas.set(voz.id, est);
+  try {
+    await entrarNaCall(est);
+  } catch (e) {
+    guardas.delete(voz.id);
+    throw e;
+  }
+  if (!viva(est)) { est.conexao?.destroy(); return null; } // tiraram enquanto conectava
+  const s = (servidores[voz.guild.id] ||= {}), aviso = s.guardaAviso;
+  if (process.uptime() < 180 && aviso?.call === voz.id && Date.now() - aviso.h < 30 * 60 * 1000) return est; // só reiniciou
+  s.guardaAviso = { call: voz.id, h: Date.now() };
+  salvarServidores();
+  const t = tg(est.lang), msg = { content: t.entrouTexto, allowedMentions: { parse: [] } };
+  falar(est, t.entrouNome(museguard.nome()), null, vozDoGuardiao(est));
+  Promise.resolve(museguard.canal(voz)?.send(msg)).catch(() => voz.send(msg)).catch(() => {});
+  return est;
+}
+async function sairGuarda(est, motivo) {
+  if (!viva(est)) return;
+  guardas.delete(est.voz.id);
+  log('MuseGuard saiu da call', est.voz.id, '(' + motivo + ')');
+  clearTimeout(est.vazia);
+  for (const f of est.ouvindo.values()) f.destroy();
+  est.ouvindo.clear();
+  est.fila = [];
+  est.player?.stop(true);
+  const con = est.conexao;
+  est.conexao = null;
+  con?.destroy();
 }
 
 const quemDe = (x) => x.member?.displayName || x.user?.globalName || x.user?.username || x.author?.globalName || x.author?.username || '?';
@@ -1144,6 +1196,12 @@ async function aoComando(i) {
 
   const voz = callDo(i);
 
+  if (voz && i.commandName === 'musecall-sair' && guardas.has(voz.id) && !pontes.has(voz.id)) {
+    if (i.user.id !== i.guild.ownerId && !i.memberPermissions?.has(P.ManageGuild)) return responder(i, tg(idiomaDe(i.locale)).soDonoTira);
+    guardiao.pausar(voz.id);
+    await sairGuarda(guardas.get(voz.id), '/musecall-sair');
+    return responder(i, t.saiu);
+  }
   if (!voz || !cfgDa(voz.id)) return responder(i, t.naoLigado);
 
   if (i.commandName === 'musecall-sair') {
@@ -1319,6 +1377,7 @@ const client = new Client({
 
 const guardiao = criarGuardiao({
   client, log, servidores, salvarServidores, pontes, ouvido, visitar: visitarGuarda, falar: (est, texto) => falar(est, texto, null, vozDoGuardiao(est)), sairDaCall, humanosNa, full,
+  guarda: { tem: museguard.tem, pode: museguard.pode, convite: museguard.convite, est: (gid) => [...guardas.values()].find((e) => e.voz.guild.id === gid && e.conexao), visitar: visitarComMuseGuard, sair: sairGuarda },
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
 
@@ -1386,6 +1445,7 @@ client.once(Events.ClientReady, async (c) => {
   autoteste(log);
   cmds.vigiarLembretes();
   guardiao.comecar();
+  museguard.ligar();
   // Quem entrou com o bot fora do ar também ganha o teste.
   for (const g of c.guilds.cache.values()) testeDeEntrada(g, g.channels.cache.get(servidores[g.id]?.canais?.comandos));
   avisarPlanos().catch(() => {});
@@ -1495,6 +1555,9 @@ client.on(Events.MessageCreate, (m) => {
   if (m.type === MessageType.UserJoin && m.guild) return cmds.aoEntrouNoServidor(m).catch((e) => log('boas-vindas falhou', e.message));
   if (m.author.bot || m.webhookId || m.system) return;
   if (tickets.aoMensagem(m)) return;
+  // O chat da call que o MuseGuard vigia (o MuseCall é quem lê).
+  const vigiada = !pontes.has(m.channelId) && guardas.get(m.channelId);
+  if (vigiada) guardiao.ouvir(vigiada, m.member, textoDe(m)).catch((e) => log('guardião falhou', e.message));
   for (const est of pontes.values()) {
     if (est.texto.id === m.channelId || est.voz.id === m.channelId) {
       // O chat da call também passa pelo Guardião (o canal dos Muses, não).
@@ -1515,6 +1578,7 @@ client.on(Events.VoiceStateUpdate, (antes, depois) => {
   guardiao.aoMudarVoz(antes, depois);
   acompanhar.aoMudarVoz(antes, depois);
   for (const id of new Set([antes.channelId, depois.channelId])) {
+    if (id && guardas.has(id)) vigiarVazia(guardas.get(id));
     const est = id && pontes.get(id);
     if (est) {
       vigiarVazia(est);
@@ -1559,8 +1623,9 @@ async function sair() {
   if (saindo) return;
   saindo = true;
   log('saindo');
-  await Promise.allSettled([...pontes.keys()].map(fechar));
+  await Promise.allSettled([...[...guardas.values()].map((e) => sairGuarda(e, 'reiniciando')), ...[...pontes.keys()].map(fechar)]);
   await Promise.all([armazem.esperar(), armazemServ.esperar()]);
+  museguard.desligar();
   client.destroy();
   process.exit(0);
 }

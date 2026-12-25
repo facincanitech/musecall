@@ -27,6 +27,8 @@ const PAUSA = 30 * 60 * 1000; // tiraram o Guardião da call com /musecall-sair:
 export function criarGuardiao({
   client, log, servidores, salvarServidores, pontes, falar, ouvido, conta, token, vigia: vigiaPronto,
   visitar = async () => {}, sairDaCall = async () => {}, humanosNa = () => 0, full = () => true,
+  // O MuseGuard (museguard.mjs), se o servidor tiver: { tem(gid), pode(voz), est(gid), visitar(voz), sair(est, motivo), convite() }
+  guarda = { tem: () => false, convite: () => '' },
 }) {
   const vigia = vigiaPronto || criarVigia({ conta, token, log });
   const fichas = criarFichas();
@@ -286,30 +288,40 @@ export function criarGuardiao({
   // As calls onde o Guardião pode entrar: com 2 pessoas ou mais, fora a de AFK
   // e palco, e onde o bot pode ver, entrar e falar.
   function callsComGente(guild) {
-    const eu = guild.members.me;
+    const eu = guild.members.me, dele = guarda.tem(guild.id);
+    const pode = (c) => (dele ? guarda.pode(c) : c.permissionsFor(eu)?.has([P.ViewChannel, P.Connect, P.Speak]));
     return [...guild.channels.cache.values()]
-      .filter((c) => c.type === ChannelType.GuildVoice && c.id !== guild.afkChannelId && !(Date.now() < (pausas.get(c.id) || 0)) && c.permissionsFor(eu)?.has([P.ViewChannel, P.Connect, P.Speak]))
+      .filter((c) => c.type === ChannelType.GuildVoice && c.id !== guild.afkChannelId && !(Date.now() < (pausas.get(c.id) || 0)) && pode(c) && !(dele && comMuseCall(c)))
       .map((c) => ({ c, n: humanosNa(c) }))
       .filter((x) => x.n >= 2);
   }
 
+  // O MuseCall já está nela com os Muses: ele mesmo modera, o MuseGuard não precisa ir.
+  const comMuseCall = (c) => { const e = pontes.get(c.id); return !!e?.conexao && !e.soGuarda; };
+
   async function patrulhar() {
     for (const guild of client.guilds.cache.values()) {
       const g = cfgDe(guild.id);
-      const est = [...pontes.values()].find((e) => e.voz.guild.id === guild.id && e.conexao);
+      const dele = guarda.tem(guild.id);
+      const meu = [...pontes.values()].find((e) => e.voz.guild.id === guild.id && e.conexao);
+      // O MuseGuard chegou no servidor: a ronda passa pra ele.
+      if (dele && meu?.soGuarda) await sairDaCall(meu.voz.id, 'guardião: agora é o MuseGuard');
+      const est = dele ? guarda.est(guild.id) : meu;
       const vigiando = est?.soGuarda;
+      const sair = (motivo) => (dele ? guarda.sair(est, motivo) : sairDaCall(est.voz.id, motivo));
+      if (dele && est && comMuseCall(est.voz)) { await sair('guardião: o MuseCall está nesta call'); continue; }
       // Guardião desligado, em manual ou sem cota: sai das calls onde entrou sozinho.
       if (!g.ligado || falta(g).length || g.modo === 'manual' || semCota() || !full(guild.id)) {
-        if (vigiando) await sairDaCall(est.voz.id, 'guardião: ' + (semCota() ? 'sem cota de transcrição' : !full(guild.id) ? 'fora do plano Full' : 'desligado'));
+        if (vigiando) await sair('guardião: ' + (semCota() ? 'sem cota de transcrição' : !full(guild.id) ? 'fora do plano Full' : 'desligado'));
         continue;
       }
       const r = rondas.get(guild.id) || { ultima: 0, visitadas: new Map() };
       rondas.set(guild.id, r);
       if (est) {
         if (!vigiando) continue; // chamaram o bot com /musecall: o Guardião modera ali mesmo
-        if (g.modo === 'ronda' && Date.now() - (est.guardaDesde || 0) >= RONDA_FICA) { await sairDaCall(est.voz.id, 'guardião: fim da ronda'); continue; }
+        if (g.modo === 'ronda' && Date.now() - (est.guardaDesde || 0) >= RONDA_FICA) { await sair('guardião: fim da ronda'); continue; }
         // Sentinela numa call que esvaziou, com outra cheia: troca de call.
-        if (g.modo === 'sentinela' && humanosNa(est.voz) < 2 && callsComGente(guild).some((x) => x.c.id !== est.voz.id)) await sairDaCall(est.voz.id, 'guardião: troca de call');
+        if (g.modo === 'sentinela' && humanosNa(est.voz) < 2 && callsComGente(guild).some((x) => x.c.id !== est.voz.id)) await sair('guardião: troca de call');
         continue;
       }
       if (g.modo === 'ronda' && Date.now() - r.ultima < RONDA_CADA) continue;
@@ -321,7 +333,7 @@ export function criarGuardiao({
       r.ultima = Date.now();
       r.visitadas.set(alvo.id, Date.now());
       log('guardião: entrando na call', alvo.id, '|', g.modo, '| pessoas:', opcoes[0].n);
-      await visitar(alvo).catch((e) => log('guardião: entrar na call falhou', alvo.id, e.message));
+      await (dele ? guarda.visitar : visitar)(alvo).catch((e) => log('guardião: entrar na call falhou', alvo.id, e.message));
     }
   }
 
@@ -341,7 +353,8 @@ export function criarGuardiao({
     const g = cfgDe(gid);
     const hora = new Intl.DateTimeFormat('en-GB', { timeZone: servidores[gid]?.fuso || 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const lista = (recentes.get(gid) || []).map((x) => t.recente(hora.format(x.h), x.nome, x.cats, x.passo));
-    return t.status(g, falta(g), lista) + (g.ligado && !full(gid) ? '\n' + t.paradoFull : '');
+    return t.status(g, falta(g), lista) + (g.ligado && !full(gid) ? '\n' + t.paradoFull : '')
+      + (g.ligado && g.modo !== 'manual' && !guarda.tem(gid) && guarda.convite() ? '\n' + t.convite(guarda.convite()) : '');
   }
 
   // O dono mudou pelo /musecall-guardiao: { ligado, modo, nivel, registro } (o que veio).

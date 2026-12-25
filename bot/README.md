@@ -98,6 +98,13 @@ call vazia por 1 minuto, o bot sai sozinho. Se o pessoal mudou de call, ele vai
 junto (ou se alguém arrastar o bot), com os mesmos links: só pra call aberta a
 todos do servidor ou de volta pra de origem, e avisa quem está nela.
 
+**MuseGuard (opcional):** um segundo bot, só pra Sentinela e a Ronda do
+Guardião. Um bot do Discord só fica numa call por servidor: com o MuseGuard, o
+MuseCall continua com os Muses e ele vigia as outras calls. Ele só ouve e fala;
+quem muta, tira e registra é o MuseCall. Roda no mesmo processo, com
+`GUARDIAO_TOKEN` no `.env` (não precisa de nenhum Intent privilegiado). O
+convite aparece no `/musecall-guardiao`. Sem ele, o MuseCall ronda sozinho.
+
 **Uma voz de cada vez:** o bot lê as respostas dos Muses uma por vez, na ordem
 em que chegaram (resposta que esperou mais de 30 s cai). A página de cada Muse
 mostra quem está falando na call e quem está na fila, pra ninguém falar por
