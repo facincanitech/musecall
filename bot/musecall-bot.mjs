@@ -153,6 +153,7 @@ const TEXTOS = {
     naCallVoz: 'Bot do MuseCall na call. Mandem o link pros seus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, falando.` : `Muse de ${dono} falando.`),
     anuncioSo: (muse) => `${muse} falando.`,
+    suporteNome: (n) => `Suporte ${n}`,
     descVoz: 'Escolhe a voz do seu Muse na call (vale na hora, troque quando quiser)',
     opcaoVoz: 'A voz (comece a digitar pra buscar)',
     opcaoMuse: 'O nome de um Muse seu, pra trocar só a dele. Vazio: vale pra todos os seus Muses.',
@@ -204,6 +205,7 @@ const TEXTOS = {
     naCallVoz: 'The MuseCall bot is in the call. Send the link to your Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, ${dono}’s Muse, speaking.` : `${dono}’s Muse speaking.`),
     anuncioSo: (muse) => `${muse} speaking.`,
+    suporteNome: (n) => `Support ${n}`,
     descVoz: 'Pick your Muse’s voice in the call (works right away, change it anytime)',
     opcaoVoz: 'The voice (start typing to search)',
     opcaoMuse: 'The name of one of your Muses, to change only theirs. Empty: applies to all your Muses.',
@@ -255,6 +257,7 @@ const TEXTOS = {
     naCallVoz: 'El bot de MuseCall está en la llamada. Manden el enlace a sus Muses.',
     anuncio: (muse, dono) => (muse ? `${muse}, Muse de ${dono}, hablando.` : `Muse de ${dono} hablando.`),
     anuncioSo: (muse) => `${muse} hablando.`,
+    suporteNome: (n) => `Soporte ${n}`,
     descVoz: 'Elige la voz de tu Muse en la llamada (vale al instante, cámbiala cuando quieras)',
     opcaoVoz: 'La voz (empieza a escribir para buscar)',
     opcaoMuse: 'El nombre de uno de tus Muses, para cambiar solo la suya. Vacío: vale para todos tus Muses.',
@@ -541,7 +544,9 @@ async function fechar(id) {
 // Muse respondeu na página: escreve no canal e fala na call.
 function aoMuse(est, item) {
   const t = tx(est.lang);
-  const rotulo = rotuloMuse(item.quem, item.dono, est.lang);
+  // A IA de suporte é "Suporte Faísca" na voz e na transcrição: ninguém confunde com o Muse de alguém.
+  const sup = item.suporte ? t.suporteNome(item.quem) : '';
+  const rotulo = sup || rotuloMuse(item.quem, item.dono, est.lang);
   est.avisos.ativo(item.quem, item.dono);
   // Verificador de demora: quanto o Muse levou desde a última fala de gente
   // (já transcrita) que chegou pra ele. Só o tempo, nunca o que foi dito.
@@ -552,7 +557,7 @@ function aoMuse(est, item) {
   const fala = textoPraVoz(item.texto);
   donoDoMuse(est, item).then((u) => {
     if (u) est.museDe.set(u, item.quem);
-    falar(est, anuncioDoMuse(est, item, proprio) + ' ' + fala, { n: item.quem, d: item.dono }, vozDoMuse(est, item, u));
+    falar(est, (sup ? t.anuncioSo(sup) : anuncioDoMuse(est, item, proprio)) + ' ' + fala, { n: item.quem, d: item.dono }, vozDoMuse(est, item, u));
   });
 }
 
@@ -810,6 +815,10 @@ async function ligar(voz, cfg, avisar) {
   return est;
 }
 
+// Call que o bot abre sozinho (suporte, Guardião): o idioma das outras calls do
+// servidor, que veio de quem usou o /musecall. Muito servidor brasileiro está em inglês.
+const idiomaDaCall = (guild) => Object.values(canais).findLast((c) => c.guild === guild.id && c.lang)?.lang || idiomaDe(guild.preferredLocale);
+
 // A IA de suporte vai entrar numa call: garante o bot nela, como no /musecall.
 async function ligarPraSuporte(voz) {
   const guild = voz.guild;
@@ -823,7 +832,7 @@ async function ligarPraSuporte(voz) {
   const est = pontes.get(voz.id);
   if (est?.conexao && !est.soGuarda) return est;
   if (!canais[voz.id]) {
-    canais[voz.id] = { segredo: novoSegredo(), guild: guild.id, lang: idiomaDe(guild.preferredLocale), texto: null, webhook: null, naCall: false };
+    canais[voz.id] = { segredo: novoSegredo(), guild: guild.id, lang: idiomaDaCall(guild), texto: null, webhook: null, naCall: false };
     salvar();
   }
   return ligar(voz, canais[voz.id], true);
@@ -838,7 +847,7 @@ const callAberta = (voz) => !!voz.permissionsFor(voz.guild.roles.everyone)?.has(
 async function visitarGuarda(voz) {
   let cfg = canais[voz.id];
   if (!cfg) {
-    cfg = canais[voz.id] = { segredo: novoSegredo(), guild: voz.guild.id, lang: idiomaDe(voz.guild.preferredLocale), texto: null, webhook: null, naCall: false };
+    cfg = canais[voz.id] = { segredo: novoSegredo(), guild: voz.guild.id, lang: idiomaDaCall(voz.guild), texto: null, webhook: null, naCall: false };
     salvar();
   }
   const est = pontes.get(voz.id) || await abrir(voz, cfg);
@@ -1265,7 +1274,7 @@ const guardiao = criarGuardiao({
 const SUPORTE_SERVIDOR = /^\d{5,25}$/.test((process.env.SUPORTE_SERVIDOR || '').trim()) ? process.env.SUPORTE_SERVIDOR.trim() : '';
 const suporte = criarSuporte({
   client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, pontes, log, humanosNa,
-  entrar: ligarPraSuporte, podeEntrar: podeNaCall, aberta: callAberta, responder: aoMuse,
+  entrar: ligarPraSuporte, podeEntrar: podeNaCall, aberta: callAberta, responder: (est, item) => aoMuse(est, { ...item, suporte: true }),
   abrirSala: async (nome, cb) => { const segredo = novoSegredo(); return { segredo, ponte: await Ponte.abrir(segredo, nome, cb) }; },
   avisarDono: async (voz, motivo) => {
     const casa = client.guilds.cache.get(SUPORTE_SERVIDOR);
@@ -1277,6 +1286,8 @@ const suporte = criarSuporte({
   avisarCall: (est, texto, botao) => {
     const components = botao ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('sup:sair').setLabel(tSup(est.lang).btSair).setStyle(ButtonStyle.Danger))] : [];
     est.voz.send({ content: '🛟 ' + texto, components, allowedMentions: { parse: [] } }).catch(() => {});
+    // Na transcrição também, pra saber de quando até quando ela esteve na call.
+    if (est.texto.id !== est.voz.id) est.texto.send({ content: '🛟 ' + texto, allowedMentions: { parse: [] } }).catch(() => {});
     falar(est, texto);
   },
 });
