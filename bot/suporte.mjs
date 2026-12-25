@@ -4,7 +4,8 @@
 //
 // Onde ela entra: no servidor do suporte (SUPORTE_SERVIDOR), em qualquer call com
 // gente; nos outros, só se o dono deixar com /musecall-suporte: a call em que ele
-// está, por 1 h, ou qualquer call do servidor, até ele encerrar (acesso:sempre).
+// está, por 1 h (só por comando), ou qualquer call do servidor, sem prazo, até ele
+// encerrar (livre, acesso:sempre).
 // Servidor novo: quem está numa call aberta a todos também pode chamar, pelo
 // ticket (tickets.mjs), depois que o aviso (com o botão de desligar) chegou no
 // dono. Sem ninguém chamar, ela não entra. E qualquer um na call tira ela.
@@ -22,12 +23,13 @@ const hash = (s) => createHash('sha256').update(String(s)).digest('hex');
 
 export const TEXTOS_SUPORTE = {
   pt: {
-    desc: 'Chama a IA de suporte do MuseCall: por 1 hora nesta call, ou sempre (só o dono do servidor)',
-    opAcesso: 'Por 1 hora nesta call (o padrão), sempre em qualquer call, ou encerrar',
-    escolha: { hora: '1 hora, só nesta call', sempre: 'Sempre, em qualquer call do servidor', encerrar: 'Encerrar o acesso' },
+    desc: 'Chama a IA de suporte do MuseCall: livre, ou só quando você usar o comando (só o dono do servidor)',
+    opAcesso: 'Livre: ela entra quando precisar. Só por comando: só na call que você chamar, por 1 hora',
+    escolha: { call: 'Só por comando: ela entra só na call que eu chamar, por 1 hora', sempre: 'Livre: ela entra quando precisar, sem comando', encerrar: 'Encerrar o acesso' },
     sempre: '🛟 Pronto: a IA de suporte do MuseCall pode entrar em **qualquer call com gente** deste servidor em que o bot consiga entrar, quando precisar, até você encerrar. Ela ouve o que se fala e responde, mas não mexe no servidor. A call é avisada toda vez que ela entrar. Pra cortar: o botão abaixo ou `/musecall-suporte acesso:encerrar`.',
     porTexto: '🎟️ Prefere por texto? Abra um ticket: a conversa fica num canal privado aqui, e quem responde é a equipe do MuseCall, no servidor dela.',
     soDono: 'Só o dono do servidor chama o suporte: a IA de suporte ouve e fala na call.',
+    soComando: '✅ Pronto: agora a IA de suporte só entra quando chamarem. Quando precisar, entre numa call e use `/musecall-suporte`.',
     foraDaCall: 'Entre numa call de voz e use `/musecall-suporte` de novo.',
     semIa: 'O suporte por IA não está disponível agora.',
     chamado: (call, ate) => `🛟 Suporte chamado pra 🔊 **${call}**. A IA de suporte do MuseCall pode entrar nesta call até ${ate}, ouvir o que se fala e responder. Ela não mexe no servidor. A call é avisada quando ela entrar.`,
@@ -48,12 +50,13 @@ export const TEXTOS_SUPORTE = {
     soConversa: 'A IA de suporte só conversa: comandos não funcionam aqui.',
   },
   en: {
-    desc: 'Calls the MuseCall support AI: 1 hour in this call, or always (server owner only)',
-    opAcesso: '1 hour in this call (default), always in any call, or end access',
-    escolha: { hora: '1 hour, this call only', sempre: 'Always, in any call of the server', encerrar: 'End access' },
+    desc: 'Calls the MuseCall support AI: free access, or only when you call it (server owner only)',
+    opAcesso: 'Free: it joins when needed. Command only: just the call you pick, for 1 hour',
+    escolha: { call: 'Command only: it joins just the call I pick, for 1 hour', sempre: 'Free: it joins when needed, no command', encerrar: 'End access' },
     sempre: '🛟 Done: the MuseCall support AI can join **any call with people** in this server that the bot can join, whenever needed, until you end it. It listens and replies, but can’t change the server. The call is told every time it joins. To end it: the button below or `/musecall-suporte` with End access.',
     porTexto: '🎟️ Prefer text? Open a ticket: the conversation stays in a private channel here, and the MuseCall team replies from its own server.',
     soDono: 'Only the server owner can call support: the support AI listens and talks in the call.',
+    soComando: '✅ Done: the support AI now joins only when called. When you need it, join a call and use `/musecall-suporte`.',
     foraDaCall: 'Join a voice call and use `/musecall-suporte` again.',
     semIa: 'AI support isn’t available right now.',
     chamado: (call, ate) => `🛟 Support called to 🔊 **${call}**. The MuseCall support AI can join this call until ${ate}, listen and reply. It can’t change the server. The call is told when it joins.`,
@@ -74,12 +77,13 @@ export const TEXTOS_SUPORTE = {
     soConversa: 'The support AI only talks: commands don’t work here.',
   },
   es: {
-    desc: 'Llama a la IA de soporte de MuseCall: 1 hora en esta llamada, o siempre (solo el dueño)',
-    opAcesso: '1 hora en esta llamada (por defecto), siempre en cualquiera, o terminar',
-    escolha: { hora: '1 hora, solo en esta llamada', sempre: 'Siempre, en cualquier llamada del servidor', encerrar: 'Terminar el acceso' },
+    desc: 'Llama a la IA de soporte de MuseCall: libre, o solo cuando uses el comando (solo el dueño)',
+    opAcesso: 'Libre: entra cuando haga falta. Solo por comando: solo donde la llames, 1 hora',
+    escolha: { call: 'Solo por comando: entra solo donde la llame, por 1 hora', sempre: 'Libre: entra cuando haga falta, sin comando', encerrar: 'Terminar el acceso' },
     sempre: '🛟 Listo: la IA de soporte de MuseCall puede entrar en **cualquier llamada con gente** de este servidor en la que el bot pueda entrar, cuando haga falta, hasta que lo termines. Escucha y responde, pero no cambia nada del servidor. La llamada recibe un aviso cada vez que entra. Para cortar: el botón de abajo o `/musecall-suporte` con Terminar el acceso.',
     porTexto: '🎟️ ¿Prefieres por texto? Abre un ticket: la conversación queda en un canal privado aquí, y el equipo de MuseCall responde desde su servidor.',
     soDono: 'Solo el dueño del servidor llama al soporte: la IA de soporte escucha y habla en la llamada.',
+    soComando: '✅ Listo: la IA de soporte ahora solo entra cuando la llamen. Cuando la necesites, entra en una llamada y usa `/musecall-suporte`.',
     foraDaCall: 'Entra en una llamada de voz y usa `/musecall-suporte` de nuevo.',
     semIa: 'El soporte por IA no está disponible ahora.',
     chamado: (call, ate) => `🛟 Soporte llamado a 🔊 **${call}**. La IA de soporte de MuseCall puede entrar en esta llamada hasta las ${ate}, escuchar y responder. No cambia nada del servidor. La llamada recibe un aviso cuando entre.`,
@@ -162,6 +166,16 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
     s.suporteSempre = Date.now();
     salvarServidores();
     log('suporte liberado sempre | servidor', guild.id);
+  }
+  // Voltou pro só por comando. Devolve se estava livre.
+  function soComando(guild) {
+    const s = servidores[guild.id];
+    if (!s?.suporteSempre) return false;
+    delete s.suporteSempre;
+    salvarServidores();
+    log('suporte só por comando | servidor', guild.id);
+    varrer(); // onde ela estava pelo livre, sai
+    return true;
   }
   // Quem pode chamar a IA pra esta call pelo ticket.
   function podeChamar(uid, voz) {
@@ -291,11 +305,11 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
 
   // O tempo do chamado acabou: a visita fecha sozinha.
   function varrer() {
-    for (const est of pontes.values()) if (est.visita && !pode(est.voz)) fecharVisita(est, 'acabou o tempo').catch(() => {});
-    for (const [id, x] of tiradas) if (x.ate <= Date.now()) tiradas.delete(id);
+    for (const est of pontes.values()) if (est.visita && !pode(est.voz)) fecharVisita(est, 'acabou o acesso').catch(() => {});
     let mudou = false;
     for (const s of Object.values(servidores)) if (s?.suporte && s.suporte.ate <= Date.now()) { delete s.suporte; mudou = true; }
     if (mudou) salvarServidores();
+    for (const [id, x] of tiradas) if (x.ate <= Date.now()) tiradas.delete(id);
   }
 
   // ---------- A página dela (docs/suporte.html) ----------
@@ -346,5 +360,5 @@ export function criarSuporte({ client, servidores, salvarServidores, servidorDoS
     }
   }
 
-  return { gerar, cortar, resumo, temIa: () => !!ia(), nomeIa: () => ia()?.nome || null, ligarTickets: (t) => { tickets = t; }, podeChamar, chamadosSemVisita, tirar, chamar, liberar, instalar, jaAvisou, encerrar, chamadoDe, calls, varrer, atender, fecharVisita };
+  return { gerar, cortar, resumo, temIa: () => !!ia(), nomeIa: () => ia()?.nome || null, ligarTickets: (t) => { tickets = t; }, podeChamar, chamadosSemVisita, tirar, chamar, liberar, soComando, instalar, jaAvisou, encerrar, chamadoDe, calls, varrer, atender, fecharVisita };
 }

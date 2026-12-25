@@ -888,7 +888,7 @@ function comandos() {
     { ...base, name: 'musecall-suporte', description: TEXTOS_SUPORTE.pt.desc, descriptionLocalizations: { 'pt-BR': TEXTOS_SUPORTE.pt.desc, 'en-US': TEXTOS_SUPORTE.en.desc, 'en-GB': TEXTOS_SUPORTE.en.desc, 'es-ES': TEXTOS_SUPORTE.es.desc, 'es-419': TEXTOS_SUPORTE.es.desc }, defaultMemberPermissions: P.ManageGuild,
       options: [{
         type: ApplicationCommandOptionType.String, name: 'acesso', nameLocalizations: nomes('access', 'acceso'), description: TEXTOS_SUPORTE.pt.opAcesso, descriptionLocalizations: { 'pt-BR': TEXTOS_SUPORTE.pt.opAcesso, 'en-US': TEXTOS_SUPORTE.en.opAcesso, 'en-GB': TEXTOS_SUPORTE.en.opAcesso, 'es-ES': TEXTOS_SUPORTE.es.opAcesso, 'es-419': TEXTOS_SUPORTE.es.opAcesso }, required: false,
-        choices: ['hora', 'sempre', 'encerrar'].map((v) => ({ name: TEXTOS_SUPORTE.pt.escolha[v], nameLocalizations: { 'pt-BR': TEXTOS_SUPORTE.pt.escolha[v], 'en-US': TEXTOS_SUPORTE.en.escolha[v], 'en-GB': TEXTOS_SUPORTE.en.escolha[v], 'es-ES': TEXTOS_SUPORTE.es.escolha[v], 'es-419': TEXTOS_SUPORTE.es.escolha[v] }, value: v })),
+        choices: ['sempre', 'call', 'encerrar'].map((v) => ({ name: TEXTOS_SUPORTE.pt.escolha[v], nameLocalizations: { 'pt-BR': TEXTOS_SUPORTE.pt.escolha[v], 'en-US': TEXTOS_SUPORTE.en.escolha[v], 'en-GB': TEXTOS_SUPORTE.en.escolha[v], 'es-ES': TEXTOS_SUPORTE.es.escolha[v], 'es-419': TEXTOS_SUPORTE.es.escolha[v] }, value: v })),
       }] },
     { ...base, name: 'musecall-plano', description: TEXTOS_PLANO.pt.desc, descriptionLocalizations: { 'pt-BR': TEXTOS_PLANO.pt.desc, 'en-US': TEXTOS_PLANO.en.desc, 'en-GB': TEXTOS_PLANO.en.desc, 'es-ES': TEXTOS_PLANO.es.desc, 'es-419': TEXTOS_PLANO.es.desc }, defaultMemberPermissions: P.ManageGuild },
     {
@@ -1111,8 +1111,8 @@ async function aoComando(i) {
   }
 }
 
-// /musecall-suporte: o dono abre a call dele pra IA de suporte por 1 h (ou o
-// servidor, até encerrar), e quem
+// /musecall-suporte: o dono abre a call dele pra IA de suporte por 1 h
+// (só por comando) ou o servidor todo, sem prazo (livre), e quem
 // cuida do MuseCall fica sabendo no #muse-comandos do servidor do suporte.
 async function chamarSuporte(i) {
   const lang = idiomaDe(i.locale);
@@ -1120,7 +1120,9 @@ async function chamarSuporte(i) {
   // Sem call no meio, dá pra pedir ajuda por texto: o ticket vai pro servidor do suporte.
   const comTicket = (content, linhas = []) => i.reply({ content: content + '\n\n' + t.porTexto, components: [...linhas, tickets.botaoAbrir(lang)], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   if (i.user.id !== i.guild.ownerId) return comTicket(t.soDono);
-  const acesso = i.options.getString('acesso') || 'hora';
+  // Sem opção: segue o modo que já está.
+  const pedido = i.options.getString('acesso');
+  const acesso = pedido || (servidores[i.guild.id]?.suporteSempre ? 'sempre' : 'call');
   if (acesso === 'encerrar') {
     await suporte.encerrar(i.guild.id);
     return responder(i, t.encerrado);
@@ -1130,12 +1132,13 @@ async function chamarSuporte(i) {
   if (acesso === 'sempre') {
     suporte.liberar(i.guild);
     await i.reply({ content: t.sempre, components: [linha], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
-    return avisarSuporte(i.guild, 'liberou o suporte em qualquer call, até encerrar');
+    return avisarSuporte(i.guild, 'deixou o suporte livre, em qualquer call, até encerrar');
   }
-  const voz = callDo(i);
-  if (!voz) return comTicket(t.foraDaCall);
-  if (!podeNaCall(voz)) return comTicket(tx(lang).semPermissaoCall(voz.name));
-  const c = suporte.chamar(i.guild, voz);
+  const voz = callDo(i), chama = voz && podeNaCall(voz);
+  const c = chama && suporte.chamar(i.guild, voz); // antes de tirar o livre: na call dele ela fica
+  suporte.soComando(i.guild);
+  if (!voz) return comTicket(pedido ? t.soComando : t.foraDaCall);
+  if (!chama) return comTicket(tx(lang).semPermissaoCall(voz.name));
   const ate = new Date(c.ate).toLocaleTimeString(i.locale, { hour: '2-digit', minute: '2-digit', timeZone: fusoDo(i.guild) });
   await comTicket(t.chamado(voz.name, ate), [linha]);
   avisarSuporte(i.guild, `chamou o suporte na call 🔊 ${limpa(voz.name, 80)}, por 1 hora`);

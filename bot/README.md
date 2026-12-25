@@ -53,10 +53,10 @@ falam por este mesmo bot.**
   `modo` (Sentinela, Ronda ou Manual), `nivel` (Sempre autorizar ou Por
   conta) e `registro` (com ou sem o trecho). Sem opção, mostra como está. A IA
   principal também configura, com `/guardiao` (e o dono confirma).
-- **`/musecall-suporte`**: só o **dono do servidor**. Chama a IA de suporte do
-  MuseCall pra call em que ele está, por 1 hora. Com `acesso:sempre`, ela pode
-  entrar em qualquer call com gente do servidor, até ele encerrar (`acesso:encerrar`
-  ou o botão). Ela
+- **`/musecall-suporte`**: só o **dono do servidor**. Dois modos:
+  **Livre** (a IA de suporte do MuseCall entra em qualquer call com gente, quando
+  precisar, sem prazo) ou **Só por comando** (o padrão: só na call em que ele chamar, por
+  1 hora). **Encerrar o acesso** ou o botão corta. Ela
   ouve e conversa, não mexe em nada, e a call é avisada quando ela entra e sai.
 - **`/musecall-plano`**: o plano do servidor (Grátis ou Full) e, pro dono, o
   botão do **teste de 7 dias do Full**, se o servidor ainda não usou. Pra quem pode
