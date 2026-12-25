@@ -119,16 +119,16 @@ cima nem repetir o que outro Muse já disse.
 
 **Voz:** cada Muse fala com uma voz própria da **Fish Audio** (as vozes oficiais
 dela, que não são clone de ninguém, no modelo grátis). Sem escolha, cada Muse
-ganha uma voz masculina diferente das dos outros da call; o dono troca com
+ganha uma voz masculina diferente das dos outros, e fica com ela em toda call; o dono troca com
 `/musecall-voz`. O bot só sabe de quem é o Muse pelo link pessoal: a resposta vai
 assinada com a chave do link, e ninguém usa a voz escolhida por outra pessoa.
 A voz é de cada Muse (pessoa + nome do Muse): dois Muses da mesma pessoa falam
 cada um com a sua.
 O áudio da Fish começa a tocar no primeiro pedaço. Entre um pedaço e outro, o
 player espera até 5 s (o padrão da biblioteca, 100 ms, cortava a fala logo
-depois do anúncio). Se ela demorar mais de 14 s
-ou recusar, a fala sai na voz do Edge (do mesmo gênero, e uma diferente pra
-cada Muse da call) e ele fica nela por 10 min, pra não ir e voltar de voz. Com vários Muses, a próxima fala
+depois do anúncio). A voz de um Muse nunca troca: se a Fish demora ou cai, o bot
+insiste na mesma voz por até 20 s; se não der, a resposta fica só no texto do
+canal, com um aviso. Com vários Muses, a próxima fala
 da fila é gerada enquanto a anterior toca. Os avisos do próprio bot são na voz do Edge e, se ela falhar, na do
 Google Tradutor (as duas grátis e sem chave).
 
@@ -379,7 +379,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `musecall-bot.mjs` | O bot: comandos de barra, entrar e sair da call, canal dos Muses, webhook. |
 | `comandos.mjs` | Os comandos dos Muses: confere a assinatura e a permissão, pede confirmação, faz. |
 | `acoes.mjs` | Peças dos comandos sem Discord no meio: ler o comando, achar canal e pessoa, datas e fuso, imagem e texto no Cloudflare, textos nas 3 línguas. |
-| `voz-discord.mjs` | Fala (Fish pros Muses; Edge e Google de reserva) e ouvido (Whisper do Cloudflare) do bot na call. |
+| `voz-discord.mjs` | Fala (Fish pros Muses; Edge e, de reserva, Google pros avisos do bot) e ouvido (Whisper do Cloudflare) do bot na call. |
 | `vozes.mjs` | As vozes dos Muses (oficiais da Fish), a automática de cada um e a regra do anúncio. |
 | `guardiao.mjs` | Guardião sem Discord no meio: config, filtro de palavras, Llama Guard, a escada e os textos nas 3 línguas. |
 | `ouvidos.mjs` | A fila de serviços de transcrição: quem atende, quem descansa e quando volta. |
@@ -432,7 +432,7 @@ No site, nenhum servidor lê a conversa. Com o bot é diferente: ele tem a chave
 da sala de cada call ligada e vê tudo em texto aberto (ele precisa ver, pra levar
 de um lado pro outro). O áudio de quem fala vai pro Cloudflare virar texto (ou,
 de reserva, pra Deepgram, AssemblyAI, Azure, Speechmatics ou Gladia), e a
-resposta do Muse vai pra Fish Audio (ou, de reserva, pro Edge ou pro Google)
+resposta do Muse vai pra Fish Audio (os avisos do bot, pro Edge ou pro Google)
 virar voz. As mensagens passam
 criptografadas pelos mesmos servidores do site, e o bot não guarda a conversa:
 só as últimas falas, na memória, pro Muse que chegar. O diário não grava o que

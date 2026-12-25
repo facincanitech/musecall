@@ -21,35 +21,24 @@ function comTempo(promessa, ms, nome) {
 
 // ---------- Fala ----------
 
-// Muse é masculino: voz masculina nos três idiomas (a feminina é a reserva de
-// quem escolheu uma voz feminina da Fish). A primeira é a do próprio bot. Cada
-// Muse da call tem uma reserva diferente (reservaDaCall, no vozes.mjs). Todas
-// provadas falando o idioma em 25/12/2026: as "Multilingual" alemã, francesa e
-// italiana não servem, leem português com a pronúncia delas.
+// Muse é masculino: voz masculina nos três idiomas (a do próprio bot, e a dos
+// Muses quando o bot roda sem a chave da Fish; a feminina, de quem escolheu uma).
 export const VOZ_EDGE = {
-  pt: {
-    m: ['pt-BR-AntonioNeural', 'en-US-AndrewMultilingualNeural', 'en-US-BrianMultilingualNeural', 'pt-PT-DuarteNeural'],
-    f: ['pt-BR-FranciscaNeural', 'pt-BR-ThalitaMultilingualNeural', 'en-US-AvaMultilingualNeural', 'en-US-EmmaMultilingualNeural'],
-  },
-  en: { m: ['en-US-AndrewNeural', 'en-US-GuyNeural', 'en-US-EricNeural', 'en-US-BrianNeural'], f: ['en-US-AvaNeural', 'en-US-JennyNeural', 'en-US-EmmaNeural'] },
-  es: { m: ['es-MX-JorgeNeural', 'es-ES-AlvaroNeural', 'es-US-AlonsoNeural'], f: ['es-MX-DaliaNeural', 'es-US-PalomaNeural'] },
+  pt: { m: 'pt-BR-AntonioNeural', f: 'pt-BR-FranciscaNeural' },
+  en: { m: 'en-US-AndrewNeural', f: 'en-US-AvaNeural' },
+  es: { m: 'es-MX-JorgeNeural', f: 'es-MX-DaliaNeural' },
 };
-// Mais Muses que vozes: repete a lista, mais grave e depois mais aguda.
-const TONS = [null, '-25Hz', '+25Hz'];
-export function vozEdge(lang, g, n = 0) {
-  const lista = (VOZ_EDGE[lang] || VOZ_EDGE.pt)[g === 'f' ? 'f' : 'm'];
-  return { nome: lista[n % lista.length], tom: TONS[Math.floor(n / lista.length) % TONS.length] };
-}
+const vozEdge = (lang, g) => (VOZ_EDGE[lang] || VOZ_EDGE.pt)[g === 'f' ? 'f' : 'm'];
 const LANG_GOOGLE = { pt: 'pt-BR', en: 'en', es: 'es' };
 let edgeForaAte = 0; // o Edge falhou: fica de lado um tempo, pra não atrasar cada fala
 
 const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-async function falaEdge(texto, { nome, tom }) {
+async function falaEdge(texto, nome) {
   const tts = new MsEdgeTTS();
   try {
     await tts.setMetadata(nome, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(xml(texto), tom ? { pitch: tom } : undefined);
+    const { audioStream } = tts.toStream(xml(texto));
     const partes = [];
     await new Promise((ok, falha) => {
       audioStream.on('data', (d) => partes.push(d));
@@ -62,6 +51,14 @@ async function falaEdge(texto, { nome, tom }) {
     return mp3;
   } finally {
     try { tts.close(); } catch {}
+  }
+}
+
+// Conexão derrubada é comum e volta logo: tenta até 5 vezes.
+async function insistirEdge(texto, nome) {
+  for (let n = 1; ; n++) {
+    try { return await falaEdge(texto, nome); } catch (e) { if (n >= 5) throw e; }
+    await espera(300);
   }
 }
 
@@ -109,16 +106,13 @@ export async function autoteste(log) {
 }
 
 // Texto -> MP3. Tenta o Edge; se falhar, o Google (e o Edge descansa 10 min).
-// n: qual das vozes do Edge (a reserva de cada Muse).
-export async function sintetizar(texto, lang, log = () => {}, g = 'm', n = 0) {
+// fixa: só a do Edge (o Muse que escolheu essa voz não fala com outra).
+export async function sintetizar(texto, lang, log = () => {}, g = 'm', fixa = false) {
   texto = pronuncia(texto, lang);
+  if (fixa) return comTempo(insistirEdge(texto, vozEdge(lang, g)), 12000, 'Edge');
   if (Date.now() > edgeForaAte) {
     try {
-      // Conexão derrubada é comum e volta na hora: tenta de novo e, por último, com
-      // a voz de sempre (se foi a do Muse que saiu do ar).
-      return await comTempo(falaEdge(texto, vozEdge(lang, g, n))
-        .catch(() => falaEdge(texto, vozEdge(lang, g, n)))
-        .catch(() => falaEdge(texto, vozEdge(lang, g))), 12000, 'Edge');
+      return await comTempo(insistirEdge(texto, vozEdge(lang, g)), 12000, 'Edge');
     } catch (e) {
       edgeForaAte = Date.now() + 10 * 60 * 1000;
       log('voz do Edge falhou, usando a do Google por 10 min:', e.message);
@@ -130,97 +124,122 @@ export async function sintetizar(texto, lang, log = () => {}, g = 'm', n = 0) {
 // ---------- Voz dos Muses (Fish Audio) ----------
 // Modelo grátis ("s3-pro-free", uso justo, sem cota escrita). O áudio vem aos
 // pedaços: começa a tocar no primeiro, sem esperar a fala inteira. Ela
-// leva de 4 a 8 s pra começar, e às vezes mais: com 8 s de limite e 2 min de
-// castigo, quase metade das falas saía na voz errada (medido em 24/12/2026).
-// Agora espera até 14 s, com a do Edge (do mesmo gênero) já pronta desde os 8 s,
-// e só descansa se recusar ou demorar duas vezes seguidas.
-// Falhou: aquele Muse fica na reserva por 10 min (fica), senão ele vai e volta
-// de voz a cada fala. Os outros seguem na Fish.
-const TEMPO_FISH = { reserva: 8000, limite: 14000, fica: 10 * 60e3 };
-const naReserva = new Map(); // id da voz -> até quando
+// leva de 4 a 8 s pra começar, e às vezes mais de 14.
+// A voz de um Muse NUNCA troca: se a Fish não responde, tenta de novo nela mesma
+// (o 2º pedido sai aos 8 s, com o 1º ainda valendo: vale o que chegar antes). Se
+// não der em 20 s, a fala fica só no texto do canal (quem chama avisa).
+const TEMPO_FISH = { outra: 8000, limite: 20000, pausa: 1500 };
 // Lida na hora: no PC, o .env só carrega depois dos imports.
 const chaveFish = () => (process.env.FISH_API_KEY || '').trim();
-let fishForaAte = 0, demoras = 0;
+let fishForaAte = 0, falhas = 0;
 export const temFish = () => !!chaveFish();
 
 class ErroFish extends Error {
   constructor(status, msg) { super('Fish: HTTP ' + status + (msg ? ' ' + msg : '')); this.status = status; }
 }
 
-async function falaFish(texto, ref, espera) {
-  const parar = new AbortController();
-  const limite = setTimeout(() => parar.abort(), espera); // até o primeiro pedaço
-  try {
-    const r = await fetch('https://api.fish.audio/v1/tts', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + chaveFish(), 'Content-Type': 'application/json', model: 's3-pro-free' },
-      body: JSON.stringify({ text: texto, reference_id: ref, format: 'mp3', mp3_bitrate: 64, latency: 'balanced' }),
-      signal: parar.signal,
-    });
-    if (!r.ok) {
-      const j = await r.json().catch(() => ({}));
-      throw new ErroFish(r.status, String(j.message || '').slice(0, 80));
-    }
-    const leitor = r.body.getReader();
-    const primeiro = await leitor.read();
-    if (primeiro.done || !primeiro.value?.length) throw new Error('Fish: áudio vazio');
-    clearTimeout(limite);
-    // O resto vem enquanto toca; uma fala não passa de 60 s.
-    const fim = setTimeout(() => parar.abort(), 60000);
-    // Baixa sem esperar quem toca: a fala preparada antes da hora fica na memória
-    // (uns 100 KB) até chegar a vez dela.
-    const saida = new PassThrough({ highWaterMark: 8 * 1024 * 1024 });
-    saida.write(Buffer.from(primeiro.value));
-    (async () => {
-      try {
-        for (;;) {
-          const { done, value } = await leitor.read();
-          if (done) break;
-          saida.write(Buffer.from(value));
-        }
-      } catch {
-        // caiu no meio: toca o que chegou
-      } finally {
-        clearTimeout(fim);
-        saida.end();
-      }
-    })();
-    return saida;
-  } finally {
-    clearTimeout(limite);
+// parar: cancela o pedido (vale até o primeiro pedaço chegar).
+async function falaFish(texto, ref, parar) {
+  const r = await fetch('https://api.fish.audio/v1/tts', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + chaveFish(), 'Content-Type': 'application/json', model: 's3-pro-free' },
+    body: JSON.stringify({ text: texto, reference_id: ref, format: 'mp3', mp3_bitrate: 64, latency: 'balanced' }),
+    signal: parar.signal,
+  });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new ErroFish(r.status, String(j.message || '').slice(0, 80));
   }
-}
-
-// Quanto tempo a Fish fica de lado depois de um erro.
-function descansoFish(e) {
-  if (e.status === 401 || e.status === 403) return 6 * 3600e3; // chave errada
-  if (e.status === 402) return 30 * 60e3; // sem crédito ou passou do uso justo
-  if (e.status === 429) return 20e3; // muitas falas ao mesmo tempo
-  return ++demoras >= 2 ? 60e3 : 0; // demorou, caiu, 5xx
-}
-
-// Texto -> áudio pra tocar na call. voz: a do Muse (vozes.mjs); sem ela (o
-// próprio bot) ou sem a Fish, é a voz do Edge. Devolve { audio, motor }.
-export async function audioPraFalar(texto, lang, voz, log = () => {}, tempo = TEMPO_FISH) {
-  let reserva = null; // a fala no Edge, adiantada quando a Fish demora
-  const adiantar = () => { reserva ||= sintetizar(texto, lang, log, voz?.g, voz?.reserva); reserva.catch(() => {}); return reserva; };
-  if (voz?.ref && chaveFish() && Date.now() >= fishForaAte && Date.now() >= (naReserva.get(voz.id) || 0)) {
-    const t = setTimeout(adiantar, tempo.reserva);
+  const leitor = r.body.getReader();
+  const primeiro = await leitor.read();
+  if (primeiro.done || !primeiro.value?.length) throw new Error('Fish: áudio vazio');
+  // O resto vem enquanto toca; uma fala não passa de 60 s.
+  const fim = setTimeout(() => parar.abort(), 60000);
+  // Baixa sem esperar quem toca: a fala preparada antes da hora fica na memória
+  // (uns 100 KB) até chegar a vez dela.
+  const saida = new PassThrough({ highWaterMark: 8 * 1024 * 1024 });
+  saida.write(Buffer.from(primeiro.value));
+  (async () => {
     try {
-      const audio = await falaFish(pronuncia(texto, lang), voz.ref, tempo.limite);
-      demoras = 0;
-      return { audio, motor: 'Fish ' + voz.id };
-    } catch (e) {
-      const descanso = descansoFish(e);
-      fishForaAte = Date.now() + descanso;
-      naReserva.set(voz.id, Date.now() + (tempo.fica || 0));
-      log('voz da Fish falhou, esta fala sai no Edge | descanso', Math.round(descanso / 1000), 's |', e.name === 'AbortError' ? 'Fish: demorou' : e.message);
+      for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        saida.write(Buffer.from(value));
+      }
+    } catch {
+      // caiu no meio: toca o que chegou
     } finally {
-      clearTimeout(t);
+      clearTimeout(fim);
+      saida.end();
     }
+  })();
+  return saida;
+}
+
+// Chave errada ou uso justo esgotado: insistir não adianta.
+const definitivo = (e) => [400, 401, 402, 403, 404].includes(e.status);
+
+// Insiste na mesma voz até sair ou acabar o tempo.
+function falaFirme(texto, ref, tempo) {
+  return new Promise((ok, falha) => {
+    const vivos = new Set(), ate = Date.now() + tempo.limite;
+    let acabou = false, ultimo = null;
+    const fim = (como, valor, menos) => {
+      if (acabou) return;
+      acabou = true;
+      clearTimeout(outra);
+      clearTimeout(limite);
+      for (const p of vivos) if (p !== menos) p.abort();
+      como(valor);
+    };
+    const tentar = async () => {
+      while (!acabou) {
+        const parar = new AbortController();
+        vivos.add(parar);
+        try { return fim(ok, await falaFish(texto, ref, parar), parar); }
+        catch (e) {
+          vivos.delete(parar);
+          if (acabou) return;
+          ultimo = e;
+          if (definitivo(e) || Date.now() + tempo.pausa >= ate) return fim(falha, e);
+          await espera(tempo.pausa); // recusou ou caiu: um respiro e de novo
+        }
+      }
+    };
+    const outra = setTimeout(tentar, tempo.outra);
+    const limite = setTimeout(() => fim(falha, ultimo || new Error('Fish: demorou')), tempo.limite);
+    tentar();
+  });
+}
+
+// Quanto tempo a Fish fica de lado depois de desistir de uma fala (as próximas
+// ficam no texto na hora, sem prender a fila 20 s cada uma).
+function descansoFish(e) {
+  if (e.status === 401 || e.status === 403) return 60 * 60e3; // chave errada
+  if (e.status === 402) return 5 * 60e3; // passou do uso justo
+  if (definitivo(e)) return 0; // o problema é desta voz ou desta fala
+  return ++falhas >= 2 ? 60e3 : 0;
+}
+
+// Texto -> áudio pra tocar na call. voz: a do Muse (vozes.mjs); sem ela, é o
+// próprio bot (Edge, ou Google se ele cair). A voz de um Muse não tem reserva: se
+// ela não sai, dá erro. Devolve { audio, motor }.
+export async function audioPraFalar(texto, lang, voz, log = () => {}, tempo = TEMPO_FISH) {
+  if (!voz?.ref || !chaveFish()) {
+    const audio = await sintetizar(texto, lang, log, voz?.g, !!voz);
+    return { audio, motor: voz ? 'Edge' : motorDaVoz() };
   }
-  const audio = await adiantar();
-  return { audio, motor: motorDaVoz() };
+  if (Date.now() < fishForaAte) throw new Error('Fish: descansando');
+  try {
+    const audio = await falaFirme(pronuncia(texto, lang), voz.ref, tempo);
+    falhas = 0;
+    return { audio, motor: 'Fish ' + voz.id };
+  } catch (e) {
+    const descanso = descansoFish(e);
+    fishForaAte = Date.now() + descanso;
+    log('voz da Fish falhou, esta fala fica só no texto | descanso', Math.round(descanso / 1000), 's |', e.message);
+    throw e;
+  }
 }
 
 // Tira o que a voz leria errado: links, markdown, emoji.

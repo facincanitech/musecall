@@ -32,7 +32,7 @@ import { criarComandos } from './comandos.mjs';
 import { criarMuseGuard } from './museguard.mjs';
 import { criarAcompanhar, origemDe, tAcompanhar } from './acompanhar.mjs';
 import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
-import { EDGE, acharVoz, opcoesDeVoz, reservaDaCall, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
+import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
 import { criarGuardiao } from './guardiao-discord.mjs';
 import { AUTONOMIAS, TEXTOS_CONFIG, tc } from './config.mjs';
 import { TEXTOS_AVISOS, criarAvisos, tAvisos } from './avisos.mjs';
@@ -467,6 +467,14 @@ function avisarSurdo(est) {
   falar(est, texto);
 }
 
+// A voz do Muse não saiu: ele não fala com a de outro. A resposta já está no canal,
+// em texto; avisa lá, no máximo uma vez a cada 10 min.
+function avisarSemVoz(est, quem) {
+  if (!est.texto || Date.now() - (est.avisouSemVoz || 0) < 10 * 60e3) return;
+  est.avisouSemVoz = Date.now();
+  est.texto.send({ content: '🔈 ' + tAvisos(est.lang).semVoz(limpa(quem?.n || 'Muse', 40)), allowedMentions: { parse: [] } }).catch(() => {});
+}
+
 // Som curto na call, só com o bot calado e sem nada na fila.
 function tocarSom(est, som) {
   if (est.tocando || est.fila.length || !est.conexao || est.player?.state.status !== AudioPlayerStatus.Idle) return false;
@@ -493,7 +501,7 @@ async function abrir(voz, cfg) {
     webhook: await webhookDe(texto, cfg),
     ponte: null, conexao: null, player: null, fila: [], tocando: false,
     ouvindo: new Map(), vazia: null, digitando: null,
-    vozDe: new Map(), reservas: new Map(), // Muse -> id da voz nesta call
+    vozDe: new Map(), // Muse -> id da voz nesta call
     museDe: new Map(), // id do Discord do dono -> nome do Muse dele (pro teste de voz)
   };
   est.avisos = criarAvisos({
@@ -608,11 +616,19 @@ async function donoDoMuse(est, item) {
 // automática, mesmo com a da pessoa escolhida).
 const chaveVoz = (uid, quem) => uid + '|' + normNome(quem || 'muse');
 function vozDoMuse(est, item, u) {
-  const vozes = servidores[est.voz.guild.id]?.vozes || {};
+  const srv = servidores[est.voz.guild.id] ||= {};
+  const vozes = srv.vozes || {};
   const chave = u ? chaveVoz(u, item.quem) : chaveMuse(item.quem, item.dono);
   const escolhida = u ? vozes[chave] ?? vozes[u] : null;
-  const voz = vozDaCall(est.lang, est.vozDe, chave, escolhida === 'auto' ? null : escolhida);
-  return { ...voz, reserva: reservaDaCall(est.reservas, chave, voz.g) };
+  const dele = escolhida === 'auto' ? null : escolhida;
+  const voz = vozDaCall(est.lang, est.vozDe, chave, dele, srv.vozFixa);
+  // A automática fica guardada: a mesma em toda call, até depois de o bot reiniciar.
+  // Só de quem provou quem é (u), pra ninguém encher a lista com nome inventado.
+  if (u && !dele && srv.vozFixa?.[chave] !== voz.id && Object.keys(srv.vozFixa || {}).length < 200) {
+    (srv.vozFixa ||= {})[chave] = voz.id;
+    salvarServidores();
+  }
+  return voz;
 }
 
 // O Guardião fala com a voz da IA principal do servidor (a que o dono escolheu
@@ -793,6 +809,7 @@ async function tocarProxima(est) {
     }
   } catch (e) {
     log('falar na call falhou', est.voz.id, e.message);
+    avisarSemVoz(est, quem);
   }
   est.tocando = est.soando = false;
   tocarProxima(est);
@@ -958,7 +975,7 @@ async function visitarComMuseGuard(voz) {
     voz, museguard: true, soGuarda: true, guardaDesde: Date.now(), cfg: {}, texto: null,
     lang: canais[voz.id]?.lang || idiomaDoServidor(voz.guild),
     ponte: { muses: () => [], definirGente() {}, definirVoz() {} },
-    conexao: null, player: null, fila: [], tocando: false, ouvindo: new Map(), vazia: null, vozDe: new Map(), reservas: new Map(),
+    conexao: null, player: null, fila: [], tocando: false, ouvindo: new Map(), vazia: null, vozDe: new Map(),
   };
   guardas.set(voz.id, est);
   try {
@@ -1060,12 +1077,14 @@ function trocarVoz(guild, uid, voz, { nome, dono } = {}) {
     if (voz) vozes[uid] = voz.id;
     else delete vozes[uid];
   }
+  // Automática de novo: escolhe outra vez.
+  const fixas = servidores[guild.id].vozFixa || {};
+  for (const k of Object.keys(fixas)) if (nome ? k === chaveVoz(uid, nome) : meus(k)) delete fixas[k];
   salvarServidores();
   log('voz de Muse trocada', guild.id, '|', voz ? voz.id : 'automática', '|', nome ? 'um Muse' : 'todos da pessoa');
   const est = [...pontes.values()].find((e) => e.voz.guild.id === guild.id && e.conexao);
   if (!est) return false;
   const quem = nome || est.museDe.get(uid) || tx(est.lang).seuMuse;
-  // Automática de novo: escolhe outra vez.
   for (const k of [...est.vozDe.keys()]) if (nome ? k === chaveVoz(uid, nome) : meus(k)) est.vozDe.delete(k);
   falar(est, tx(est.lang).vozTeste(quem), { n: quem, d: dono || '' }, voz || vozDoMuse(est, { quem, dono: dono || '' }, uid));
   return true;

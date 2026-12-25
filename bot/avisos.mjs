@@ -39,18 +39,21 @@ export const SONS = {
 
 export const TEXTOS_AVISOS = {
   pt: {
+    semVoz: (muse) => `A voz de **${muse}** não respondeu agora. A resposta está aqui em texto, e a voz volta sozinha.`,
     surdo: 'Atenção: acabou a minha cota de ouvir. Por enquanto, os Muses só leem o que for escrito no chat. Eu volto a ouvir sozinho assim que liberar.',
     opSons: 'Sons na call: quando o Muse recebe a fala e quando começa a responder.',
     escolha: { ligar: 'Ligar', desligar: 'Desligar' },
     mudou: { ligar: '🔔 Sons **ligados** na call.', desligar: '🔕 Sons **desligados** na call. As marcas 👂 e ✍️ continuam no canal da transcrição.' },
   },
   en: {
+    semVoz: (muse) => `**${muse}**’s voice didn’t respond just now. The reply is here in text, and the voice comes back on its own.`,
     surdo: 'Heads up: I’m out of listening quota. For now, the Muses only read what is written in the chat. I’ll start listening again on my own as soon as it frees up.',
     opSons: 'Sounds in the call: when the Muse gets a line and when it starts replying.',
     escolha: { ligar: 'Turn on', desligar: 'Turn off' },
     mudou: { ligar: '🔔 Sounds are **on** in the call.', desligar: '🔕 Sounds are **off** in the call. The 👂 and ✍️ marks stay in the transcript channel.' },
   },
   es: {
+    semVoz: (muse) => `La voz de **${muse}** no respondió ahora. La respuesta está aquí en texto, y la voz vuelve sola.`,
     surdo: 'Atención: se acabó mi cuota de escuchar. Por ahora, los Muses solo leen lo que se escribe en el chat. Vuelvo a escuchar solo en cuanto se libere.',
     opSons: 'Sonidos en la llamada: cuando el Muse recibe la frase y cuando empieza a responder.',
     escolha: { ligar: 'Activar', desligar: 'Desactivar' },

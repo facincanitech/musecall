@@ -2,7 +2,7 @@
 // por ela, não são clone de gente de verdade), no modelo grátis. Cada Muse
 // ganha uma diferente; o dono troca quando quiser com /musecall-voz.
 // "edge" é a voz de sempre (Microsoft Edge): mais rápida, igual pra todos.
-// g: gênero da voz (a reserva do Edge usa uma do mesmo gênero).
+// g: gênero da voz (sem a chave da Fish, a do Edge é do mesmo gênero).
 
 export const VOZES = {
   pt: [
@@ -67,40 +67,30 @@ function numero(s) {
 }
 
 // Voz automática: Muse é masculino, então uma das vozes masculinas do idioma,
-// sempre a mesma pro mesmo Muse e, se der, diferente das que já estão na call.
-export function vozAuto(lang, chave, ocupadas = new Set()) {
+// sempre a mesma pro mesmo Muse e, se der, diferente das que já estão na call
+// (ocupadas) e das dos outros Muses do servidor (evitar).
+export function vozAuto(lang, chave, ocupadas = new Set(), evitar = new Set()) {
   const lista = (VOZES[lang] || VOZES.pt).filter((v) => v.g === 'm');
   const ini = numero(chave) % lista.length;
-  for (let k = 0; k < lista.length; k++) {
-    const v = lista[(ini + k) % lista.length];
-    if (!ocupadas.has(v.id)) return v;
-  }
-  return lista[ini];
+  const ordem = lista.map((_, k) => lista[(ini + k) % lista.length]);
+  return ordem.find((v) => !ocupadas.has(v.id) && !evitar.has(v.id)) || ordem.find((v) => !ocupadas.has(v.id)) || lista[ini];
 }
 
 // A voz de um Muse nesta call. vozDe: Map Muse -> id da voz (a da call);
 // escolhida: o id que o dono escolheu com /musecall-voz (ou nada).
-export function vozDaCall(lang, vozDe, chave, escolhida) {
+// fixas: { Muse: id } do servidor, a automática que cada um já tem: sem isso ela
+// era sorteada de novo a cada call.
+export function vozDaCall(lang, vozDe, chave, escolhida, fixas = {}) {
   const dele = acharVoz(escolhida);
   if (dele) { vozDe.set(chave, dele.id); return dele; }
   const ja = acharVoz(vozDe.get(chave));
   if (ja) return ja;
+  const fixa = (VOZES[lang] || VOZES.pt).find((v) => v.id === fixas[chave]);
+  if (fixa) { vozDe.set(chave, fixa.id); return fixa; }
   const ocupadas = new Set([...vozDe.entries()].filter(([k]) => k !== chave).map(([, v]) => v));
-  const voz = vozAuto(lang, chave, ocupadas);
+  const voz = vozAuto(lang, chave, ocupadas, new Set(Object.values(fixas)));
   vozDe.set(chave, voz.id);
   return voz;
-}
-
-// A reserva de um Muse nesta call: o número da voz do Edge pra quando a Fish
-// falha, diferente da dos outros do mesmo gênero. reservas: Map Muse -> { g, n }.
-export function reservaDaCall(reservas, chave, g) {
-  const ja = reservas.get(chave);
-  if (ja?.g === g) return ja.n;
-  const usadas = new Set([...reservas].filter(([k, r]) => k !== chave && r.g === g).map(([, r]) => r.n));
-  let n = 0;
-  while (usadas.has(n)) n++;
-  reservas.set(chave, { g, n });
-  return n;
 }
 
 // Qual anúncio: 'nome' ("Faísca falando"), sempre que dá. De quem ele é só
