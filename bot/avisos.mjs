@@ -33,8 +33,8 @@ function wav(notas, volume) {
 }
 
 export const SONS = {
-  captou: wav([[1046.5, 0, 0.3], [1568, 0, 0.3]], 0.12),
-  escreve: wav([[784, 0, 0.1], [1046.5, 0.13, 0.14]], 0.14),
+  captou: wav([[1046.5, 0, 0.3], [1568, 0, 0.3]], 0.26),
+  escreve: wav([[784, 0, 0.1], [1046.5, 0.13, 0.14]], 0.36),
 };
 
 export const TEXTOS_AVISOS = {
