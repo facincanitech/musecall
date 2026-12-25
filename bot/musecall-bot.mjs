@@ -29,6 +29,7 @@ import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 import { abrirArmazem } from './armazem.mjs';
 import { NINGUEM, fusoPadrao, normNome, ta } from './acoes.mjs';
 import { criarComandos } from './comandos.mjs';
+import { criarAcompanhar, origemDe, tAcompanhar } from './acompanhar.mjs';
 import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
 import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
 import { criarGuardiao } from './guardiao-discord.mjs';
@@ -528,6 +529,7 @@ async function fechar(id) {
   pontes.delete(id);
   suporte.fecharVisita(est, 'a call fechou', false).catch(() => {});
   clearTimeout(est.vazia);
+  clearTimeout(est.relogioMudar);
   digitar(est, false);
   est.avisos.fechar();
   for (const f of est.ouvindo.values()) f.destroy();
@@ -625,6 +627,7 @@ async function entrarNaCall(est) {
     throw new Error('não consegui conectar na call (' + e.message + ')');
   }
   est.conexao = con;
+  est.mudando = false;
   if (!est.player) {
     // A Fish manda o áudio aos pedaços, enquanto gera: entre uma frase e outra
     // pode faltar áudio por um instante. O padrão da biblioteca encerra a fala
@@ -653,9 +656,41 @@ async function entrarNaCall(est) {
   tocarProxima(est); // o que os Muses disseram enquanto conectava
 }
 
+// O pessoal foi pra outra call: a sala vai junto (os links dos Muses não mudam).
+async function levarSala(est, voz) {
+  const antes = est.voz;
+  est.mudando = true; // a fila de falas espera a conexão nova
+  clearTimeout(est.vazia);
+  est.vazia = null;
+  for (const f of est.ouvindo.values()) f.destroy();
+  est.ouvindo.clear();
+  pontes.delete(antes.id);
+  pontes.set(voz.id, est);
+  est.voz = voz;
+  const origem = Object.keys(canais).find((k) => canais[k] === est.cfg);
+  if (origem === voz.id) delete est.cfg.em; else est.cfg.em = voz.id;
+  salvar();
+  try {
+    getVoiceConnection(voz.guild.id)?.destroy();
+    await entrarNaCall(est);
+  } catch (e) {
+    est.mudando = false;
+    await sairDaCall(voz.id, 'não consegui ir junto: ' + e.message);
+    return;
+  }
+  // Sem o #muse-transcrição, o texto ia no chat da call antiga: passa pro desta.
+  if (est.texto.id === antes.id) { est.texto = voz; est.webhook = await webhookDe(voz, est.cfg); }
+  est.ponte.renomear('🔊 ' + voz.name + ' (Discord)');
+  const t = tAcompanhar(est.lang);
+  falar(est, t.voz);
+  voz.send({ content: t.texto, allowedMentions: { parse: [] } }).catch(() => {});
+  if (est.texto.id !== voz.id) est.texto.send({ content: tx(est.lang).inicioCall(voz.name), allowedMentions: { parse: [] } }).catch(() => {});
+  atualizarStatus();
+}
+
 async function sairDaCall(id, motivo) {
-  const cfg = canais[id];
-  if (cfg && cfg.naCall) { cfg.naCall = false; salvar(); }
+  const cfg = cfgDa(id);
+  if (cfg && (cfg.naCall || cfg.em)) { cfg.naCall = false; delete cfg.em; salvar(); }
   log('saí da call', id, '(' + motivo + ')');
   const est = pontes.get(id);
   if (est) await cmds.fimDaCall(est); // a ata, se estiver ligada (não quando o bot só reinicia)
@@ -684,7 +719,7 @@ function mostrarVez(est, agora = est.falandoAgora) {
 }
 
 async function tocarProxima(est) {
-  if (est.tocando || !est.conexao || !est.player) return;
+  if (est.tocando || est.mudando || !est.conexao || !est.player) return;
   while (est.fila.length && Date.now() - est.fila[0].hora > FALA_VELHA) { est.fila.shift(); log('fala velha descartada', est.voz.id); }
   if (!est.fila.length) return mostrarVez(est, null);
   est.tocando = true;
@@ -797,6 +832,9 @@ function vigiarVazia(est) {
     if (humanosNa(est.voz) === 0 && pontes.get(est.voz.id) === est) sairDaCall(est.voz.id, 'call vazia');
   }, VAZIA_SAI);
 }
+
+// A configuração da call: a da sala que veio pra ela, ou a dela mesma.
+const cfgDa = (id) => canais[origemDe(canais, id)];
 
 // Garante a sala aberta e o bot dentro da call.
 async function ligar(voz, cfg, avisar) {
@@ -993,7 +1031,7 @@ async function prepararCall(i, t) {
     await sairDaCall(atual.joinConfig.channelId, 'foi pra outra call');
   }
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  let cfg = canais[voz.id];
+  let cfg = cfgDa(voz.id);
   if (!cfg) {
     cfg = canais[voz.id] = { segredo: novoSegredo(), guild: i.guild.id, lang: idiomaDe(i.locale), texto: null, webhook: null, naCall: false };
     salvar();
@@ -1099,7 +1137,7 @@ async function aoComando(i) {
 
   const voz = callDo(i);
 
-  if (!voz || !canais[voz.id]) return responder(i, t.naoLigado);
+  if (!voz || !cfgDa(voz.id)) return responder(i, t.naoLigado);
 
   if (i.commandName === 'musecall-sair') {
     if (pontes.get(voz.id)?.soGuarda) {
@@ -1113,7 +1151,7 @@ async function aoComando(i) {
 
   if (i.commandName === 'musecall-novo-link') {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
-    const cfg = canais[voz.id];
+    const cfg = cfgDa(voz.id);
     const estava = !!pontes.get(voz.id)?.conexao;
     await fechar(voz.id);
     cfg.segredo = novoSegredo();
@@ -1360,10 +1398,12 @@ client.once(Events.ClientReady, async (c) => {
     }
     // Estava na call antes de reiniciar (publicação nova no Render): volta, se tiver
     // gente. Espera uns segundos pro bot velho largar a call antes.
-    if (cfg.naCall && humanosNa(canal) > 0) {
-      setTimeout(() => ligar(canal, cfg, false).catch((e) => log('voltar pra call falhou', id, e.message)), 8000);
-    } else if (cfg.naCall) {
+    const alvo = (cfg.em && await c.channels.fetch(cfg.em).catch(() => null)) || canal; // tinha ido junto pra outra
+    if (cfg.naCall && humanosNa(alvo) > 0) {
+      setTimeout(() => ligar(alvo, cfg, false).catch((e) => log('voltar pra call falhou', id, e.message)), 8000);
+    } else if (cfg.naCall || cfg.em) {
       cfg.naCall = false;
+      delete cfg.em;
       salvar();
     }
   }
@@ -1463,8 +1503,10 @@ client.on(Events.MessageCreate, (m) => {
 });
 
 // Gente entrando e saindo da call: sem ninguém por 1 min, o bot sai.
+const acompanhar = criarAcompanhar({ canais, pontes, euId: () => client.user.id, humanosNa, aberta: callAberta, podeEntrar: podeNaCall, mudar: levarSala, log });
 client.on(Events.VoiceStateUpdate, (antes, depois) => {
   guardiao.aoMudarVoz(antes, depois);
+  acompanhar.aoMudarVoz(antes, depois);
   for (const id of new Set([antes.channelId, depois.channelId])) {
     const est = id && pontes.get(id);
     if (est) {

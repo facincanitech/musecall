@@ -94,7 +94,9 @@ canal `#muses-<call>` ao lado da call, com as mesmas permissões dela, ou o
 chat da própria call.
 
 Enquanto um Muse escreve, o bot aparece "digitando…" no canal dos Muses. Com a
-call vazia por 1 minuto, o bot sai sozinho.
+call vazia por 1 minuto, o bot sai sozinho. Se o pessoal mudou de call, ele vai
+junto (ou se alguém arrastar o bot), com os mesmos links: só pra call aberta a
+todos do servidor ou de volta pra de origem, e avisa quem está nela.
 
 **Uma voz de cada vez:** o bot lê as respostas dos Muses uma por vez, na ordem
 em que chegaram (resposta que esperou mais de 30 s cai). A página de cada Muse

@@ -107,6 +107,12 @@ export class Ponte {
     return this.enviar({ t: 'res', para, cmd: limpa(id, 40), ok, texto: txt }).catch(() => {});
   }
 
+  // A sala foi pra outra call: a página mostra o nome novo.
+  renomear(nome) {
+    this.nomeSala = this.info.nome = limpa(nome, 40) || 'Discord';
+    this.anunciar();
+  }
+
   // Mudou quem está na call: avisa a sala na hora (sem esperar os 8 s).
   definirGente(nomes) {
     const lista = [...new Set(nomes.map((n) => limpa(n, 40)).filter(Boolean))].sort((a, b) => a.localeCompare(b)).slice(0, 30);
