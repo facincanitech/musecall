@@ -1,8 +1,39 @@
-// Vozes dos Muses na call do Discord. São as vozes oficiais da Fish Audio (feitas
-// por ela, não são clone de gente de verdade), no modelo grátis. Cada Muse
-// ganha uma diferente; o dono troca quando quiser com /musecall-voz.
-// "edge" é a voz de sempre (Microsoft Edge): mais rápida, igual pra todos.
-// g: gênero da voz (sem a chave da Fish, a do Edge é do mesmo gênero).
+// Vozes dos Muses na call do Discord, de dois tipos:
+// - BASICAS: as do Microsoft Edge, grátis. São o padrão de todo Muse, em qualquer
+//   plano: cada um ganha uma diferente, sempre a mesma.
+// - VOZES, as naturais: as oficiais da Fish Audio (feitas por ela, não são clone de
+//   gente de verdade). Só no Full pago e nos parceiros, pra quem escolher uma com
+//   /musecall-voz (temVozNatural, no planos.mjs).
+// g: gênero da voz.
+
+// Todas provadas falando o idioma: as "Multilingual" alemã, francesa e italiana não
+// servem, leem português com a pronúncia delas. soEscolhida: fica fora da automática.
+const ANDREW = { id: 'andrew', nome: 'Andrew', edge: 'en-US-AndrewMultilingualNeural', g: 'm' };
+const BRIAN = { id: 'brian', nome: 'Brian', edge: 'en-US-BrianMultilingualNeural', g: 'm' };
+const AVA = { id: 'ava', nome: 'Ava', edge: 'en-US-AvaMultilingualNeural', g: 'f' };
+const EMMA = { id: 'emma', nome: 'Emma', edge: 'en-US-EmmaMultilingualNeural', g: 'f' };
+export const BASICAS = {
+  pt: [
+    { id: 'antonio', nome: 'Antônio', edge: 'pt-BR-AntonioNeural', g: 'm' }, ANDREW, BRIAN,
+    { id: 'duarte', nome: 'Duarte (Portugal)', edge: 'pt-PT-DuarteNeural', g: 'm', soEscolhida: true },
+    { id: 'francisca', nome: 'Francisca', edge: 'pt-BR-FranciscaNeural', g: 'f' },
+    { id: 'thalita', nome: 'Thalita', edge: 'pt-BR-ThalitaMultilingualNeural', g: 'f' }, AVA, EMMA,
+  ],
+  en: [
+    ANDREW, BRIAN, { id: 'guy', nome: 'Guy', edge: 'en-US-GuyNeural', g: 'm' }, { id: 'eric', nome: 'Eric', edge: 'en-US-EricNeural', g: 'm' },
+    AVA, EMMA, { id: 'jenny', nome: 'Jenny', edge: 'en-US-JennyNeural', g: 'f' },
+  ],
+  es: [
+    { id: 'jorge', nome: 'Jorge', edge: 'es-MX-JorgeNeural', g: 'm' }, { id: 'alvaro', nome: 'Álvaro', edge: 'es-ES-AlvaroNeural', g: 'm' },
+    { id: 'alonso', nome: 'Alonso', edge: 'es-US-AlonsoNeural', g: 'm' },
+    { id: 'dalia', nome: 'Dalia', edge: 'es-MX-DaliaNeural', g: 'f' }, { id: 'paloma', nome: 'Paloma', edge: 'es-US-PalomaNeural', g: 'f' },
+  ],
+};
+// Mais Muses que vozes: as mesmas, mais graves e depois mais agudas.
+const TONS = [['-grave', '-25Hz'], ['-aguda', '+25Hz']];
+const comTom = (v, [fim, tom]) => ({ ...v, id: v.id + fim, tom });
+// As da automática: Muse é masculino.
+const AUTO = Object.fromEntries(Object.entries(BASICAS).map(([l, vs]) => [l, vs.filter((v) => v.g === 'm' && !v.soEscolhida)]));
 
 export const VOZES = {
   pt: [
@@ -48,15 +79,17 @@ export const VOZES = {
   ],
 };
 
-export const EDGE = { id: 'edge', nome: 'Edge', ref: null, g: 'm' };
-
-const todas = new Map([...Object.values(VOZES).flat(), EDGE].map((v) => [v.id, v]));
+// 'edge': a opção de antes ("a voz de sempre"), pra quem já tinha escolhido.
+const EDGE = { id: 'edge', nome: 'Edge', g: 'm' };
+const basicas = Object.values(BASICAS).flat();
+const todas = new Map([...Object.values(VOZES).flat(), ...basicas, ...TONS.flatMap((t) => basicas.map((v) => comTom(v, t))), EDGE].map((v) => [v.id, v]));
 export const acharVoz = (id) => todas.get(id) || null;
 
-// Lista pro /musecall-voz: as do idioma do servidor primeiro, depois as outras.
-export function opcoesDeVoz(lang) {
-  const primeiro = VOZES[lang] ? lang : 'pt';
-  return [...VOZES[primeiro], ...Object.entries(VOZES).filter(([l]) => l !== primeiro).flatMap(([, v]) => v), EDGE];
+// Lista pro /musecall-voz: as básicas do idioma do servidor e, se o plano tem voz
+// natural, as da Fish (as do idioma primeiro).
+export function opcoesDeVoz(lang, natural = true) {
+  const l = BASICAS[lang] ? lang : 'pt';
+  return [...BASICAS[l], ...(natural ? [...VOZES[l], ...Object.entries(VOZES).filter(([x]) => x !== l).flatMap(([, v]) => v)] : [])];
 }
 
 // Número estável de um texto (a mesma chave cai sempre na mesma voz).
@@ -66,27 +99,30 @@ function numero(s) {
   return h;
 }
 
-// Voz automática: Muse é masculino, então uma das vozes masculinas do idioma,
-// sempre a mesma pro mesmo Muse e, se der, diferente das que já estão na call
-// (ocupadas) e das dos outros Muses do servidor (evitar).
+// Voz automática: uma básica, sempre a mesma pro mesmo Muse e, se der, diferente
+// das que já estão na call (ocupadas) e das dos outros Muses do servidor (evitar).
 export function vozAuto(lang, chave, ocupadas = new Set(), evitar = new Set()) {
-  const lista = (VOZES[lang] || VOZES.pt).filter((v) => v.g === 'm');
-  const ini = numero(chave) % lista.length;
-  const ordem = lista.map((_, k) => lista[(ini + k) % lista.length]);
-  return ordem.find((v) => !ocupadas.has(v.id) && !evitar.has(v.id)) || ordem.find((v) => !ocupadas.has(v.id)) || lista[ini];
+  const base = AUTO[lang] || AUTO.pt;
+  const ini = numero(chave) % base.length;
+  const girada = base.map((_, k) => base[(ini + k) % base.length]);
+  const ordem = [...girada, ...TONS.flatMap((t) => girada.map((v) => comTom(v, t)))];
+  return ordem.find((v) => !ocupadas.has(v.id) && !evitar.has(v.id)) || ordem.find((v) => !ocupadas.has(v.id)) || ordem[0];
 }
 
 // A voz de um Muse nesta call. vozDe: Map Muse -> id da voz (a da call);
 // escolhida: o id que o dono escolheu com /musecall-voz (ou nada).
 // fixas: { Muse: id } do servidor, a automática que cada um já tem: sem isso ela
 // era sorteada de novo a cada call.
-export function vozDaCall(lang, vozDe, chave, escolhida, fixas = {}) {
-  const dele = acharVoz(escolhida);
+// natural: o plano tem as da Fish. Sem elas, quem escolheu uma fala na automática (a
+// escolha fica guardada pra quando assinar).
+export function vozDaCall(lang, vozDe, chave, escolhida, fixas = {}, natural = true) {
+  const pode = (v) => (v && (natural || !v.ref) ? v : null);
+  const dele = pode(acharVoz(escolhida));
   if (dele) { vozDe.set(chave, dele.id); return dele; }
-  const ja = acharVoz(vozDe.get(chave));
+  const ja = pode(acharVoz(vozDe.get(chave)));
   if (ja) return ja;
-  const fixa = (VOZES[lang] || VOZES.pt).find((v) => v.id === fixas[chave]);
-  if (fixa) { vozDe.set(chave, fixa.id); return fixa; }
+  const fixa = acharVoz(fixas[chave]);
+  if (fixa && (AUTO[lang] || AUTO.pt).some((v) => v.edge === fixa.edge)) { vozDe.set(chave, fixa.id); return fixa; }
   const ocupadas = new Set([...vozDe.entries()].filter(([k]) => k !== chave).map(([, v]) => v));
   const voz = vozAuto(lang, chave, ocupadas, new Set(Object.values(fixas)));
   vozDe.set(chave, voz.id);

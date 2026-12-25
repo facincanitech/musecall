@@ -32,7 +32,7 @@ import { criarComandos } from './comandos.mjs';
 import { criarMuseGuard } from './museguard.mjs';
 import { criarAcompanhar, origemDe, tAcompanhar } from './acompanhar.mjs';
 import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
-import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
+import { acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
 import { criarGuardiao } from './guardiao-discord.mjs';
 import { AUTONOMIAS, TEXTOS_CONFIG, tc } from './config.mjs';
 import { TEXTOS_AVISOS, criarAvisos, tAvisos } from './avisos.mjs';
@@ -45,7 +45,7 @@ import { TEXTOS_TICKET, criarTickets } from './tickets.mjs';
 import { TEXTOS_CANAL_PRINCIPAL, criarCanalPrincipal } from './canal-principal.mjs';
 import { criarIdioma } from './idioma-servidor.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
-import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
+import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, temVozNatural, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -110,6 +110,7 @@ const PARCEIROS = lerParceiros(process.env.PARCEIROS);
 log('servidores parceiros (Full):', PARCEIROS.size);
 const planoDo = (gid) => planoDe(servidores[gid], gid, PARCEIROS);
 const full = (gid) => temFull(planoDo(gid));
+const vozNatural = (gid) => temVozNatural(planoDo(gid)); // as da Fish
 const fusoDo = (guild) => idioma.fuso(guild);
 
 const ouvido = criarOuvido({ servicos: ouvidosDoAmbiente(), log });
@@ -161,7 +162,8 @@ const TEXTOS = {
     opcaoVoz: 'A voz (comece a digitar pra buscar)',
     opcaoMuse: 'O nome de um Muse seu, pra trocar só a dele. Vazio: vale pra todos os seus Muses.',
     vozAuto: 'Automática: uma diferente pra cada Muse',
-    vozEdge: 'Edge: a voz de antes, mais rápida e igual pra todos',
+    vozTipo: { natural: 'natural', basica: 'básica' },
+    vozPaga: 'As vozes naturais são do **Full pago**: não entram no Grátis nem no teste. Escolha uma das básicas ou deixe na automática.',
     vozTrocada: (voz, muse) => `Pronto: ${muse || 'seu Muse'} agora fala com a voz **${voz}**. Vale a partir da próxima fala; troque quando quiser com /musecall-voz.`,
     vozVoltouAuto: (muse) => `Pronto: ${muse || 'seu Muse'} volta pra voz automática (uma diferente pra cada Muse da call).`,
     vozTeste: (muse) => `${muse} vai falar assim.`,
@@ -212,7 +214,8 @@ const TEXTOS = {
     opcaoVoz: 'The voice (start typing to search)',
     opcaoMuse: 'The name of one of your Muses, to change only theirs. Empty: applies to all your Muses.',
     vozAuto: 'Automatic: a different one for each Muse',
-    vozEdge: 'Edge: the old voice, faster and the same for everyone',
+    vozTipo: { natural: 'natural', basica: 'basic' },
+    vozPaga: 'Natural voices are part of **paid Full**: they aren’t in Free or in the trial. Pick a basic one or leave it on automatic.',
     vozTrocada: (voz, muse) => `Done: ${muse || 'your Muse'} now speaks with the **${voz}** voice. It applies from the next line; change it anytime with /musecall-voz.`,
     vozVoltouAuto: (muse) => `Done: ${muse || 'your Muse'} is back to the automatic voice (a different one for each Muse in the call).`,
     vozTeste: (muse) => `${muse} will sound like this.`,
@@ -263,7 +266,8 @@ const TEXTOS = {
     opcaoVoz: 'La voz (empieza a escribir para buscar)',
     opcaoMuse: 'El nombre de uno de tus Muses, para cambiar solo la suya. Vacío: vale para todos tus Muses.',
     vozAuto: 'Automática: una distinta para cada Muse',
-    vozEdge: 'Edge: la voz de antes, más rápida e igual para todos',
+    vozTipo: { natural: 'natural', basica: 'básica' },
+    vozPaga: 'Las voces naturales son del **Full pagado**: no entran en el Gratis ni en la prueba. Elige una de las básicas o déjala en automática.',
     vozTrocada: (voz, muse) => `Listo: ${muse || 'tu Muse'} ahora habla con la voz **${voz}**. Vale desde la próxima línea; cámbiala cuando quieras con /musecall-voz.`,
     vozVoltouAuto: (muse) => `Listo: ${muse || 'tu Muse'} vuelve a la voz automática (una distinta para cada Muse de la llamada).`,
     vozTeste: (muse) => `${muse} va a hablar así.`,
@@ -621,10 +625,10 @@ function vozDoMuse(est, item, u) {
   const chave = u ? chaveVoz(u, item.quem) : chaveMuse(item.quem, item.dono);
   const escolhida = u ? vozes[chave] ?? vozes[u] : null;
   const dele = escolhida === 'auto' ? null : escolhida;
-  const voz = vozDaCall(est.lang, est.vozDe, chave, dele, srv.vozFixa);
+  const voz = vozDaCall(est.lang, est.vozDe, chave, dele, srv.vozFixa, vozNatural(est.voz.guild.id));
   // A automática fica guardada: a mesma em toda call, até depois de o bot reiniciar.
   // Só de quem provou quem é (u), pra ninguém encher a lista com nome inventado.
-  if (u && !dele && srv.vozFixa?.[chave] !== voz.id && Object.keys(srv.vozFixa || {}).length < 200) {
+  if (u && voz.id !== dele && srv.vozFixa?.[chave] !== voz.id && Object.keys(srv.vozFixa || {}).length < 200) {
     (srv.vozFixa ||= {})[chave] = voz.id;
     salvarServidores();
   }
@@ -1090,14 +1094,14 @@ function trocarVoz(guild, uid, voz, { nome, dono } = {}) {
   return true;
 }
 
-// Lista do /musecall-voz (o Discord mostra até 25): a automática, as vozes do
-// idioma do servidor e o Edge; digitando, filtra pelo nome ou pelo jeito.
+// Lista do /musecall-voz (o Discord mostra até 25): a automática, as básicas e, no
+// Full pago, as naturais; digitando, filtra pelo nome ou pelo jeito.
 function listaDeVozes(i, busca = normNome(i.options.getFocused() || '')) {
   const lang = [...pontes.values()].find((e) => e.voz.guild.id === i.guild?.id)?.lang || (i.guild ? idiomaDoServidor(i.guild) : idiomaDe(i.locale));
   const t = tx(idiomaDe(i.locale));
   const todas = [
     { name: t.vozAuto, value: 'auto' },
-    ...opcoesDeVoz(lang).map((v) => ({ name: v === EDGE ? t.vozEdge : `${v.nome} · ${v.jeito}`, value: v.id })),
+    ...opcoesDeVoz(lang, !!i.guild && vozNatural(i.guild.id)).map((v) => ({ name: `${v.nome} · ${v.ref ? t.vozTipo.natural + ', ' + v.jeito : t.vozTipo.basica}`, value: v.id })),
   ];
   return todas.filter((o) => !busca || normNome(o.name).includes(busca)).slice(0, 25).map((o) => ({ name: o.name.slice(0, 100), value: o.value }));
 }
@@ -1239,11 +1243,11 @@ async function aoComando(i) {
     const id = i.options.getString('voz');
     const voz = id === 'auto' ? null : acharVoz(id);
     if (id !== 'auto' && !voz) return responder(i, t.vozRuim);
+    if (voz?.ref && !vozNatural(i.guild.id)) return responder(i, t.vozPaga);
     const muse = limpa(i.options.getString('muse') || '', 40);
     const naCall = trocarVoz(i.guild, i.user.id, voz, { nome: muse || undefined, dono: quemDe(i) });
     const teste = naCall ? t.vozOuvir : '';
-    const nomeVoz = voz ? (voz === EDGE ? 'Edge' : voz.nome) : '';
-    return responder(i, (voz ? t.vozTrocada(nomeVoz, muse) : t.vozVoltouAuto(muse)) + teste + (temFish() || voz === EDGE ? '' : t.vozSemFish));
+    return responder(i, (voz ? t.vozTrocada(voz.nome, muse) : t.vozVoltouAuto(muse)) + teste + (temFish() || !voz?.ref ? '' : t.vozSemFish));
   }
 
   // O Guardião: só o dono do servidor liga e configura (a IA principal também, com /guardiao e o Confirmar dele).
@@ -1492,7 +1496,7 @@ const painel = criarPainel({ suporte, senha: process.env.PAINEL_SENHA, client, s
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 
-const cmds = criarComandos({
+const cmds = criarComandos({ vozNatural,
   client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse, trocarVoz, guardiao,
   fusoServ: fusoDo,
   viuPrincipal: (est) => canalPrincipal.guardarCasa(est.voz.guild, est.cfg),

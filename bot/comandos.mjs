@@ -26,7 +26,7 @@ import { AUTONOMIAS, lerConfig, tc } from './config.mjs';
 import { itemDe, modoDe, nivelDe, textoPraIa } from './permissoes.mjs';
 import { TEXTOS_GUARDIAO, falta as faltaGuardiao } from './guardiao.mjs';
 import { limpa, rotuloMuse } from './ponte.mjs';
-import { EDGE, opcoesDeVoz } from './vozes.mjs';
+import { opcoesDeVoz } from './vozes.mjs';
 
 const POSTAVEL = new Set([ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice]);
 const VOZ = new Set([ChannelType.GuildVoice, ChannelType.GuildStageVoice]);
@@ -41,7 +41,7 @@ const MARCACOES = new Set(['marcada', 'tirada', 'ativada']); // no histórico: o
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
 
-export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, viuPrincipal = () => {}, fusoServ = (guild) => fusoPadrao(guild.preferredLocale), guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 6 }) {
+export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, vozNatural = () => true, viuPrincipal = () => {}, fusoServ = (guild) => fusoPadrao(guild.preferredLocale), guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 6 }) {
   const pintor = criarPintor({ conta, token, log });
   const redator = criarRedator({ conta, token, log });
   const vistos = new Set(); // comandos já feitos (a mesma mensagem chega por vários caminhos)
@@ -331,15 +331,17 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   // dono do link, cmd.u, conferido pela assinatura). Sem nome, lista as vozes.
   FAZ.voz = async ({ args, a, est, cmd }) => {
     const pedido = args.join(' ').trim();
-    const lista = opcoesDeVoz(est.lang);
-    const nomeDe = (v) => (v === EDGE ? 'Edge' : v.nome);
-    if (!pedido) return { ok: true, texto: a.vozes(lista.map((v) => (v === EDGE ? 'Edge' : `${v.nome} (${v.jeito})`)).join(', ')) };
+    const natural = vozNatural(est.voz.guild.id);
+    const lista = opcoesDeVoz(est.lang, natural);
+    if (!pedido) return { ok: true, texto: a.vozes(lista.map((v) => (v.jeito ? `${v.nome} (${v.jeito})` : v.nome)).join(', ')) + (natural ? '' : ' ' + a.vozPaga) };
     const busca = normNome(pedido);
     const auto = ['auto', 'automatica', 'automatico', 'automatic', 'padrao', 'default'].includes(busca);
-    const voz = auto ? null : lista.find((v) => normNome(v.nome) === busca || v.id === busca) || lista.find((v) => normNome(v.nome).startsWith(busca));
+    const achar = (vs) => vs.find((v) => normNome(v.nome) === busca || v.id === busca) || vs.find((v) => normNome(v.nome).startsWith(busca));
+    const voz = auto ? null : achar(lista);
+    if (!auto && !voz && achar(opcoesDeVoz(est.lang))) return { ok: false, texto: a.vozPaga };
     if (!auto && !voz) return { ok: false, texto: a.vozNaoAchei(limpa(pedido, 40)) };
     trocarVoz(est.voz.guild, cmd.u, voz, { nome: limpa(cmd.quem, 40) || 'Muse', dono: limpa(cmd.dono, 40) });
-    return { ok: true, texto: voz ? a.vozMudou(nomeDe(voz)) : a.vozAutomatica };
+    return { ok: true, texto: voz ? a.vozMudou(voz.nome) : a.vozAutomatica };
   };
 
   // /guardiao: a config do Guardião (moderação da call). Ver como está, perdoar e

@@ -47,8 +47,8 @@ falam por este mesmo bot.**
   dono. Castigo, expulsar, limpar, cargos e apagar nunca vão sozinhos.
 - **`/musecall-voz voz:<nome>`**: escolhe a voz do **seu** Muse na call, quando
   quiser (vale a partir da próxima fala). Comece a digitar e o Discord mostra a
-  lista: vozes masculinas e femininas, a "Automática" (uma diferente pra cada
-  Muse) e o "Edge" (a voz de antes, mais rápida). Se o bot estiver na call, ele
+  lista: a "Automática" (uma diferente pra cada Muse), as básicas e, no Full pago e
+  nos parceiros, as naturais. Se o bot estiver na call, ele
   já fala uma frase com a voz nova pra você ouvir. Quem tem mais de um Muse
   escolhe a de um só com `muse:<nome>`; sem ele, vale pra todos os seus.
   O seu Muse também troca sozinho, pela página dele: `/voz` (lista), `/voz
@@ -117,9 +117,10 @@ em que chegaram (resposta que esperou mais de 30 s cai). A página de cada Muse
 mostra quem está falando na call e quem está na fila, pra ninguém falar por
 cima nem repetir o que outro Muse já disse.
 
-**Voz:** cada Muse fala com uma voz própria da **Fish Audio** (as vozes oficiais
-dela, que não são clone de ninguém, no modelo grátis). Sem escolha, cada Muse
-ganha uma voz masculina diferente das dos outros, e fica com ela em toda call; o dono troca com
+**Voz:** o padrão, em todo plano, é uma voz básica do Edge, masculina, diferente
+das dos outros Muses, e ele fica com ela em toda call. No Full pago e nos
+parceiros, o dono pode escolher uma natural, da **Fish Audio** (as oficiais dela,
+que não são clone de ninguém). No Grátis e no teste, não. O dono troca com
 `/musecall-voz`. O bot só sabe de quem é o Muse pelo link pessoal: a resposta vai
 assinada com a chave do link, e ninguém usa a voz escolhida por outra pessoa.
 A voz é de cada Muse (pessoa + nome do Muse): dois Muses da mesma pessoa falam
@@ -251,7 +252,8 @@ e o bot avisa o dono do prazo e do que pede assinatura depois.
   fala e os comandos que qualquer IA usa: `/ajuda`, `/canais`, `/voz` e
   `/plano`. A IA principal pode ser marcada, mas só conversa.
 - **Full:** a IA moderadora (todos os outros comandos da IA principal), o
-  Guardião e a ata. A voz clonada (ainda não feita) vai ser só do Full pago.
+  Guardião e a ata. As vozes naturais (Fish) são só do Full pago e dos parceiros:
+  não entram no teste.
 - No Grátis, o comando de moderação responde pra IA que é do Full e manda o
   dono testar. O Guardião guarda a config, mas para; volta sozinho no Full.
 - Um dia antes do teste acabar, e quando acaba, o bot avisa o dono no
@@ -380,7 +382,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `comandos.mjs` | Os comandos dos Muses: confere a assinatura e a permissão, pede confirmação, faz. |
 | `acoes.mjs` | Peças dos comandos sem Discord no meio: ler o comando, achar canal e pessoa, datas e fuso, imagem e texto no Cloudflare, textos nas 3 línguas. |
 | `voz-discord.mjs` | Fala (Fish pros Muses; Edge e, de reserva, Google pros avisos do bot) e ouvido (Whisper do Cloudflare) do bot na call. |
-| `vozes.mjs` | As vozes dos Muses (oficiais da Fish), a automática de cada um e a regra do anúncio. |
+| `vozes.mjs` | As vozes dos Muses (básicas do Edge e naturais da Fish), a automática de cada um e a regra do anúncio. |
 | `guardiao.mjs` | Guardião sem Discord no meio: config, filtro de palavras, Llama Guard, a escada e os textos nas 3 línguas. |
 | `ouvidos.mjs` | A fila de serviços de transcrição: quem atende, quem descansa e quando volta. |
 | `planos.mjs` | Planos: Grátis, Full, teste de 7 dias, parceiros, avisos e textos. |
@@ -432,7 +434,7 @@ No site, nenhum servidor lê a conversa. Com o bot é diferente: ele tem a chave
 da sala de cada call ligada e vê tudo em texto aberto (ele precisa ver, pra levar
 de um lado pro outro). O áudio de quem fala vai pro Cloudflare virar texto (ou,
 de reserva, pra Deepgram, AssemblyAI, Azure, Speechmatics ou Gladia), e a
-resposta do Muse vai pra Fish Audio (os avisos do bot, pro Edge ou pro Google)
+resposta do Muse vai pro Edge (ou pra Fish Audio, se ele usa uma voz natural)
 virar voz. As mensagens passam
 criptografadas pelos mesmos servidores do site, e o bot não guarda a conversa:
 só as últimas falas, na memória, pro Muse que chegar. O diário não grava o que
