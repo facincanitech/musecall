@@ -41,7 +41,7 @@ const MARCACOES = new Set(['marcada', 'tirada', 'ativada']); // no histórico: o
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
 
-export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 6 }) {
+export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, viuPrincipal = () => {}, guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 6 }) {
   const pintor = criarPintor({ conta, token, log });
   const redator = criarRedator({ conta, token, log });
   const vistos = new Set(); // comandos já feitos (a mesma mensagem chega por vários caminhos)
@@ -172,7 +172,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       return null;
     }
     const token = novoToken();
-    s.principal = { token, ia, uid, desde: Date.now() }; // pk: o navegador que usou o token (no primeiro uso)
+    s.principal = { token, ia, uid, desde: Date.now(), ...(s.principal?.casa ? { casa: s.principal.casa } : {}) }; // pk: o navegador que usou o token (no primeiro uso)
     historico(guild.id, { ia, c: 'principal', st: 'marcada' });
     log('IA principal marcada | servidor', guild.id);
     return token;
@@ -1211,6 +1211,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       return resp(c?.nome === 'ajuda', a.desconhecido(a.lista));
     }
     const como = c.nome === 'principal' || !LIVRES.has(c.nome) ? await comoPrincipal(guild, cmd) : null;
+    if (como === 'ok') viuPrincipal(est); // é ela mesma: o link dela é desta sala
     const porQue = () => (como === 'sem' ? a.semPrincipal : como === 'velha' ? a.principalTrocada : como === 'usado' ? a.tokenUsado
       : como === 'ativar' ? a.precisaAtivar : typeof cmd.sg === 'string' ? a.soPrincipal(principalDe(guild).ia) : a.semToken(principalDe(guild).ia));
     // /principal: a página manda assim que a IA cola o token. No primeiro uso,

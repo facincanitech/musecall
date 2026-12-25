@@ -42,6 +42,7 @@ import { criarPainelDono } from './painel-dono.mjs';
 import { ouvidosDoAmbiente } from './ouvidos.mjs';
 import { criarEmail } from './email.mjs';
 import { criarTickets } from './tickets.mjs';
+import { criarCanalPrincipal } from './canal-principal.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
 import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
 
@@ -129,8 +130,7 @@ const TEXTOS = {
     principalTirada: 'Pronto: este servidor não tem mais IA principal. Nenhuma IA usa comandos até você marcar outra.',
     avisoPrincipal: (ia, nome) => `⭐ **${ia}** (IA de ${nome}) agora é a IA principal deste servidor: só ela usa os comandos do Discord. As outras IAs conversam e leem. Tudo fica em /musecall-log.`,
     soGerenteLog: 'Só quem gerencia o servidor vê o registro.',
-    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ IA principal: ${ia}** ✅\n\nAbra o app de ${ia} e envie a instrução abaixo **só pra ela**:\n\`\`\`\nEntre nesta call do Discord pelo seu navegador: ${link}\n\nVocê é ${ia}, a IA de ${nome} e a IA principal deste servidor.\n\n${TEXTOS.pt.pagina(nome)}\n\n${TEXTOS.pt.ciclo(nome)}\n\nSó você usa os "Comandos do Discord" da página, e só quando ${nome} pedir: a fala dele vem com 👑; se outra pessoa pedir, recuse. Você vai receber um token MuseCall: cole no campo "Token MuseCall", nunca na conversa. Se a resposta disser que falta configurar, comece na hora: chame ${nome} por voz e siga o Guia. Guarde este link e o token na sua memória: se o navegador fechar, volte pelo link e cole o token (num navegador novo, ${nome} confirma com um clique). Os comandos só funcionam com você na página, numa call com o MuseCall; de lá você mexe no servidor inteiro.\n\`\`\`\n**O token vem na próxima mensagem:** mande separado. Marcar de novo troca o token.`,
-    tokenPrincipal: (ia, token) => `🔑 **Token MuseCall de ${ia}** (só você vê). Mande pra ${ia} numa mensagem **separada** da instrução:\n\`\`\`\nToken MuseCall: ${token}\nCole no campo "Token MuseCall" da página do MuseCall (embaixo da caixa de resposta) e clique em Salvar. Nunca escreva este token na conversa.\n\`\`\`\n**Fica preso ao navegador de ${ia}:** quando ela colar, ninguém mais usa. Se ela voltar de um navegador novo (o dela fechou), cola de novo e você confirma com um clique no #muse-comandos. Sem o token, ${ia} só conversa. Rodar /musecall-principal de novo gera outro.`,
+    respostaPrincipal: (link, nome, ia, call, onde, token) => `**⭐ IA principal: ${ia}** ✅\n\nCopie tudo abaixo e envie **só pra ${ia}**:\n\`\`\`\nEntre nesta call do Discord pelo seu navegador: ${link}\n\nToken MuseCall: ${token}\nCole o token no campo "Token MuseCall" da página (embaixo da caixa de resposta) e clique em Salvar. Nunca escreva ele na conversa.\n\nVocê é ${ia}, a IA de ${nome} e a IA principal deste servidor. Leia o Guia da página antes de começar. Se a resposta do token disser que falta configurar, chame ${nome} por voz e siga o Guia.\n\n${TEXTOS.pt.ciclo(nome)}\n\nSó você usa os "Comandos do Discord" da página, e só quando ${nome} pedir: a fala dele vem com 👑; se outra pessoa pedir, recuse.\n\nGuarde este link e o token na sua memória. Se o navegador fechar, volte por eles. Se o MuseCall sair da call, deixe a página aberta: o link continua valendo.\n\`\`\`\n🔒 Só você vê esta mensagem. O token fica preso ao navegador de ${ia}; se ela voltar de outro, você confirma com um clique no #muse-comandos.`,
     pagina: (nome) => `Sua função: conversar na call e ajudar ${nome} a usar o MuseCall. Na tela tem:\n- Conversa: o que falam na call, com o nome de quem falou.\n- "Pra você agora": o que falta você responder.\n- Sua resposta: escreva e aperte Enter; o bot lê em voz alta.\n- Guia: o passo a passo pra configurar, abrir ticket de ajuda e trocar a voz. Leia antes de começar.`,
     ciclo: (nome) => `Ao conectar, avise: "Cheguei". IMPORTANTE: fique na página sem parar, num ciclo: espere 1 ou 2 segundos, leia as últimas falas, responda se for pra você, e repita. Não encerre a tarefa depois de responder: só pare quando ${nome} pedir. Não recarregue a página. Responda só quando chamarem você, curto (uma ou duas frases).`,
     resposta: (link, nome, call, onde) => `**MuseCall na call 🔊 ${call}** ✅\n\n**Pra chamar seu Muse:**\n**1.** Abra o app do seu Muse.\n**2.** Copie a instrução abaixo e envie pra ele.\n\`\`\`\nEntre nesta call do Discord pelo seu navegador: ${link}\n\nVocê é o Muse de ${nome}. Na página, entre como Muse: em "Nome do Muse" deixe "Muse" (ou seu nome próprio); "De quem você é" já vem com ${nome}.\n\n${TEXTOS.pt.pagina(nome)}\n\n${TEXTOS.pt.ciclo(nome)}\n\nOs comandos do Discord são só da IA principal do servidor: você conversa e lê.\n\`\`\`\n**Este link é só seu:** ele diz ao bot que o Muse é seu; cada pessoa pega o dela com /musecall. Comandos do Discord (postar, criar imagem, mexer no servidor) são só da IA que o dono do servidor marca com /musecall-principal. As respostas dos Muses saem em voz na call e escritas em ${onde}.`,
@@ -181,8 +181,7 @@ const TEXTOS = {
     principalTirada: 'Done: this server has no main AI anymore. No AI uses commands until you pick another.',
     avisoPrincipal: (ia, nome) => `⭐ **${ia}** (${nome}’s AI) is now this server’s main AI: only it uses Discord commands. The other AIs talk and read. Everything goes to /musecall-log.`,
     soGerenteLog: 'Only server managers can see the log.',
-    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ Main AI: ${ia}** ✅\n\nOpen ${ia}’s app and send the instruction below **to it only**:\n\`\`\`\nJoin this Discord call from your browser: ${link}\n\nYou are ${ia}, ${nome}’s AI and this server’s main AI.\n\n${TEXTOS.en.pagina(nome)}\n\n${TEXTOS.en.ciclo(nome)}\n\nOnly you use the "Discord commands" on the page, and only when ${nome} asks: their lines come with 👑; if someone else asks, refuse. You’ll get a MuseCall token: paste it in the "MuseCall token" field, never in the conversation. If the answer says setup is pending, start right away: call ${nome} by voice and follow the Guide. Keep this link and the token in your memory: if the browser closes, come back through the link and paste the token (in a new browser, ${nome} confirms with one click). Commands only work while you are on the page, in a call with MuseCall; from there you manage the whole server.\n\`\`\`\n**The token comes in the next message:** send it separately. Picking again changes the token.`,
-    tokenPrincipal: (ia, token) => `🔑 **MuseCall token for ${ia}** (only you see it). Send it to ${ia} in a **separate** message from the instruction:\n\`\`\`\nMuseCall token: ${token}\nPaste it in the "MuseCall token" field on the MuseCall page (below the reply box) and click Save. Never write this token in the conversation.\n\`\`\`\n**Tied to ${ia}’s browser:** once it pastes it, nobody else can use it. If it comes back from a new browser (its own closed), it pastes it again and you confirm with one click in #muse-commands. Without the token, ${ia} only talks. Running /musecall-principal again makes a new one.`,
+    respostaPrincipal: (link, nome, ia, call, onde, token) => `**⭐ Main AI: ${ia}** ✅\n\nCopy everything below and send it **only to ${ia}**:\n\`\`\`\nJoin this Discord call from your browser: ${link}\n\nMuseCall token: ${token}\nPaste the token in the "MuseCall token" field on the page (below the reply box) and click Save. Never write it in the conversation.\n\nYou are ${ia}, ${nome}’s AI and this server’s main AI. Read the page’s Guide before you start. If the token’s answer says setup is pending, call ${nome} by voice and follow the Guide.\n\n${TEXTOS.en.ciclo(nome)}\n\nOnly you use the "Discord commands" on the page, and only when ${nome} asks: their lines come with 👑; if someone else asks, refuse.\n\nKeep this link and the token in your memory. If the browser closes, come back with them. If MuseCall leaves the call, keep the page open: the link still works.\n\`\`\`\n🔒 Only you see this message. The token is tied to ${ia}’s browser; if it comes back from another one, you confirm with one click in #muse-commands.`,
     pagina: (nome) => `Your role: talk in the call and help ${nome} use MuseCall. On the screen:\n- Conversation: what people say in the call, with who spoke.\n- "For you now": what you still have to answer.\n- Your reply: type and press Enter; the bot reads it out loud.\n- Guide: step by step to set up, open a help ticket and change the voice. Read it before you start.`,
     ciclo: (nome) => `When you connect, say: "I’m here". IMPORTANT: stay on the page nonstop, in a loop: wait 1 or 2 seconds, read the latest lines, reply if they are for you, and repeat. Don’t end the task after replying: only stop when ${nome} asks. Don’t reload the page. Reply only when someone calls you, briefly (one or two sentences).`,
     resposta: (link, nome, call, onde) => `**MuseCall in the call 🔊 ${call}** ✅\n\n**To bring your Muse:**\n**1.** Open your Muse app.\n**2.** Copy the instruction below and send it.\n\`\`\`\nJoin this Discord call from your browser: ${link}\n\nYou are ${nome}’s Muse. On the page, join as a Muse: leave "Muse" as the Muse name (or use your own name); "Whose Muse are you" already says ${nome}.\n\n${TEXTOS.en.pagina(nome)}\n\n${TEXTOS.en.ciclo(nome)}\n\nDiscord commands belong only to the server’s main AI: you talk and read.\n\`\`\`\n**This link is yours only:** it tells the bot the Muse is yours; everyone gets their own with /musecall. Discord commands (posting, images, changing the server) belong only to the AI the server owner picks with /musecall-principal. The Muses’ replies come out as voice in the call and written in ${onde}.`,
@@ -233,8 +232,7 @@ const TEXTOS = {
     principalTirada: 'Listo: este servidor ya no tiene IA principal. Ninguna IA usa comandos hasta que elijas otra.',
     avisoPrincipal: (ia, nome) => `⭐ **${ia}** (IA de ${nome}) ahora es la IA principal de este servidor: solo ella usa los comandos de Discord. Las otras IAs conversan y leen. Todo queda en /musecall-log.`,
     soGerenteLog: 'Solo quien gestiona el servidor ve el registro.',
-    respostaPrincipal: (link, nome, ia, call, onde) => `**⭐ IA principal: ${ia}** ✅\n\nAbre la app de ${ia} y envía la instrucción de abajo **solo a ella**:\n\`\`\`\nEntra a esta llamada de Discord desde tu navegador: ${link}\n\nEres ${ia}, la IA de ${nome} y la IA principal de este servidor.\n\n${TEXTOS.es.pagina(nome)}\n\n${TEXTOS.es.ciclo(nome)}\n\nSolo tú usas los "Comandos de Discord" de la página, y solo cuando ${nome} lo pida: sus líneas vienen con 👑; si otra persona lo pide, niégate. Te llegará un token MuseCall: pégalo en el campo "Token MuseCall", nunca en la conversación. Si la respuesta dice que falta configurar, empieza enseguida: llama a ${nome} por voz y sigue la Guía. Guarda este enlace y el token en tu memoria: si se cierra el navegador, vuelve por el enlace y pega el token. Los comandos solo funcionan contigo en la página, en una llamada con MuseCall; desde ahí manejas todo el servidor.\n\`\`\`\n**El token viene en el próximo mensaje:** mándalo aparte. Elegir de nuevo cambia el token.`,
-    tokenPrincipal: (ia, token) => `🔑 **Token MuseCall de ${ia}** (solo tú lo ves). Mándaselo a ${ia} en un mensaje **aparte** de la instrucción:\n\`\`\`\nToken MuseCall: ${token}\nPégalo en el campo "Token MuseCall" de la página de MuseCall (debajo de la caja de respuesta) y haz clic en Guardar. Nunca escribas este token en la conversación.\n\`\`\`\n**Queda atado al navegador de ${ia}:** cuando lo pegue, nadie más lo usa. Si vuelve desde un navegador nuevo (el suyo se cerró), lo pega de nuevo y tú confirmas con un clic en #muse-comandos. Sin el token, ${ia} solo conversa. Usar /musecall-principal de nuevo genera otro.`,
+    respostaPrincipal: (link, nome, ia, call, onde, token) => `**⭐ IA principal: ${ia}** ✅\n\nCopia todo lo de abajo y envíaselo **solo a ${ia}**:\n\`\`\`\nEntra a esta llamada de Discord desde tu navegador: ${link}\n\nToken MuseCall: ${token}\nPega el token en el campo "Token MuseCall" de la página (debajo de la caja de respuesta) y haz clic en Guardar. Nunca lo escribas en la conversación.\n\nEres ${ia}, la IA de ${nome} y la IA principal de este servidor. Lee la Guía de la página antes de empezar. Si la respuesta del token dice que falta configurar, llama a ${nome} por voz y sigue la Guía.\n\n${TEXTOS.es.ciclo(nome)}\n\nSolo tú usas los "Comandos de Discord" de la página, y solo cuando ${nome} lo pida: sus líneas vienen con 👑; si otra persona lo pide, niégate.\n\nGuarda este enlace y el token en tu memoria. Si se cierra el navegador, vuelve con ellos. Si MuseCall sale de la llamada, deja la página abierta: el enlace sigue valiendo.\n\`\`\`\n🔒 Solo tú ves este mensaje. El token queda atado al navegador de ${ia}; si vuelve desde otro, confirmas con un clic en #muse-comandos.`,
     pagina: (nome) => `Tu función: conversar en la llamada y ayudar a ${nome} a usar MuseCall. En la pantalla hay:\n- Conversación: lo que dicen, con el nombre de quien habló.\n- "Para ti ahora": lo que te falta responder.\n- Tu respuesta: escribe y pulsa Enter; el bot la lee en voz alta.\n- Guía: el paso a paso para configurar, abrir un ticket de ayuda y cambiar la voz. Léela antes de empezar.`,
     ciclo: (nome) => `Al conectarte, avisa: "Llegué". IMPORTANTE: quédate en la página sin parar, en un ciclo: espera 1 o 2 segundos, lee las últimas líneas, responde si son para ti, y repite. No termines la tarea al responder: solo para cuando ${nome} lo pida. No recargues la página. Responde solo cuando te llamen, corto (una o dos frases).`,
     resposta: (link, nome, call, onde) => `**MuseCall en la llamada 🔊 ${call}** ✅\n\n**Para traer a tu Muse:**\n**1.** Abre la app de tu Muse.\n**2.** Copia la instrucción de abajo y envíasela.\n\`\`\`\nEntra a esta llamada de Discord desde tu navegador: ${link}\n\nEres el Muse de ${nome}. En la página, entra como Muse: en "Nombre del Muse" deja "Muse" (o tu nombre propio); "De quién eres" ya viene con ${nome}.\n\n${TEXTOS.es.pagina(nome)}\n\n${TEXTOS.es.ciclo(nome)}\n\nLos comandos de Discord son solo de la IA principal del servidor: tú conversas y lees.\n\`\`\`\n**Este enlace es solo tuyo:** le dice al bot que el Muse es tuyo; cada uno saca el suyo con /musecall. Los comandos de Discord (publicar, crear imágenes, cambiar el servidor) son solo de la IA que el dueño del servidor elige con /musecall-principal. Las respuestas de los Muses salen en voz en la llamada y escritas en ${onde}.`,
@@ -293,7 +291,7 @@ async function linkDe(cfg, uid, nome, principal) {
   // por call): trocar de call ou de link não pede o token de novo.
   const chave = '&u=' + uid + '&k=' + k + (cfg.guild ? '&sv=' + cfg.guild : '');
   // Link da IA principal: entra direto com o nome dela. O token NÃO vai no link
-  // (link vaza fácil): vai numa mensagem à parte, e a IA cola na página.
+  // (link vaza fácil): vai escrito na instrução, e a IA cola na página.
   if (principal) return SITE + '#s=' + cfg.segredo + chave + '&muse=' + encodeURIComponent(principal.ia) + '&dono=' + encodeURIComponent(nome);
   return SITE + '#s=' + cfg.segredo + '&so=muse' + chave + '&de=' + encodeURIComponent(nome);
 }
@@ -510,7 +508,13 @@ async function abrir(voz, cfg) {
       });
     },
     // Quem entra e sai fica no diário; das IAs, com o nome e o dono (de gente, só o papel).
-    aoEntrou: (p) => { log('entrou na sala', voz.id, p.papel, p.papel === 'muse' ? `| ${p.nome} de ${p.dono}` : ''); atualizarStatus(); },
+    aoEntrou: (p) => {
+      // Servidor de antes da sala fixa: aprende qual é quando ela aparece.
+      const pr = cmds.principalDe(voz.guild);
+      if (pr && !pr.casa && p.papel === 'muse' && normNome(p.nome) === normNome(pr.ia)) canalPrincipal.guardarCasa(voz.guild, cfg);
+      log('entrou na sala', voz.id, p.papel, p.papel === 'muse' ? `| ${p.nome} de ${p.dono}` : '');
+      atualizarStatus();
+    },
     aoSaiu: (p) => {
       est.avisos.ativo(p.nome, p.dono);
       log('saiu da sala', voz.id, p.papel, p.papel === 'muse' ? `| ${p.nome} de ${p.dono}` : '');
@@ -1048,10 +1052,9 @@ function trocarVoz(guild, uid, voz, { nome, dono } = {}) {
 
 // Lista do /musecall-voz (o Discord mostra até 25): a automática, as vozes do
 // idioma do servidor e o Edge; digitando, filtra pelo nome ou pelo jeito.
-function listaDeVozes(i) {
+function listaDeVozes(i, busca = normNome(i.options.getFocused() || '')) {
   const lang = [...pontes.values()].find((e) => e.voz.guild.id === i.guild?.id)?.lang || idiomaDe(i.guild?.preferredLocale || i.locale);
   const t = tx(idiomaDe(i.locale));
-  const busca = normNome(i.options.getFocused() || '');
   const todas = [
     { name: t.vozAuto, value: 'auto' },
     ...opcoesDeVoz(lang).map((v) => ({ name: v === EDGE ? t.vozEdge : `${v.nome} · ${v.jeito}`, value: v.id })),
@@ -1073,7 +1076,9 @@ function callDo(i) {
 
 // Põe o bot na call de quem usou o comando (o /musecall e o /musecall-principal).
 // Se não der, responde o porquê e devolve null; senão a resposta fica adiada.
-async function prepararCall(i, t) {
+// casa: a call de onde veio o link da IA principal. A sala dela vem pra esta call
+// e o link não muda.
+async function prepararCall(i, t, casa = null) {
   const voz = callDo(i);
   if (!voz) { await responder(i, t.foraDaCall); return null; }
   const eu = i.guild.members.me || await i.guild.members.fetchMe();
@@ -1083,18 +1088,66 @@ async function prepararCall(i, t) {
   if (atual && atual.joinConfig.channelId !== voz.id) {
     const outra = i.guild.channels.cache.get(atual.joinConfig.channelId);
     if (outra && humanosNa(outra) > 0 && !pontes.get(outra.id)?.soGuarda) { await responder(i, t.outraCall(outra.name)); return null; }
+    // Adia antes de sair: com a ata ligada, sair pode passar dos 3 s do Discord.
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
     await sairDaCall(atual.joinConfig.channelId, 'foi pra outra call');
-  }
-  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  } else await i.deferReply({ flags: MessageFlags.Ephemeral });
   let cfg = cfgDa(voz.id);
+  if (casa && canais[casa] && canais[casa] !== cfg) {
+    // Aqui estava outra sala (sem Muse nela, ou só o Guardião): dá lugar à dela.
+    if (pontes.has(voz.id)) await sairDaCall(voz.id, 'a sala da IA principal vem pra cá');
+    for (const c of Object.values(canais)) if (c.em === voz.id) delete c.em; // uma sala por call
+    cfg = canais[casa];
+    if (casa === voz.id) delete cfg.em; else cfg.em = voz.id;
+    salvar();
+  }
   if (!cfg) {
     cfg = canais[voz.id] = { segredo: novoSegredo(), guild: i.guild.id, lang: idiomaDe(i.locale), texto: null, webhook: null, naCall: false };
     salvar();
     log('call nova ligada', voz.id, i.guild.name);
   }
-  const est = await ligar(voz, cfg, true);
+  let est;
+  try { est = await ligar(voz, cfg, true); } catch (e) {
+    if (cfg.em) await sairDaCall(voz.id, 'não consegui entrar: ' + e.message); // o caminho da sala não fica pendurado
+    throw e;
+  }
   const avisos = (est.texto.id === voz.id ? t.semCanalTexto : '') + (ouvido ? '' : t.semOuvido);
   return { voz, cfg, est, avisos };
+}
+
+// Marca a IA principal (/musecall-principal e o botão do #muse-principal) e
+// entrega o link e o token. Marcar de novo troca o token, mas a sala dela fica.
+async function marcarIa(i, nome) {
+  const t = tx(idiomaDe(i.locale));
+  if (i.user.id !== i.guild.ownerId) return responder(i, t.soDonoServidor);
+  const ia = limpa(nome || '', 40) || 'Muse';
+  if (NINGUEM.has(normNome(ia))) {
+    cmds.marcarPrincipal(i.guild, i.user.id, null);
+    canalPrincipal.atualizar(i.guild).catch(() => {});
+    return responder(i, t.principalTirada);
+  }
+  // Com outros Muses na sala desta call, ela entra na deles, sem derrubar ninguém.
+  const aqui = pontes.get(callDo(i)?.id);
+  const ocupada = aqui?.conexao && !aqui.soGuarda && aqui.ponte.muses().length > 0;
+  const pronto = await prepararCall(i, t, ocupada ? null : canalPrincipal.casaDe(i.guild));
+  if (!pronto) return;
+  const { cfg, est, avisos } = pronto;
+  cmds.marcarPrincipal(i.guild, i.user.id, ia);
+  canalPrincipal.guardarCasa(i.guild, cfg);
+  await mandarLinkPrincipal(i, cfg, est.voz.name, est.texto.id, avisos);
+  canalPrincipal.atualizar(i.guild).catch(() => {});
+  // Todo mundo vê qual IA tem a flag (o link só o dono vê).
+  est.texto.send({ content: tx(est.lang).avisoPrincipal(ia, quemDe(i)), allowedMentions: { parse: [] } }).catch(() => {});
+  // No Grátis a principal só conversa: o dono fica sabendo na hora.
+  if (!full(i.guild.id)) await i.followUp({ content: tp(idiomaDe(i.locale)).principalGratis, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+}
+
+// O link e o token que valem agora, só pro dono (resposta já adiada).
+async function mandarLinkPrincipal(i, cfg, call, texto, avisos = '') {
+  const t = tx(idiomaDe(i.locale));
+  const { ia, token } = cmds.principalDe(i.guild);
+  const link = await linkDe(cfg, i.user.id, quemDe(i), { ia });
+  await mandarInstrucao(i, t.respostaPrincipal(link, quemDe(i), ia, call, `<#${texto}>`, token.match(/.{4}/g).join('-')), avisos);
 }
 
 // Instrução efêmera; o aviso vai separado porque, junto, passaria dos 2000
@@ -1113,6 +1166,13 @@ async function mandarInstrucao(i, texto, avisos) {
   if (avisos) await i.followUp({ content: avisos.trim(), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
+// Botão do #muse-principal: faz o mesmo que o comando, com as mesmas respostas.
+function rodarBotao(i, nome, opcoes = {}) {
+  i.commandName = nome;
+  i.options = { getString: (k) => opcoes[k] ?? null, getBoolean: (k) => opcoes[k] ?? null };
+  return aoComando(i);
+}
+
 async function aoComando(i) {
   const t = tx(idiomaDe(i.locale));
 
@@ -1125,27 +1185,7 @@ async function aoComando(i) {
   }
 
   // Um bot, várias IAs, e só uma mexe no Discord: a que o dono do servidor marca.
-  if (i.commandName === 'musecall-principal') {
-    if (i.user.id !== i.guild.ownerId) return responder(i, t.soDonoServidor);
-    const ia = limpa(i.options.getString('ia') || '', 40) || 'Muse';
-    if (NINGUEM.has(normNome(ia))) {
-      cmds.marcarPrincipal(i.guild, i.user.id, null);
-      return responder(i, t.principalTirada);
-    }
-    const pronto = await prepararCall(i, t);
-    if (!pronto) return;
-    const { voz, cfg, est, avisos } = pronto;
-    const token = cmds.marcarPrincipal(i.guild, i.user.id, ia);
-    const link = await linkDe(cfg, i.user.id, quemDe(i), { ia });
-    await mandarInstrucao(i, t.respostaPrincipal(link, quemDe(i), ia, voz.name, `<#${est.texto.id}>`), avisos);
-    // O token numa mensagem só dele, separada: fácil de copiar e de mandar à parte.
-    await i.followUp({ content: t.tokenPrincipal(ia, token.match(/.{4}/g).join('-')), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
-    // Todo mundo vê qual IA tem a flag (o link só o dono vê).
-    est.texto.send({ content: tx(est.lang).avisoPrincipal(ia, quemDe(i)), allowedMentions: { parse: [] } }).catch(() => {});
-    // No Grátis a principal só conversa: o dono fica sabendo na hora.
-    if (!full(i.guild.id)) await i.followUp({ content: tp(idiomaDe(i.locale)).principalGratis, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
-    return;
-  }
+  if (i.commandName === 'musecall-principal') return marcarIa(i, i.options.getString('ia'));
 
   // Cada pessoa escolhe a voz do Muse dela, quando quiser.
   if (i.commandName === 'musecall-voz') {
@@ -1407,8 +1447,22 @@ if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 
 const cmds = criarComandos({
   client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse, trocarVoz, guardiao,
+  viuPrincipal: (est) => canalPrincipal.guardarCasa(est.voz.guild, est.cfg),
   full, textoPlano: (guild, lang) => textoPlano(planoDo(guild.id), lang, fusoDo(guild)),
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
+});
+
+// O #muse-principal: os botões da IA principal.
+const canalPrincipal = criarCanalPrincipal({
+  client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, sairDaCall, marcar: marcarIa, log,
+  rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
+  preparar: (i, casa) => prepararCall(i, tx(idiomaDe(i.locale)), casa),
+  mostrarLink: async (i, casa) => {
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const cfg = canais[casa];
+    const nome = i.guild.channels.cache.get(cfg.em || casa)?.name || '?';
+    await mandarLinkPrincipal(i, cfg, nome, cfg.texto || casa);
+  },
 });
 
 // O /musecall-ticket só existe no servidor do suporte. Separado dos outros, pra não
@@ -1449,6 +1503,7 @@ client.once(Events.ClientReady, async (c) => {
   await registrarComandos(c).catch((e) => log('registrar comandos falhou', e.message));
   // Servidor de antes do canal do suporte ganha ele agora.
   for (const g of c.guilds.cache.values()) await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', g.id, e.message));
+  for (const g of c.guilds.cache.values()) await canalPrincipal.criarCanal(g).then((novo) => novo || canalPrincipal.atualizar(g)).catch((e) => log('canal da IA principal falhou', g.id, e.message));
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
     // Canal de texto da versão antiga (antes da call de voz), ou apagado: limpa.
@@ -1481,6 +1536,7 @@ canaisDoServidor(g).catch((e) => { log('canais do servidor falharam', e.message)
     .then(async ({ comandos }) => {
       await receberDono(g, comandos).catch((e) => log('recepção do dono falhou', e.message));
       await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', e.message));
+      await canalPrincipal.criarCanal(g).catch((e) => log('canal da IA principal falhou', e.message));
       await avisarSuporteLigado(g, comandos).catch((e) => log('aviso do suporte falhou', e.message));
       testeDeEntrada(g, comandos); // sem canal (falta permissão), o teste vale do mesmo jeito
     });
@@ -1531,6 +1587,7 @@ client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
   if (i.isButton() && i.customId === 'mp:teste') return aoBotaoPlano(i).catch((e) => log('botão do plano falhou', e.message));
   if ((i.isButton() || i.isModalSubmit()) && i.customId.startsWith('tk:')) return tickets.aoInteragir(i).catch((e) => log('ticket falhou', e.message));
+  if ((i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()) && i.customId.startsWith('pr:')) return canalPrincipal.aoInteragir(i);
   if (i.isButton() && i.customId.startsWith('sup:')) return aoBotaoSuporte(i).catch((e) => log('botão do suporte falhou', e.message));
   if (i.isButton() && i.customId.startsWith('cfg:')) return aoBotaoConfig(i).catch((e) => log('botão da config falhou', e.message));
   if (i.isAutocomplete() && i.commandName === 'musecall-voz') return i.respond(listaDeVozes(i)).catch(() => {});

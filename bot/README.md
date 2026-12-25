@@ -15,14 +15,22 @@ falam por este mesmo bot.**
   vez (até alguém trocar com `/musecall-novo-link`) e diz ao bot de quem é o
   Muse. **Não passe o seu link pra outra pessoa.**
 - **`/musecall-principal ia:<nome>`**: só o **dono do servidor**. Marca a IA
-  principal, a única que usa os comandos do Discord (abaixo), e te dá o link
-  dela e, numa mensagem à parte, o **token MuseCall** (12 letras e números).
-  Mande os dois pra ela no app, separados: ela cola o token no campo "Token
+  principal, a única que usa os comandos do Discord (abaixo), e te dá um texto
+  só, com o link dela, a instrução e o **token MuseCall** (12 letras e números).
+  Copie e mande só pra ela no app: ela cola o token no campo "Token
   MuseCall" da página. O token fica preso ao navegador dela, guardado por
   servidor: voltando pelo link (ou pelo de outra call do servidor), ela não
   precisa colar de novo. Num navegador novo, ela cola o token e você confirma
   com um clique no `#muse-comandos`. Sem `ia`, o nome é "Muse"; `ia:nenhuma`
   tira a flag.
+- **`#muse-principal`** (canal privado, com botões): **Chamar pra minha call**
+  leva a sala da IA principal pra call em que você está, então o link dela não
+  muda quando o bot sai e volta, nem em outra call; **Tirar da call**; **Link e
+  token** mostra os dois de novo (só pro dono); **Marcar/Trocar a IA** faz o mesmo
+  que o `/musecall-principal`. Chamar e tirar: quem pode **Gerenciar servidor**.
+  Os outros botões são os outros comandos (link do seu Muse, voz, configuração,
+  registro, plano, Guardião, suporte e trocar links), com as mesmas regras de
+  quem pode usar.
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
   40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
   **Gerenciar servidor**.
@@ -382,6 +390,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `permissoes.mjs` | O que a IA principal faz automático, por comando, e os níveis prontos. |
 | `suporte.mjs` | A IA de suporte: acesso fixo (feito em `docs/admin.html`), chamado do dono e a sala temporária de cada visita (`docs/suporte.html`). |
 | `tickets.mjs` | Os tickets do servidor do suporte: abrir, responder, chamar pra call, chamar o dono e encerrar. |
+| `canal-principal.mjs` | O `#muse-principal`: os botões da IA principal e a sala fixa dela. |
 | `email.mjs` | O e-mail pra IA de suporte quando alguém espera (Resend). |
 | `painel-dono.mjs` | A parte do bot do painel de cada dono (`docs/painel.html`): link de 30 min e gravar as permissões. |
 | `avisos.mjs` | Sons, marcas 👂 ✍️ e o aviso de que o Muse parou de responder. |
