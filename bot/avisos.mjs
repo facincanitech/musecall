@@ -2,7 +2,8 @@
 // tempos em tempos, e pode até parar de ler. Quem falou fica sabendo:
 //   👂 e um "plim": a fala chegou na página do Muse, marcada como pra ele;
 //   ✍️ e um "tic-tic": ele começou a escrever a resposta;
-//   aviso falado: passou 1 min e meio e ele não respondeu (a IA pode ter parado).
+// Passou 1 min e meio sem resposta: só vai pro diário. O aviso falado na call saiu
+// em 25/12/2026, a pedido do dono: parecia que o Muse tinha saído da call.
 // Aqui não entra Discord nem áudio de verdade: tocar, reagir e avisar vêm de fora.
 
 export const ESPERA_RESPOSTA = 90 * 1000;
@@ -38,31 +39,28 @@ export const SONS = {
 
 export const TEXTOS_AVISOS = {
   pt: {
-    parado: (muse, dono) => `${muse} recebeu a mensagem, mas não respondeu até agora. Ele pode ter parado de ler a call. ${dono || 'Quem trouxe ele'}, manda ele voltar pra call no aplicativo.`,
     surdo: 'Atenção: acabou a minha cota de ouvir. Por enquanto, os Muses só leem o que for escrito no chat. Eu volto a ouvir sozinho assim que liberar.',
-    opSons: 'Sons e aviso na call: quando o Muse recebe a fala, começa a responder ou demora.',
+    opSons: 'Sons na call: quando o Muse recebe a fala e quando começa a responder.',
     escolha: { ligar: 'Ligar', desligar: 'Desligar' },
-    mudou: { ligar: '🔔 Sons e aviso de demora **ligados** na call.', desligar: '🔕 Sons e aviso de demora **desligados** na call. As marcas 👂 e ✍️ continuam no canal da transcrição.' },
+    mudou: { ligar: '🔔 Sons **ligados** na call.', desligar: '🔕 Sons **desligados** na call. As marcas 👂 e ✍️ continuam no canal da transcrição.' },
   },
   en: {
-    parado: (muse, dono) => `${muse} got the message but hasn’t answered yet. It may have stopped reading the call. ${dono || 'Whoever brought it'}, tell it to come back to the call in its app.`,
     surdo: 'Heads up: I’m out of listening quota. For now, the Muses only read what is written in the chat. I’ll start listening again on my own as soon as it frees up.',
-    opSons: 'Sounds and alert in the call: when the Muse gets a line, starts replying or takes too long.',
+    opSons: 'Sounds in the call: when the Muse gets a line and when it starts replying.',
     escolha: { ligar: 'Turn on', desligar: 'Turn off' },
-    mudou: { ligar: '🔔 Sounds and delay alert are **on** in the call.', desligar: '🔕 Sounds and delay alert are **off** in the call. The 👂 and ✍️ marks stay in the transcript channel.' },
+    mudou: { ligar: '🔔 Sounds are **on** in the call.', desligar: '🔕 Sounds are **off** in the call. The 👂 and ✍️ marks stay in the transcript channel.' },
   },
   es: {
-    parado: (muse, dono) => `${muse} recibió el mensaje, pero todavía no respondió. Puede haber dejado de leer la llamada. ${dono || 'Quien lo trajo'}, dile que vuelva a la llamada en su aplicación.`,
     surdo: 'Atención: se acabó mi cuota de escuchar. Por ahora, los Muses solo leen lo que se escribe en el chat. Vuelvo a escuchar solo en cuanto se libere.',
-    opSons: 'Sonidos y aviso en la llamada: cuando el Muse recibe la frase, empieza a responder o tarda.',
+    opSons: 'Sonidos en la llamada: cuando el Muse recibe la frase y cuando empieza a responder.',
     escolha: { ligar: 'Activar', desligar: 'Desactivar' },
-    mudou: { ligar: '🔔 Sonidos y aviso de demora **activados** en la llamada.', desligar: '🔕 Sonidos y aviso de demora **desactivados** en la llamada. Las marcas 👂 y ✍️ siguen en el canal de la transcripción.' },
+    mudou: { ligar: '🔔 Sonidos **activados** en la llamada.', desligar: '🔕 Sonidos **desactivados** en la llamada. Las marcas 👂 y ✍️ siguen en el canal de la transcripción.' },
   },
 };
 export const tAvisos = (lang) => TEXTOS_AVISOS[lang] || TEXTOS_AVISOS.en;
 
 // Um por call. tocar(som): só toca se o bot estiver calado, e devolve se tocou.
-// reagir(msg, emoji). parado(par): avisa na call. ligado(): sons e aviso.
+// reagir(msg, emoji). parado(par): demorou pra responder. ligado(): sons.
 export function criarAvisos({ tocar, reagir, parado, ligado = () => true, espera = ESPERA_RESPOSTA }) {
   const linhas = new Map(); // id da fala -> { msg, marcas }
   const esperas = new Map(); // Muse -> { timer, avisado }
@@ -89,7 +87,7 @@ export function criarAvisos({ tocar, reagir, parado, ligado = () => true, espera
     const e = esperas.get(k);
     if (e) return; // já contando, ou já avisou: não repete até ele responder
     const novo = { timer: null, avisado: false };
-    novo.timer = setTimeout(() => { novo.avisado = true; if (ligado()) parado(par); }, espera);
+    novo.timer = setTimeout(() => { novo.avisado = true; parado(par); }, espera);
     novo.timer.unref?.();
     esperas.set(k, novo);
   }

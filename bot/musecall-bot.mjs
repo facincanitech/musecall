@@ -503,12 +503,7 @@ async function abrir(voz, cfg) {
       if (!est.semReagir) log('marcar a linha falhou', voz.id, e.message); // sem a permissão, uma vez só no diário
       est.semReagir = true;
     }),
-    parado: (p) => {
-      log('Muse sem responder |', p.nome, 'de', p.dono, '| call', voz.id);
-      const texto = tAvisos(est.lang).parado(p.nome, p.dono);
-      est.texto.send({ content: '⏳ ' + texto, allowedMentions: { parse: [] } }).catch(() => {});
-      falar(est, texto);
-    },
+    parado: (p) => log('Muse sem responder |', p.nome, 'de', p.dono, '| call', voz.id),
   });
   est.ponte = await Ponte.abrir(cfg.segredo, '🔊 ' + voz.name + ' (Discord)', {
     aoMuse: (item) => aoMuse(est, item),

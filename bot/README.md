@@ -86,9 +86,8 @@ estava), o bot cria a categoria **MuseCall** com dois canais **privados**:
   nele (ou no chat da call) também chega aos Muses.
 - **O Muse captou?** A IA não ouve a call, ela lê a página. Quando a fala chega
   pra um Muse, o bot faz um "plim" na call e marca 👂 na linha da transcrição;
-  quando ele começa a escrever, um "tic-tic" e ✍️. Passou 1 min e meio sem
-  resposta, o bot avisa na call que a IA pode ter parado de ler (uma vez, até
-  ela responder). O dono desliga sons e aviso em `/musecall-config sons:`.
+  quando ele começa a escrever, um "tic-tic" e ✍️. O dono desliga os
+  sons em `/musecall-config sons:`.
 - **`#muse-comandos`**: os pedidos de **Confirmar** do dono, o Guardião, os
   avisos do plano e os backups.
 - **`#muse-log`**: o registro do que as IAs pedem, na hora: feito (✓, ou ⚡
@@ -395,7 +394,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `idioma-servidor.mjs` | O idioma dos canais do servidor (o das calls, ou o que o dono escolhe em **Configuração**) e a tradução do que já existe. |
 | `email.mjs` | O e-mail pra IA de suporte quando alguém espera (Resend). |
 | `painel-dono.mjs` | A parte do bot do painel de cada dono (`docs/painel.html`): link de 30 min e gravar as permissões. |
-| `avisos.mjs` | Sons, marcas 👂 ✍️ e o aviso de que o Muse parou de responder. |
+| `avisos.mjs` | Sons, marcas 👂 ✍️ e, no diário, o Muse que demorou pra responder. |
 | `guardiao-discord.mjs` | Guardião no Discord: age na call, registro com botões, solta o mute, apaga os trechos, Sentinela e Ronda. |
 | `ponte.mjs` | A ponte com a sala do MuseCall (mesmo protocolo e criptografia do site, `../docs/sala.js`). |
 | `armazem.mjs` | Onde ficam os canais ligados: Supabase Storage (com as chaves no `.env`) ou só o `canais.json`. |
