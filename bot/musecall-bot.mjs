@@ -855,9 +855,16 @@ async function visitarGuarda(voz) {
   est.soGuarda = true;
   est.guardaDesde = Date.now();
   await entrarNaCall(est);
-  const t = tg(est.lang);
-  falar(est, t.entrouVoz);
-  voz.send({ content: t.entrouTexto, allowedMentions: { parse: [] } }).catch(() => {});
+  // Só reiniciou (publicação nova) e voltou pra mesma call: já avisou, não repete.
+  if (process.uptime() < 180 && Date.now() - (cfg.guardaAviso || 0) < 30 * 60 * 1000) {
+    log('guardião: voltou depois de reiniciar, sem repetir o aviso', voz.id);
+  } else {
+    cfg.guardaAviso = Date.now();
+    salvar();
+    const t = tg(est.lang);
+    falar(est, t.entrouVoz);
+    voz.send({ content: t.entrouTexto, allowedMentions: { parse: [] } }).catch(() => {});
+  }
   atualizarStatus();
   return est;
 }
