@@ -55,7 +55,7 @@ falam por este mesmo bot.**
   principal também configura, com `/guardiao` (e o dono confirma).
 - **`/musecall-suporte`**: só o **dono do servidor**. Dois modos:
   **Livre** (a IA de suporte do MuseCall entra em qualquer call com gente, quando
-  precisar, sem prazo) ou **Só por comando** (o padrão: só na call em que ele chamar, por
+  precisar, sem prazo) ou **Assistido** (o padrão: só na call em que ele chamar, por
   1 hora). **Encerrar o acesso** ou o botão corta. Ela
   ouve e conversa, não mexe em nada, e a call é avisada quando ela entra e sai.
 - **`/musecall-plano`**: o plano do servidor (Grátis ou Full) e, pro dono, o

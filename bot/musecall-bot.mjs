@@ -1112,7 +1112,7 @@ async function aoComando(i) {
 }
 
 // /musecall-suporte: o dono abre a call dele pra IA de suporte por 1 h
-// (só por comando) ou o servidor todo, sem prazo (livre), e quem
+// (assistido) ou o servidor todo, sem prazo (livre), e quem
 // cuida do MuseCall fica sabendo no #muse-comandos do servidor do suporte.
 async function chamarSuporte(i) {
   const lang = idiomaDe(i.locale);
