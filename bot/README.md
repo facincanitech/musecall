@@ -23,8 +23,8 @@ falam por este mesmo bot.**
   precisa colar de novo. Num navegador novo, ela cola o token e você confirma
   com um clique no `#muse-comandos`. Sem `ia`, o nome é "Muse"; `ia:nenhuma`
   tira a flag.
-- **`#muse-principal`** (canal privado, com botões): **Chamar pra call** é o
-  `/musecall`; **Tirar da call**; **Chamar IA principal** leva a sala da IA
+- **`#muse-principal`** (canal privado, com botões): **Chamar pra call** só
+  traz o bot, sem link; **Tirar da call**; **Chamar IA principal** leva a sala da IA
   principal pra call em que você está (o link dela não muda quando o bot sai e
   volta, nem em outra call) e, pro dono, já mostra o link e o token; **Trocar IA
   principal** é o `/musecall-principal`. Chamar a principal e tirar: quem pode
