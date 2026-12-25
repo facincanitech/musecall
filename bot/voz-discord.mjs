@@ -134,7 +134,10 @@ export async function sintetizar(texto, lang, log = () => {}, g = 'm', n = 0) {
 // castigo, quase metade das falas saía na voz errada (medido em 24/12/2026).
 // Agora espera até 14 s, com a do Edge (do mesmo gênero) já pronta desde os 8 s,
 // e só descansa se recusar ou demorar duas vezes seguidas.
-const TEMPO_FISH = { reserva: 8000, limite: 14000 };
+// Falhou: aquele Muse fica na reserva por 10 min (fica), senão ele vai e volta
+// de voz a cada fala. Os outros seguem na Fish.
+const TEMPO_FISH = { reserva: 8000, limite: 14000, fica: 10 * 60e3 };
+const naReserva = new Map(); // id da voz -> até quando
 // Lida na hora: no PC, o .env só carrega depois dos imports.
 const chaveFish = () => (process.env.FISH_API_KEY || '').trim();
 let fishForaAte = 0, demoras = 0;
@@ -201,7 +204,7 @@ function descansoFish(e) {
 export async function audioPraFalar(texto, lang, voz, log = () => {}, tempo = TEMPO_FISH) {
   let reserva = null; // a fala no Edge, adiantada quando a Fish demora
   const adiantar = () => { reserva ||= sintetizar(texto, lang, log, voz?.g, voz?.reserva); reserva.catch(() => {}); return reserva; };
-  if (voz?.ref && chaveFish() && Date.now() >= fishForaAte) {
+  if (voz?.ref && chaveFish() && Date.now() >= fishForaAte && Date.now() >= (naReserva.get(voz.id) || 0)) {
     const t = setTimeout(adiantar, tempo.reserva);
     try {
       const audio = await falaFish(pronuncia(texto, lang), voz.ref, tempo.limite);
@@ -210,6 +213,7 @@ export async function audioPraFalar(texto, lang, voz, log = () => {}, tempo = TE
     } catch (e) {
       const descanso = descansoFish(e);
       fishForaAte = Date.now() + descanso;
+      naReserva.set(voz.id, Date.now() + (tempo.fica || 0));
       log('voz da Fish falhou, esta fala sai no Edge | descanso', Math.round(descanso / 1000), 's |', e.name === 'AbortError' ? 'Fish: demorou' : e.message);
     } finally {
       clearTimeout(t);

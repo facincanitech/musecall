@@ -1164,6 +1164,12 @@ async function marcarIa(i, nome) {
   if (!full(i.guild.id)) await i.followUp({ content: tp(idiomaDe(i.locale)).principalGratis, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
+// O link do Muse de quem pediu (resposta já adiada).
+async function mandarLinkPadrao(i, est, voz, avisos = '') {
+  const link = await linkDe(est.cfg, i.user.id, quemDe(i));
+  return mandarInstrucao(i, tx(idiomaDe(i.locale)).resposta(link, quemDe(i), voz.name, `<#${est.texto.id}>`), avisos);
+}
+
 // O link e o token que valem agora, só pro dono (resposta já adiada).
 async function mandarLinkPrincipal(i, cfg, call, texto, avisos = '') {
   const t = tx(idiomaDe(i.locale));
@@ -1199,11 +1205,11 @@ async function aoComando(i) {
   const t = tx(idiomaDe(i.locale));
 
   if (i.commandName === 'musecall') {
-    const pronto = await prepararCall(i, t);
-    if (!pronto) return;
-    const { voz, cfg, est, avisos } = pronto;
-    const link = await linkDe(cfg, i.user.id, quemDe(i));
-    return mandarInstrucao(i, t.resposta(link, quemDe(i), voz.name, `<#${est.texto.id}>`), avisos);
+    // O bot fora da call entra com a sala da IA principal: todos os Muses ficam
+    // juntos, e os links valem em qualquer call. Já na call, a sala que está fica.
+    const aqui = pontes.get(callDo(i)?.id);
+    const pronto = await prepararCall(i, t, aqui?.conexao && !aqui.soGuarda ? null : canalPrincipal.casaDe(i.guild));
+    return pronto && mandarLinkPadrao(i, pronto.est, pronto.voz, pronto.avisos);
   }
 
   // Um bot, várias IAs, e só uma mexe no Discord: a que o dono do servidor marca.
@@ -1480,6 +1486,7 @@ const canalPrincipal = criarCanalPrincipal({
   client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, sairDaCall, marcar: marcarIa, log,
   idiomaServ: idiomaDoServidor, mudarIdioma: idioma.mudar, rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
   preparar: (i, casa) => prepararCall(i, tx(idiomaDe(i.locale)), casa),
+  nomeDe: quemDe, mostrarPadrao: mandarLinkPadrao,
   mostrarLink: (i, cfg, voz) => mandarLinkPrincipal(i, cfg, voz.name, cfg.texto || voz.id),
 });
 

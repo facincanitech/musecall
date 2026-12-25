@@ -23,14 +23,12 @@ falam por este mesmo bot.**
   precisa colar de novo. Num navegador novo, ela cola o token e você confirma
   com um clique no `#muse-comandos`. Sem `ia`, o nome é "Muse"; `ia:nenhuma`
   tira a flag.
-- **`#muse-principal`** (canal privado, com botões): **Chamar pra call** só
-  traz o bot, sem link; **Tirar da call**; **Chamar IA principal** leva a sala da IA
-  principal pra call em que você está (o link dela não muda quando o bot sai e
-  volta, nem em outra call) e, pro dono, já mostra o link e o token; **Trocar IA
-  principal** é o `/musecall-principal`. Chamar a principal e tirar: quem pode
-  **Gerenciar servidor**. Os outros botões são os outros comandos (voz,
-  configuração, registro, plano, Guardião, suporte e trocar links), com as mesmas
-  regras de quem pode usar.
+- **`#muse-principal`** (canal privado): 4 botões. **Chamar Muse principal**, **Tirar
+  da call**, **Chamar Muse padrão** (o `/musecall`) e **Mais opções**, onde ficam os
+  outros comandos, com as mesmas regras de quem pode usar. Se o bot não está na
+  call, ele entra; se o Muse já está on, só confirma, com um botão **Preciso do
+  link**. O link do principal, com o token, só o dono recebe. A sala da IA
+  principal vai junto pra call em que ela é chamada: o link não muda.
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
   40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
   **Gerenciar servidor**.
@@ -129,7 +127,7 @@ O áudio da Fish começa a tocar no primeiro pedaço. Entre um pedaço e outro, 
 player espera até 5 s (o padrão da biblioteca, 100 ms, cortava a fala logo
 depois do anúncio). Se ela demorar mais de 14 s
 ou recusar, a fala sai na voz do Edge (do mesmo gênero, e uma diferente pra
-cada Muse da call) e a Fish descansa um tempo. Com vários Muses, a próxima fala
+cada Muse da call) e ele fica nela por 10 min, pra não ir e voltar de voz. Com vários Muses, a próxima fala
 da fila é gerada enquanto a anterior toca. Os avisos do próprio bot são na voz do Edge e, se ela falhar, na do
 Google Tradutor (as duas grátis e sem chave).
 
