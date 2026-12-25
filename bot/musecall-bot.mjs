@@ -32,7 +32,7 @@ import { criarComandos } from './comandos.mjs';
 import { criarMuseGuard } from './museguard.mjs';
 import { criarAcompanhar, origemDe, tAcompanhar } from './acompanhar.mjs';
 import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
-import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
+import { EDGE, acharVoz, opcoesDeVoz, reservaDaCall, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
 import { criarGuardiao } from './guardiao-discord.mjs';
 import { AUTONOMIAS, TEXTOS_CONFIG, tc } from './config.mjs';
 import { TEXTOS_AVISOS, criarAvisos, tAvisos } from './avisos.mjs';
@@ -477,7 +477,7 @@ async function abrir(voz, cfg) {
     webhook: await webhookDe(texto, cfg),
     ponte: null, conexao: null, player: null, fila: [], tocando: false,
     ouvindo: new Map(), vazia: null, digitando: null,
-    vozDe: new Map(), // Muse -> id da voz nesta call
+    vozDe: new Map(), reservas: new Map(), // Muse -> id da voz nesta call
     museDe: new Map(), // id do Discord do dono -> nome do Muse dele (pro teste de voz)
   };
   est.avisos = criarAvisos({
@@ -600,7 +600,8 @@ function vozDoMuse(est, item, u) {
   const vozes = servidores[est.voz.guild.id]?.vozes || {};
   const chave = u ? chaveVoz(u, item.quem) : chaveMuse(item.quem, item.dono);
   const escolhida = u ? vozes[chave] ?? vozes[u] : null;
-  return vozDaCall(est.lang, est.vozDe, chave, escolhida === 'auto' ? null : escolhida);
+  const voz = vozDaCall(est.lang, est.vozDe, chave, escolhida === 'auto' ? null : escolhida);
+  return { ...voz, reserva: reservaDaCall(est.reservas, chave, voz.g) };
 }
 
 // O Guardião fala com a voz da IA principal do servidor (a que o dono escolheu
@@ -732,6 +733,16 @@ function falar(est, texto, quem = null, voz = null) {
   if (est.fila.length > 6) est.fila.shift(); // não acumula atraso sem fim
   mostrarVez(est);
   tocarProxima(est);
+  preparar(est);
+}
+
+// Com uma fala tocando, a próxima da fila já vai sendo gerada: a Fish leva uns
+// segundos, e assim ela sai logo que a outra acaba.
+function preparar(est) {
+  const f = est.fila[0];
+  if (!est.soando || !f || f.pronta) return;
+  f.pronta = audioPraFalar(f.texto, est.lang, f.voz, log);
+  f.pronta.catch(() => {}); // quem toca vê o erro
 }
 
 // A vez de falar vai pra página dos Muses ("🔊 falando agora: X · na fila: Y"):
@@ -746,11 +757,11 @@ async function tocarProxima(est) {
   while (est.fila.length && Date.now() - est.fila[0].hora > FALA_VELHA) { est.fila.shift(); log('fala velha descartada', est.voz.id); }
   if (!est.fila.length) return mostrarVez(est, null);
   est.tocando = true;
-  const { texto, hora, quem, voz } = est.fila.shift();
+  const { texto, hora, quem, voz, pronta } = est.fila.shift();
   mostrarVez(est, quem);
   try {
     const t0 = Date.now();
-    const { audio, motor } = await audioPraFalar(texto, est.lang, voz, log);
+    const { audio, motor } = await (pronta || audioPraFalar(texto, est.lang, voz, log));
     const tts = Date.now() - t0; // na Fish, até o primeiro pedaço (o resto vem tocando)
     if (est.conexao) {
       const recurso = createAudioResource(Buffer.isBuffer(audio) ? Readable.from([audio]) : audio, { inputType: StreamType.Arbitrary });
@@ -764,13 +775,15 @@ async function tocarProxima(est) {
         }
         est.player.on('stateChange', mudou);
         est.player.play(recurso);
+        est.soando = true;
+        preparar(est);
       });
-      log('falei na call', est.voz.id, '|', motor, Buffer.isBuffer(audio) ? audio.length + ' bytes' : 'aos pedaços', '| voz em', tts, 'ms | esperou', t0 - hora, 'ms |', tocou ? 'tocou' : 'NÃO TOCOU', '| conexão', est.conexao?.state.status);
+      log('falei na call', est.voz.id, '|', motor, Buffer.isBuffer(audio) ? audio.length + ' bytes' : 'aos pedaços', '| voz em', tts, pronta ? 'ms (preparada antes) | esperou' : 'ms | esperou', t0 - hora, 'ms |', tocou ? 'tocou' : 'NÃO TOCOU', '| conexão', est.conexao?.state.status);
     }
   } catch (e) {
     log('falar na call falhou', est.voz.id, e.message);
   }
-  est.tocando = false;
+  est.tocando = est.soando = false;
   tocarProxima(est);
 }
 
@@ -937,7 +950,7 @@ async function visitarComMuseGuard(voz) {
     voz, museguard: true, soGuarda: true, guardaDesde: Date.now(), cfg: {}, texto: null,
     lang: canais[voz.id]?.lang || idiomaDaCall(voz.guild),
     ponte: { muses: () => [], definirGente() {}, definirVoz() {} },
-    conexao: null, player: null, fila: [], tocando: false, ouvindo: new Map(), vazia: null, vozDe: new Map(),
+    conexao: null, player: null, fila: [], tocando: false, ouvindo: new Map(), vazia: null, vozDe: new Map(), reservas: new Map(),
   };
   guardas.set(voz.id, est);
   try {

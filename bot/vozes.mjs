@@ -91,6 +91,18 @@ export function vozDaCall(lang, vozDe, chave, escolhida) {
   return voz;
 }
 
+// A reserva de um Muse nesta call: o número da voz do Edge pra quando a Fish
+// falha, diferente da dos outros do mesmo gênero. reservas: Map Muse -> { g, n }.
+export function reservaDaCall(reservas, chave, g) {
+  const ja = reservas.get(chave);
+  if (ja?.g === g) return ja.n;
+  const usadas = new Set([...reservas].filter(([k, r]) => k !== chave && r.g === g).map(([, r]) => r.n));
+  let n = 0;
+  while (usadas.has(n)) n++;
+  reservas.set(chave, { g, n });
+  return n;
+}
+
 // Qual anúncio: 'nome' ("Faísca falando"), sempre que dá. De quem ele é só
 // quando precisa: sem nome próprio ('dono': "Muse de André falando") ou com
 // xará na call ('completo': "Faísca, Muse de André, falando").

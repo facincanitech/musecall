@@ -129,8 +129,9 @@ cada um com a sua.
 O áudio da Fish começa a tocar no primeiro pedaço. Entre um pedaço e outro, o
 player espera até 5 s (o padrão da biblioteca, 100 ms, cortava a fala logo
 depois do anúncio). Se ela demorar mais de 14 s
-ou recusar, a fala sai na voz do Edge (do mesmo gênero) e a Fish descansa um
-tempo. Os avisos do próprio bot são na voz do Edge e, se ela falhar, na do
+ou recusar, a fala sai na voz do Edge (do mesmo gênero, e uma diferente pra
+cada Muse da call) e a Fish descansa um tempo. Com vários Muses, a próxima fala
+da fila é gerada enquanto a anterior toca. Os avisos do próprio bot são na voz do Edge e, se ela falhar, na do
 Google Tradutor (as duas grátis e sem chave).
 
 **Anúncio:** antes de ler, a voz diz só o nome do Muse ("Faísca falando."). De
