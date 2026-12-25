@@ -3,11 +3,10 @@
 // A IA principal tem uma sala fixa (principal.casa: a call de onde veio o link
 // dela). O botão Chamar leva essa sala pra call em que a pessoa está, então o
 // link continua valendo quando o bot sai e volta, até em outra call.
-// Privado como os outros canais do bot. Chamar: quem vê o canal. Tirar: quem
-// gerencia o servidor. Só 4 botões à vista; o resto fica no "Mais opções".
-// O link com o token e marcar a IA: só o dono. Os outros botões rodam o próprio comando
-// (rodar), com as respostas dele; o que o Discord confere no comando de barra
-// (quem pode usar) aqui é conferido no agir().
+// Todos veem e clicam, ninguém escreve. Chamar (convidar): qualquer um. Todo o
+// resto, o link com o token, tirar da call, marcar a IA e "Mais opções": só o dono
+// (conferido no agir()). Os botões do "Mais opções" rodam o próprio comando
+// (rodar), com as respostas dele.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, OverwriteType, PermissionFlagsBits as P, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { idiomaDe } from './ponte.mjs';
 import { normNome } from './acoes.mjs';
@@ -19,7 +18,7 @@ import { tSup } from './suporte.mjs';
 export const TEXTOS_CANAL_PRINCIPAL = {
   pt: {
     canal: 'muse-principal', topico: 'Botões da IA principal: chamar pra call, tirar, ver o link.',
-    painel: (ia) => `## 🎙️ MuseCall\n**Entre numa call e aperte um botão:**\n\n👑 **Chamar Muse principal**: ${ia ? 'traz **' + ia + '**.' : 'traz a IA que cuida do servidor. O dono escolhe o nome.'}\n🚪 **Tirar da call**: o MuseCall sai.\n🎙️ **Chamar Muse padrão**: traz o seu próprio Muse${ia ? ', que não é ' + ia : ''}.`,
+    painel: (ia) => `## 🎙️ MuseCall\n**Entre numa call e aperte um botão:**\n\n👑 **Chamar Muse principal**: ${ia ? 'traz **' + ia + '**.' : 'traz a IA que cuida do servidor. O dono escolhe o nome.'}\n🚪 **Tirar da call**: o MuseCall sai (só o dono).\n🎙️ **Chamar Muse padrão**: traz o seu próprio Muse${ia ? ', que não é ' + ia : ''}.`,
     mais: '**⚙️ Mais opções**',
     resto: '👑 **Trocar principal**: muda qual IA é a principal, ou gera um token novo.\n🎨 **Voz**: a voz do Muse.\n🔧 **Configuração**: painel, idioma, autonomia e sons.\n📜 **Registro**: o que as IAs fizeram.\n💎 **Plano**: Grátis ou Full.\n🛡️ **Guardião**: liga ou desliga a moderação.\n🛟 **Suporte**: quando a IA de suporte pode entrar.\n♻️ **Trocar links**: só se algum link vazou.',
     bts: { voz: 'Voz', config: 'Configuração', log: 'Registro', plano: 'Plano', guardiao: 'Guardião', suporte: 'Suporte', novo: 'Trocar links' },
@@ -28,7 +27,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
     certezaNovo: '⚠️ Isso troca o link da call em que você está. **Os links de todos os Muses dela param de funcionar**, até o da IA principal se for a sala dela. Só faça se algum link vazou.', btCerteza: 'Trocar mesmo assim',
     btChamar: 'Chamar Muse principal', btSair: 'Tirar da call', btPadrao: 'Chamar Muse padrão', btMais: 'Mais opções', btTrocar: 'Trocar principal', btLink: 'Preciso do link',
     modal: 'IA principal', campo: 'Nome da IA (gera um token novo)',
-    soGerente: 'Só quem gerencia o servidor usa este botão.', soDono: 'Só o dono do servidor usa este botão.',
+    soDono: 'Só o dono do servidor usa este botão.',
     foraDaCall: 'Entre numa call de voz primeiro e aperte de novo.',
     semIa: 'Este servidor ainda não tem Muse principal. Peça pro dono do servidor apertar 👑 **Chamar Muse principal**.',
     on: (ia, call) => `✅ **${ia}** está on na call 🔊 **${call}**. É só falar com ele.\n\nNão respondeu? Escreva no app dele: *volta pra página do MuseCall*. Se a página fechou, aperte o botão aqui embaixo.`,
@@ -42,7 +41,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   },
   en: {
     canal: 'muse-main', topico: 'Main AI buttons: call it in, send it out, see the link.',
-    painel: (ia) => `## 🎙️ MuseCall\n**Join a call and press a button:**\n\n👑 **Bring main Muse**: ${ia ? 'brings **' + ia + '**.' : 'brings the AI that looks after the server. The owner picks the name.'}\n🚪 **Leave the call**: MuseCall leaves.\n🎙️ **Bring regular Muse**: brings your own Muse${ia ? ', other than ' + ia : ''}.`,
+    painel: (ia) => `## 🎙️ MuseCall\n**Join a call and press a button:**\n\n👑 **Bring main Muse**: ${ia ? 'brings **' + ia + '**.' : 'brings the AI that looks after the server. The owner picks the name.'}\n🚪 **Leave the call**: MuseCall leaves (owner only).\n🎙️ **Bring regular Muse**: brings your own Muse${ia ? ', other than ' + ia : ''}.`,
     mais: '**⚙️ More options**',
     resto: '👑 **Change main**: picks another main AI, or makes a new token.\n🎨 **Voice**: the Muse’s voice.\n🔧 **Settings**: panel, language, autonomy and sounds.\n📜 **Log**: what the AIs did.\n💎 **Plan**: Free or Full.\n🛡️ **Guardian**: turns moderation on or off.\n🛟 **Support**: when the support AI may join.\n♻️ **Replace links**: only if a link leaked.',
     bts: { voz: 'Voice', config: 'Settings', log: 'Log', plano: 'Plan', guardiao: 'Guardian', suporte: 'Support', novo: 'Replace links' },
@@ -51,7 +50,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
     certezaNovo: '⚠️ This replaces the link of the call you are in. **The links of every Muse in it stop working**, even the main AI’s if this is its room. Only do it if a link leaked.', btCerteza: 'Replace anyway',
     btChamar: 'Bring main Muse', btSair: 'Leave the call', btPadrao: 'Bring regular Muse', btMais: 'More options', btTrocar: 'Change main', btLink: 'I need the link',
     modal: 'Main AI', campo: 'AI name (creates a new token)',
-    soGerente: 'Only people who manage the server can use this button.', soDono: 'Only the server owner can use this button.',
+    soDono: 'Only the server owner can use this button.',
     foraDaCall: 'Join a voice call first and press it again.',
     semIa: 'This server has no main Muse yet. Ask the server owner to press 👑 **Bring main Muse**.',
     on: (ia, call) => `✅ **${ia}** is on in 🔊 **${call}**. Just talk to it.\n\nNo answer? Write in its app: *go back to the MuseCall page*. If the page closed, press the button below.`,
@@ -65,7 +64,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   },
   es: {
     canal: 'muse-principal', topico: 'Botones de la IA principal: llamarla, sacarla, ver el enlace.',
-    painel: (ia) => `## 🎙️ MuseCall\n**Entra en una llamada y pulsa un botón:**\n\n👑 **Traer Muse principal**: ${ia ? 'trae a **' + ia + '**.' : 'trae la IA que cuida el servidor. El dueño elige el nombre.'}\n🚪 **Sacar de la llamada**: MuseCall sale.\n🎙️ **Traer Muse normal**: trae a tu propio Muse${ia ? ', que no es ' + ia : ''}.`,
+    painel: (ia) => `## 🎙️ MuseCall\n**Entra en una llamada y pulsa un botón:**\n\n👑 **Traer Muse principal**: ${ia ? 'trae a **' + ia + '**.' : 'trae la IA que cuida el servidor. El dueño elige el nombre.'}\n🚪 **Sacar de la llamada**: MuseCall sale (solo el dueño).\n🎙️ **Traer Muse normal**: trae a tu propio Muse${ia ? ', que no es ' + ia : ''}.`,
     mais: '**⚙️ Más opciones**',
     resto: '👑 **Cambiar principal**: cambia cuál es la IA principal, o genera un token nuevo.\n🎨 **Voz**: la voz del Muse.\n🔧 **Configuración**: panel, idioma, autonomía y sonidos.\n📜 **Registro**: lo que hicieron las IAs.\n💎 **Plan**: Gratis o Full.\n🛡️ **Guardián**: enciende o apaga la moderación.\n🛟 **Soporte**: cuándo puede entrar la IA de soporte.\n♻️ **Cambiar enlaces**: solo si se filtró un enlace.',
     bts: { voz: 'Voz', config: 'Configuración', log: 'Registro', plano: 'Plan', guardiao: 'Guardián', suporte: 'Soporte', novo: 'Cambiar enlaces' },
@@ -74,7 +73,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
     certezaNovo: '⚠️ Esto cambia el enlace de la llamada en la que estás. **Los enlaces de todos sus Muses dejan de funcionar**, incluso el de la IA principal si es su sala. Hazlo solo si se filtró un enlace.', btCerteza: 'Cambiar igual',
     btChamar: 'Traer Muse principal', btSair: 'Sacar de la llamada', btPadrao: 'Traer Muse normal', btMais: 'Más opciones', btTrocar: 'Cambiar principal', btLink: 'Necesito el enlace',
     modal: 'IA principal', campo: 'Nombre de la IA (genera un token nuevo)',
-    soGerente: 'Solo quien administra el servidor usa este botón.', soDono: 'Solo el dueño del servidor usa este botón.',
+    soDono: 'Solo el dueño del servidor usa este botón.',
     foraDaCall: 'Entra primero en una llamada de voz y púlsalo de nuevo.',
     semIa: 'Este servidor todavía no tiene Muse principal. Pide al dueño del servidor que pulse 👑 **Traer Muse principal**.',
     on: (ia, call) => `✅ **${ia}** está on en 🔊 **${call}**. Solo háblale.\n\n¿No responde? Escribe en su app: *vuelve a la página de MuseCall*. Si la página se cerró, pulsa el botón de abajo.`,
@@ -130,6 +129,41 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     [['marcar', '👑'], ['voz', '🎨'], ['config', '🔧'], ['log', '📜']], [['plano', '💎'], ['guardiao', '🛡️'], ['suporte', '🛟'], ['novo', '♻️']],
   ].map((l) => new ActionRowBuilder().addComponents(l.map(([id, emoji]) => bt(id, id === 'marcar' ? t.btTrocar : t.bts[id], emoji)))));
 
+  // Todos veem e clicam (botão não precisa de permissão de escrever); só o bot escreve.
+  function permissoes(guild) {
+    // Só dá pra pôr nas permissões o que o próprio bot tem.
+    const tem = (l) => l.filter((x) => guild.members.me.permissions.has(x));
+    return [
+      { id: guild.id, type: OverwriteType.Role, allow: tem([P.ViewChannel, P.ReadMessageHistory]), deny: tem([P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P.CreatePrivateThreads, P.AddReactions]) },
+      { id: client.user.id, type: OverwriteType.Member, allow: tem([P.ViewChannel, P.SendMessages, P.ReadMessageHistory]) },
+    ];
+  }
+
+  // Canal de antes, quando era escondido: abre uma vez só (se o dono esconder depois,
+  // fica como ele deixou). Mudar permissão pede "Gerenciar cargos"; sem ela, cria
+  // outro já aberto e apaga o velho, se só tiver mensagem do bot.
+  async function abrirCanal(guild) {
+    const c = servidores[guild.id]?.canais;
+    const velho = c?.principal && !c.principalAberto && guild.channels.cache.get(c.principal);
+    if (!velho) return;
+    if (guild.members.me?.permissions.has(P.ManageRoles)) {
+      await velho.permissionOverwrites.set(permissoes(guild), 'MuseCall: todos podem clicar');
+      c.principalAberto = true;
+      salvarServidores();
+    } else {
+      const msgs = await velho.messages.fetch({ limit: 50 });
+      const antes = { id: c.principal, msg: c.principalMsg };
+      delete c.principal;
+      let novo = null;
+      try { novo = await criarCanal(guild); }
+      finally { if (!novo) { c.principal = antes.id; c.principalMsg = antes.msg; } }
+      if (!novo) return;
+      if ([...msgs.values()].every((m) => m.author.id === client.user.id)) await velho.delete('MuseCall: trocado pelo canal aberto a todos').catch((e) => log('canal velho não saiu', e.message));
+      else log('canal velho tem mensagem de gente: ficou', guild.id);
+    }
+    log('canal da IA principal aberto a todos', guild.id);
+  }
+
   // Uma vez por servidor: se o dono apagar, não volta.
   async function criarCanal(guild) {
     const c = servidores[guild.id]?.canais;
@@ -139,15 +173,12 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const t = tPrincipal(idiomaServ(guild));
     const canal = await guild.channels.create({
       name: t.canal, type: ChannelType.GuildText, parent: cat.id, topic: t.topico, reason: 'MuseCall: botões da IA principal',
-      permissionOverwrites: [
-        { id: guild.id, type: OverwriteType.Role, deny: [P.ViewChannel] },
-        // Só dá pra pôr nas permissões o que o próprio bot tem.
-        { id: client.user.id, type: OverwriteType.Member, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory].filter((x) => eu.permissions.has(x)) },
-      ],
+      permissionOverwrites: permissoes(guild),
     });
     try { c.principalMsg = (await canal.send(mensagem(guild))).id; }
     catch (e) { await canal.delete('Sem os botões').catch(() => {}); throw e; }
     c.principal = canal.id;
+    c.principalAberto = true;
     salvarServidores();
     log('canal da IA principal criado no servidor', guild.id);
     return canal;
@@ -239,25 +270,20 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
 
   // Os botões que rodam um comando. pr:<ação>:<escolha> é a resposta da pergunta.
   // Devolve false se a ação não é daqui.
-  async function comando(i, t, acao, escolha, dono) {
+  async function comando(i, t, acao, escolha) {
     const lang = idiomaDe(i.locale);
-    const pode = (perm) => dono || !!i.memberPermissions?.has(perm);
     const valor = i.values?.[0];
-    if (acao === 'log') return rodar(i, 'musecall-log'); // confere quem é
-    if (acao === 'plano') return pode(P.ManageGuild) ? rodar(i, 'musecall-plano') : privado(i, t.soGerente);
+    if (acao === 'log' || acao === 'plano') return rodar(i, 'musecall-' + acao);
     if (acao === 'voz') {
-      // O dono troca a da IA principal; os outros, a dos Muses deles.
-      const ia = dono ? principalDe(i.guild)?.ia : null;
+      const ia = principalDe(i.guild)?.ia;
       if (valor) return rodar(i, 'musecall-voz', { voz: valor, muse: ia });
       return perguntar(i, t.qualVoz(semMarca(ia)), [menu('voz', t.escolhaVoz, vozes(i))]);
     }
     if (acao === 'novo') {
-      if (!pode(P.ManageChannels)) return privado(i, t.soGerente);
       if (escolha) return rodar(i, 'musecall-novo-link');
       return perguntar(i, t.certezaNovo, [botoes(['novo:sim', t.btCerteza, ButtonStyle.Danger])]);
     }
     if (!['config', 'guardiao', 'suporte'].includes(acao)) return false;
-    if (!dono) return privado(i, t.soDono);
     if (acao === 'config') {
       if (escolha === 'idioma') {
         await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -288,12 +314,12 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const dono = i.user.id === i.guild.ownerId;
     const [, acao, escolha] = i.customId.split(':');
     if (acao === 'chamar' || acao === 'padrao') return chamar(i, t, dono, acao === 'chamar');
-    if (acao === 'link') return escolha === 'principal' && !dono ? privado(i, t.soDono) : chamar(i, t, dono, escolha === 'principal', true);
-    if (acao === 'sair') return dono || i.memberPermissions?.has(P.ManageGuild) ? sair(i, t) : privado(i, t.soGerente);
+    if (acao === 'link' && (dono || escolha === 'padrao')) return chamar(i, t, dono, escolha === 'principal', true);
+    if (!dono) return privado(i, t.soDono); // o resto é só convidar
+    if (acao === 'sair') return sair(i, t);
     if (acao === 'mais') return maisOpcoes(i, t);
-    const feito = await comando(i, t, acao, escolha, dono);
+    const feito = await comando(i, t, acao, escolha);
     if (feito !== false) return feito;
-    if (!dono) return privado(i, t.soDono);
     if (acao === 'marcar') {
       if (!i.guild.voiceStates.cache.get(i.user.id)?.channel) return privado(i, t.foraDaCall);
       return perguntarNome(i, t);
@@ -312,5 +338,5 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     }
   }
 
-  return { casaDe, guardarCasa, criarCanal, atualizar, aoInteragir };
+  return { casaDe, guardarCasa, criarCanal, abrirCanal, atualizar, aoInteragir };
 }

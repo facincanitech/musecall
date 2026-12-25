@@ -1528,7 +1528,7 @@ client.once(Events.ClientReady, async (c) => {
   await registrarComandos(c).catch((e) => log('registrar comandos falhou', e.message));
   // Servidor de antes do canal do suporte ganha ele agora.
   for (const g of c.guilds.cache.values()) await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', g.id, e.message));
-  for (const g of c.guilds.cache.values()) await canalPrincipal.criarCanal(g).then((novo) => novo || canalPrincipal.atualizar(g)).catch((e) => log('canal da IA principal falhou', g.id, e.message));
+  for (const g of c.guilds.cache.values()) await canalPrincipal.criarCanal(g).then(() => canalPrincipal.abrirCanal(g)).then(() => canalPrincipal.atualizar(g)).catch((e) => log('canal da IA principal falhou', g.id, e.message));
   for (const g of c.guilds.cache.values()) idioma.arrumar(g);
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
