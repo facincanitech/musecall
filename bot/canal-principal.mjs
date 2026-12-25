@@ -9,6 +9,7 @@
 // (quem pode usar) aqui é conferido no agir().
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, OverwriteType, PermissionFlagsBits as P, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { idiomaDe } from './ponte.mjs';
+import { IDIOMAS } from './idioma-servidor.mjs';
 import { AUTONOMIAS, tc } from './config.mjs';
 import { tAvisos } from './avisos.mjs';
 import { tSup } from './suporte.mjs';
@@ -17,21 +18,21 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   pt: {
     canal: 'muse-principal', topico: 'Botões da IA principal: chamar pra call, tirar, ver o link.',
     painel: (ia) => `## 👑 IA principal: ${ia ? '**' + ia + '**' : 'nenhuma ainda'}\n${ia
-      ? `**🔊 Chamar pra minha call**: entre numa call e aperte. O MuseCall entra com a sala de ${ia}, e o link dela continua o mesmo.\n**🚪 Tirar da call**: o MuseCall sai. O link continua valendo.\n**🔗 Link e token**: mostra de novo, só pro dono, se ${ia} perdeu a página.\n**👑 Trocar a IA**: marca outra (ou a mesma, com token novo).`
+      ? `**🔊 Chamar pra minha call**: entre numa call e aperte. O MuseCall entra com a sala de ${ia}, e o link dela continua o mesmo.\n**🚪 Tirar da call**: o MuseCall sai. O link continua valendo.\n**🔗 Link e token da principal**: mostra de novo, só pro dono, se ${ia} perdeu a página.\n**👑 Trocar a IA**: marca outra (ou a mesma, com token novo).`
       : 'Entre numa call, aperte **👑 Marcar a IA** e diga o nome dela. Você recebe o link e o token pra mandar pra ela.'}`,
-    resto: '**Pra tudo o mais**\n**🎙 Link do meu Muse**: chama um Muse seu pra sua call (não a principal). · **🎨 Voz** · **⚙️ Configuração**: painel, autonomia e sons. · **📜 Registro**: o que as IAs fizeram. · **💎 Plano** · **🛡️ Guardião**: liga ou desliga a moderação. · **🛟 Suporte**: quando a IA de suporte pode entrar. · **♻️ Trocar links**: mata os links desta call.',
+    resto: '**Pra tudo o mais**\n**🎙 Link do meu Muse**: chama um Muse seu pra sua call (não a principal). · **🎨 Voz** · **⚙️ Configuração**: painel, idioma, autonomia e sons. · **📜 Registro**: o que as IAs fizeram. · **💎 Plano** · **🛡️ Guardião**: liga ou desliga a moderação. · **🛟 Suporte**: quando a IA de suporte pode entrar. · **♻️ Trocar links**: mata os links desta call.',
     bts: { muse: 'Link do meu Muse', voz: 'Voz', config: 'Configuração', log: 'Registro', plano: 'Plano', guardiao: 'Guardião', suporte: 'Suporte', novo: 'Trocar links' },
-    ligar: 'Ligar', desligar: 'Desligar', qualVoz: (ia) => (ia ? `Escolha a voz de **${ia}**:` : 'Escolha a voz dos seus Muses:'), escolhaVoz: 'Voz', escolhaAut: 'Autonomia da IA principal', escolhaSons: 'Sons na call',
+    ligar: 'Ligar', desligar: 'Desligar', qualVoz: (ia) => (ia ? `Escolha a voz de **${ia}**:` : 'Escolha a voz dos seus Muses:'), escolhaVoz: 'Voz', escolhaAut: 'Autonomia da IA principal', escolhaSons: 'Sons na call', escolhaIdioma: 'Idioma do MuseCall neste servidor', idiomaMudou: (l) => `✅ O MuseCall agora fala **${l}** neste servidor: canais, avisos e calls.`,
     ajustes: 'Pra mudar por aqui:', qualSuporte: 'Quando a IA de suporte pode entrar nas suas calls?',
     certezaNovo: '⚠️ Isso troca o link da call em que você está. **Os links de todos os Muses dela param de funcionar**, até o da IA principal se for a sala dela. Só faça se algum link vazou.', btCerteza: 'Trocar mesmo assim',
-    btChamar: 'Chamar pra minha call', btSair: 'Tirar da call', btLink: 'Link e token', btMarcar: 'Marcar a IA', btTrocar: 'Trocar a IA',
+    btChamar: 'Chamar pra minha call', btSair: 'Tirar da call', btLink: 'Link e token da principal', btMarcar: 'Marcar a IA', btTrocar: 'Trocar a IA',
     modal: 'IA principal', campo: 'Nome da IA (gera um token novo)',
     soGerente: 'Só quem gerencia o servidor usa este botão.', soDono: 'Só o dono do servidor usa este botão.',
     foraDaCall: 'Entre numa call de voz primeiro e aperte de novo.',
     semIa: 'Este servidor ainda não tem IA principal. O dono marca no botão 👑.',
     semSala: (ia) => `Ainda não sei qual é a sala de ${ia}. Entre numa call e aperte 🔊 **Chamar pra minha call** antes.`,
     chamou: (ia, call) => `✅ MuseCall na call 🔊 **${call}**, com a sala de **${ia}**. Se a página dela ainda está aberta, ela já ouve vocês; se fechou, é só ela voltar pelo mesmo link.`,
-    salaNova: (ia, call) => `✅ MuseCall na call 🔊 **${call}**. Eu ainda não sabia qual era a sala de **${ia}**, então agora é a desta call. Se ela não aparecer, o dono pega o link em 🔗 **Link e token**.`,
+    salaNova: (ia, call) => `✅ MuseCall na call 🔊 **${call}**. Eu ainda não sabia qual era a sala de **${ia}**, então agora é a desta call. Se ela não aparecer, o dono pega o link em 🔗 **Link e token da principal**.`,
     jaEsta: (ia, call) => `O MuseCall já está na call 🔊 **${call}** com a sala de **${ia}**. Se ela não responde, a página dela fechou: ela volta pelo mesmo link.`,
     outrosMuses: (nomes, ia) => `Nesta call já tem Muse em outra sala (${nomes}), e trocar pra sala de ${ia} derrubaria ele. Se quiser trocar mesmo assim, aperte 🚪 **Tirar da call** e depois 🔊 **Chamar** de novo.`,
     saiu: '👋 Saí da call. O link continua o mesmo: pra voltar, entre numa call e aperte 🔊 **Chamar pra minha call**.',
@@ -41,21 +42,21 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   en: {
     canal: 'muse-main', topico: 'Main AI buttons: call it in, send it out, see the link.',
     painel: (ia) => `## 👑 Main AI: ${ia ? '**' + ia + '**' : 'none yet'}\n${ia
-      ? `**🔊 Bring to my call**: join a call and press it. MuseCall joins with ${ia}’s room, and its link stays the same.\n**🚪 Leave the call**: MuseCall leaves. The link keeps working.\n**🔗 Link and token**: shows them again, only to the owner, if ${ia} lost the page.\n**👑 Change the AI**: picks another one (or the same, with a new token).`
+      ? `**🔊 Bring to my call**: join a call and press it. MuseCall joins with ${ia}’s room, and its link stays the same.\n**🚪 Leave the call**: MuseCall leaves. The link keeps working.\n**🔗 Main AI link and token**: shows them again, only to the owner, if ${ia} lost the page.\n**👑 Change the AI**: picks another one (or the same, with a new token).`
       : 'Join a call, press **👑 Pick the AI** and type its name. You get the link and the token to send to it.'}`,
-    resto: '**Everything else**\n**🎙 My Muse’s link**: brings a Muse of yours to your call (not the main one). · **🎨 Voice** · **⚙️ Settings**: panel, autonomy and sounds. · **📜 Log**: what the AIs did. · **💎 Plan** · **🛡️ Guardian**: turns moderation on or off. · **🛟 Support**: when the support AI may join. · **♻️ Replace links**: kills this call’s links.',
+    resto: '**Everything else**\n**🎙 My Muse’s link**: brings a Muse of yours to your call (not the main one). · **🎨 Voice** · **⚙️ Settings**: panel, language, autonomy and sounds. · **📜 Log**: what the AIs did. · **💎 Plan** · **🛡️ Guardian**: turns moderation on or off. · **🛟 Support**: when the support AI may join. · **♻️ Replace links**: kills this call’s links.',
     bts: { muse: 'My Muse’s link', voz: 'Voice', config: 'Settings', log: 'Log', plano: 'Plan', guardiao: 'Guardian', suporte: 'Support', novo: 'Replace links' },
-    ligar: 'Turn on', desligar: 'Turn off', qualVoz: (ia) => (ia ? `Pick **${ia}**’s voice:` : 'Pick your Muses’ voice:'), escolhaVoz: 'Voice', escolhaAut: 'Main AI autonomy', escolhaSons: 'Sounds in the call',
+    ligar: 'Turn on', desligar: 'Turn off', qualVoz: (ia) => (ia ? `Pick **${ia}**’s voice:` : 'Pick your Muses’ voice:'), escolhaVoz: 'Voice', escolhaAut: 'Main AI autonomy', escolhaSons: 'Sounds in the call', escolhaIdioma: 'MuseCall language in this server', idiomaMudou: (l) => `✅ MuseCall now speaks **${l}** in this server: channels, notices and calls.`,
     ajustes: 'To change it here:', qualSuporte: 'When may the support AI join your calls?',
     certezaNovo: '⚠️ This replaces the link of the call you are in. **The links of every Muse in it stop working**, even the main AI’s if this is its room. Only do it if a link leaked.', btCerteza: 'Replace anyway',
-    btChamar: 'Bring to my call', btSair: 'Leave the call', btLink: 'Link and token', btMarcar: 'Pick the AI', btTrocar: 'Change the AI',
+    btChamar: 'Bring to my call', btSair: 'Leave the call', btLink: 'Main AI link and token', btMarcar: 'Pick the AI', btTrocar: 'Change the AI',
     modal: 'Main AI', campo: 'AI name (creates a new token)',
     soGerente: 'Only people who manage the server can use this button.', soDono: 'Only the server owner can use this button.',
     foraDaCall: 'Join a voice call first and press it again.',
     semIa: 'This server has no main AI yet. The owner picks it with the 👑 button.',
     semSala: (ia) => `I don’t know ${ia}’s room yet. Join a call and press 🔊 **Bring to my call** first.`,
     chamou: (ia, call) => `✅ MuseCall is in 🔊 **${call}**, with **${ia}**’s room. If its page is still open, it already hears you; if it closed, it just comes back through the same link.`,
-    salaNova: (ia, call) => `✅ MuseCall is in 🔊 **${call}**. I didn’t know **${ia}**’s room yet, so now it is this call’s. If it doesn’t show up, the owner gets the link in 🔗 **Link and token**.`,
+    salaNova: (ia, call) => `✅ MuseCall is in 🔊 **${call}**. I didn’t know **${ia}**’s room yet, so now it is this call’s. If it doesn’t show up, the owner gets the link in 🔗 **Main AI link and token**.`,
     jaEsta: (ia, call) => `MuseCall is already in 🔊 **${call}** with **${ia}**’s room. If it isn’t answering, its page closed: it comes back through the same link.`,
     outrosMuses: (nomes, ia) => `This call already has a Muse in another room (${nomes}), and switching to ${ia}’s room would drop it. To switch anyway, press 🚪 **Leave the call** and then 🔊 **Bring** again.`,
     saiu: '👋 I left the call. The link stays the same: to come back, join a call and press 🔊 **Bring to my call**.',
@@ -65,21 +66,21 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   es: {
     canal: 'muse-principal', topico: 'Botones de la IA principal: llamarla, sacarla, ver el enlace.',
     painel: (ia) => `## 👑 IA principal: ${ia ? '**' + ia + '**' : 'ninguna todavía'}\n${ia
-      ? `**🔊 Traer a mi llamada**: entra en una llamada y púlsalo. MuseCall entra con la sala de ${ia}, y su enlace sigue igual.\n**🚪 Sacar de la llamada**: MuseCall sale. El enlace sigue valiendo.\n**🔗 Enlace y token**: los muestra otra vez, solo al dueño, si ${ia} perdió la página.\n**👑 Cambiar la IA**: elige otra (o la misma, con token nuevo).`
+      ? `**🔊 Traer a mi llamada**: entra en una llamada y púlsalo. MuseCall entra con la sala de ${ia}, y su enlace sigue igual.\n**🚪 Sacar de la llamada**: MuseCall sale. El enlace sigue valiendo.\n**🔗 Enlace y token de la principal**: los muestra otra vez, solo al dueño, si ${ia} perdió la página.\n**👑 Cambiar la IA**: elige otra (o la misma, con token nuevo).`
       : 'Entra en una llamada, pulsa **👑 Elegir la IA** y escribe su nombre. Recibes el enlace y el token para mandárselos.'}`,
-    resto: '**Para todo lo demás**\n**🎙 Enlace de mi Muse**: trae un Muse tuyo a tu llamada (no la principal). · **🎨 Voz** · **⚙️ Configuración**: panel, autonomía y sonidos. · **📜 Registro**: lo que hicieron las IAs. · **💎 Plan** · **🛡️ Guardián**: enciende o apaga la moderación. · **🛟 Soporte**: cuándo puede entrar la IA de soporte. · **♻️ Cambiar enlaces**: anula los enlaces de esta llamada.',
+    resto: '**Para todo lo demás**\n**🎙 Enlace de mi Muse**: trae un Muse tuyo a tu llamada (no la principal). · **🎨 Voz** · **⚙️ Configuración**: panel, idioma, autonomía y sonidos. · **📜 Registro**: lo que hicieron las IAs. · **💎 Plan** · **🛡️ Guardián**: enciende o apaga la moderación. · **🛟 Soporte**: cuándo puede entrar la IA de soporte. · **♻️ Cambiar enlaces**: anula los enlaces de esta llamada.',
     bts: { muse: 'Enlace de mi Muse', voz: 'Voz', config: 'Configuración', log: 'Registro', plano: 'Plan', guardiao: 'Guardián', suporte: 'Soporte', novo: 'Cambiar enlaces' },
-    ligar: 'Encender', desligar: 'Apagar', qualVoz: (ia) => (ia ? `Elige la voz de **${ia}**:` : 'Elige la voz de tus Muses:'), escolhaVoz: 'Voz', escolhaAut: 'Autonomía de la IA principal', escolhaSons: 'Sonidos en la llamada',
+    ligar: 'Encender', desligar: 'Apagar', qualVoz: (ia) => (ia ? `Elige la voz de **${ia}**:` : 'Elige la voz de tus Muses:'), escolhaVoz: 'Voz', escolhaAut: 'Autonomía de la IA principal', escolhaSons: 'Sonidos en la llamada', escolhaIdioma: 'Idioma de MuseCall en este servidor', idiomaMudou: (l) => `✅ MuseCall ahora habla **${l}** en este servidor: canales, avisos y llamadas.`,
     ajustes: 'Para cambiarlo aquí:', qualSuporte: '¿Cuándo puede entrar la IA de soporte en tus llamadas?',
     certezaNovo: '⚠️ Esto cambia el enlace de la llamada en la que estás. **Los enlaces de todos sus Muses dejan de funcionar**, incluso el de la IA principal si es su sala. Hazlo solo si se filtró un enlace.', btCerteza: 'Cambiar igual',
-    btChamar: 'Traer a mi llamada', btSair: 'Sacar de la llamada', btLink: 'Enlace y token', btMarcar: 'Elegir la IA', btTrocar: 'Cambiar la IA',
+    btChamar: 'Traer a mi llamada', btSair: 'Sacar de la llamada', btLink: 'Enlace y token de la principal', btMarcar: 'Elegir la IA', btTrocar: 'Cambiar la IA',
     modal: 'IA principal', campo: 'Nombre de la IA (genera un token nuevo)',
     soGerente: 'Solo quien administra el servidor usa este botón.', soDono: 'Solo el dueño del servidor usa este botón.',
     foraDaCall: 'Entra primero en una llamada de voz y púlsalo de nuevo.',
     semIa: 'Este servidor todavía no tiene IA principal. El dueño la elige con el botón 👑.',
     semSala: (ia) => `Todavía no sé cuál es la sala de ${ia}. Entra en una llamada y pulsa antes 🔊 **Traer a mi llamada**.`,
     chamou: (ia, call) => `✅ MuseCall está en 🔊 **${call}**, con la sala de **${ia}**. Si su página sigue abierta, ya los oye; si se cerró, vuelve por el mismo enlace.`,
-    salaNova: (ia, call) => `✅ MuseCall está en 🔊 **${call}**. Todavía no sabía cuál era la sala de **${ia}**, así que ahora es la de esta llamada. Si no aparece, el dueño toma el enlace en 🔗 **Enlace y token**.`,
+    salaNova: (ia, call) => `✅ MuseCall está en 🔊 **${call}**. Todavía no sabía cuál era la sala de **${ia}**, así que ahora es la de esta llamada. Si no aparece, el dueño toma el enlace en 🔗 **Enlace y token de la principal**.`,
     jaEsta: (ia, call) => `MuseCall ya está en 🔊 **${call}** con la sala de **${ia}**. Si no responde, su página se cerró: vuelve por el mismo enlace.`,
     outrosMuses: (nomes, ia) => `En esta llamada ya hay un Muse en otra sala (${nomes}), y cambiar a la sala de ${ia} lo sacaría. Si quieres cambiar igual, pulsa 🚪 **Sacar de la llamada** y luego 🔊 **Traer** otra vez.`,
     saiu: '👋 Salí de la llamada. El enlace sigue igual: para volver, entra en una llamada y pulsa 🔊 **Traer a mi llamada**.',
@@ -91,7 +92,7 @@ export const tPrincipal = (lang) => TEXTOS_CANAL_PRINCIPAL[lang] || TEXTOS_CANAL
 
 // preparar(i, t): põe o bot na call de quem apertou (o prepararCall do bot).
 // marcar(i, nome): o mesmo do /musecall-principal. mostrarLink(i, casa): link e token.
-export function criarCanalPrincipal({ client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, sairDaCall, rodar, vozes, estadoGuardiao, log = () => {} }) {
+export function criarCanalPrincipal({ client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, sairDaCall, rodar, vozes, idiomaServ = (g) => idiomaDe(g.preferredLocale), mudarIdioma, estadoGuardiao, log = () => {} }) {
   const privado = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   const semMarca = (s) => String(s || '').replace(/[*_`~|\\<>@]/g, '');
 
@@ -110,7 +111,7 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
   }
 
   function mensagem(guild) {
-    const t = tPrincipal(idiomaDe(guild.preferredLocale));
+    const t = tPrincipal(idiomaServ(guild));
     const pr = principalDe(guild);
     const bt = (id, nome, emoji, estilo, parado = false) => new ButtonBuilder().setCustomId('pr:' + id).setLabel(nome).setEmoji(emoji).setStyle(estilo).setDisabled(parado);
     return {
@@ -131,7 +132,7 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const cat = c?.categoria && guild.channels.cache.get(c.categoria);
     const eu = guild.members.me;
     if (!cat || c.principal || !eu?.permissions.has(P.ManageChannels)) return null;
-    const t = tPrincipal(idiomaDe(guild.preferredLocale));
+    const t = tPrincipal(idiomaServ(guild));
     const canal = await guild.channels.create({
       name: t.canal, type: ChannelType.GuildText, parent: cat.id, topic: t.topico, reason: 'MuseCall: botões da IA principal',
       permissionOverwrites: [
@@ -210,11 +211,17 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     if (!['config', 'guardiao', 'suporte'].includes(acao)) return false;
     if (!dono) return privado(i, t.soDono);
     if (acao === 'config') {
+      if (escolha === 'idioma') {
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
+        await mudarIdioma(i.guild, valor);
+        return i.editReply({ content: tPrincipal(valor).idiomaMudou(IDIOMAS[valor]) });
+      }
       if (valor) return rodar(i, 'musecall-config', { [escolha]: valor });
       await rodar(i, 'musecall-config');
       return i.followUp({
         content: t.ajustes, flags: MessageFlags.Ephemeral,
         components: [
+          menu('config:idioma', t.escolhaIdioma, Object.entries(IDIOMAS).map(([value, name]) => ({ name, value }))),
           menu('config:autonomia', t.escolhaAut, AUTONOMIAS.map((v) => ({ name: tc(lang).escolha[v], value: v }))),
           menu('config:sons', t.escolhaSons, ['ligar', 'desligar'].map((v) => ({ name: tAvisos(lang).escolha[v], value: v }))),
         ],

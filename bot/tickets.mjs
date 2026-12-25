@@ -110,7 +110,7 @@ const linhas = (s, max) => String(s || '').replace(/[\u0000-\u0009\u000b-\u001f\
 const semMarca = (s) => limpa(s, 40).replace(/[*_`~|\\<>@:]/g, '') || '?';
 const MARCA = /^(🛟|💬) \*\*([^*]+):\*\* ([\s\S]+)$/u; // o que o bot posta em nome da IA e da pessoa
 
-export function criarTickets({ client, servidores, salvarServidores, servidorDoSuporte, suporte, podeNaCall, email = null, log = () => {} }) {
+export function criarTickets({ client, servidores, salvarServidores, servidorDoSuporte, suporte, podeNaCall, idiomaServ = (g) => idiomaDe(g.preferredLocale), email = null, log = () => {} }) {
   const casa = () => client.guilds.cache.get(servidorDoSuporte);
   const todos = () => ((servidores[servidorDoSuporte] ||= {}).tickets ||= {});
   const aberto = (id) => { const t = servidorDoSuporte && todos()[id]; return t && !t.fechado ? t : null; };
@@ -175,7 +175,7 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
   async function postar(i) {
     const t = tTicket(idiomaDe(i.locale));
     if (i.guild?.id !== servidorDoSuporte || i.user.id !== i.guild.ownerId) return privado(i, t.naoSeu);
-    const ts = tTicket(idiomaDe(i.guild.preferredLocale));
+    const ts = tTicket(idiomaServ(i.guild));
     servidores[servidorDoSuporte].ticketCategoria = i.channel.parentId || null; // os de fora também nascem aqui
     salvarServidores();
     await i.channel.send({ content: ts.painel, components: [botaoAbrir(ts)], allowedMentions: { parse: [] } });
@@ -191,7 +191,7 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     const eu = guild.members.me;
     if (!servidorDoSuporte || !cat || c.suporte || !eu?.permissions.has(P.ManageChannels)) return null;
     const daCasa = guild.id === servidorDoSuporte;
-    const t = tTicket(idiomaDe(guild.preferredLocale));
+    const t = tTicket(idiomaServ(guild));
     const tem = (l) => l.filter((x) => eu.permissions.has(x));
     const canal = await guild.channels.create({
       name: t.canal, type: ChannelType.GuildText, parent: cat.id, reason: 'MuseCall: canal do suporte',
@@ -206,6 +206,14 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     salvarServidores();
     log('canal do suporte criado no servidor', guild.id);
     return canal;
+  }
+
+  // O servidor mudou de idioma: o texto e o botão do canal fixo.
+  async function traduzir(guild) {
+    const canal = guild.channels.cache.get(servidores[guild.id]?.canais?.suporte);
+    const m = [...(await canal?.messages.fetch({ limit: 20 }) || new Map()).values()].find((x) => x.author.id === client.user.id && JSON.stringify(x.components).includes('tk:abrir'));
+    const t = tTicket(idiomaServ(guild));
+    if (m) await m.edit({ content: guild.id === servidorDoSuporte ? t.painel : t.painelFora, components: [botaoAbrir(t)], allowedMentions: { parse: [] } });
   }
 
   async function abrir(i) {
@@ -404,5 +412,5 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     await avisarPorEmail(agora);
   }
 
-  return { postar, criarCanal, botaoAbrir: (lang) => botaoAbrir(tTicket(lang)), aoInteragir, aoMensagem, lista, agir, varrer };
+  return { traduzir, postar, criarCanal, botaoAbrir: (lang) => botaoAbrir(tTicket(lang)), aoInteragir, aoMensagem, lista, agir, varrer };
 }

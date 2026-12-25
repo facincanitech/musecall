@@ -27,7 +27,7 @@ import { assinarMsg, chavePessoal, novoSegredo } from '../docs/sala.js';
 import { corrigirMuse, corrigirNomes } from '../docs/voz.js';
 import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 import { abrirArmazem } from './armazem.mjs';
-import { NINGUEM, fusoPadrao, normNome, ta } from './acoes.mjs';
+import { NINGUEM, normNome, ta } from './acoes.mjs';
 import { criarComandos } from './comandos.mjs';
 import { criarMuseGuard } from './museguard.mjs';
 import { criarAcompanhar, origemDe, tAcompanhar } from './acompanhar.mjs';
@@ -41,8 +41,9 @@ import { criarPainel } from './painel.mjs';
 import { criarPainelDono } from './painel-dono.mjs';
 import { ouvidosDoAmbiente } from './ouvidos.mjs';
 import { criarEmail } from './email.mjs';
-import { criarTickets } from './tickets.mjs';
-import { criarCanalPrincipal } from './canal-principal.mjs';
+import { TEXTOS_TICKET, criarTickets } from './tickets.mjs';
+import { TEXTOS_CANAL_PRINCIPAL, criarCanalPrincipal } from './canal-principal.mjs';
+import { criarIdioma } from './idioma-servidor.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
 import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, textoPlano, tp } from './planos.mjs';
 
@@ -109,7 +110,7 @@ const PARCEIROS = lerParceiros(process.env.PARCEIROS);
 log('servidores parceiros (Full):', PARCEIROS.size);
 const planoDo = (gid) => planoDe(servidores[gid], gid, PARCEIROS);
 const full = (gid) => temFull(planoDo(gid));
-const fusoDo = (guild) => servidores[guild.id]?.fuso || fusoPadrao(guild.preferredLocale);
+const fusoDo = (guild) => idioma.fuso(guild);
 
 const ouvido = criarOuvido({ servicos: ouvidosDoAmbiente(), log });
 log(ouvido ? 'ouvido, na ordem: ' + ouvido.nomes().join(', ') : 'sem chave de transcrição: o bot fala na call, mas não ouve');
@@ -275,6 +276,21 @@ const TEXTOS = {
 };
 const tx = (lang) => TEXTOS[lang] || TEXTOS.en;
 
+// O idioma do servidor (canais e calls que o bot abre sozinho), e os canais que ele traduz.
+const nas3 = (f) => Object.fromEntries(['pt', 'en', 'es'].map((l) => [l, f(l)]));
+const idioma = criarIdioma({
+  servidores, salvarServidores, canais, salvarCanais: salvar, pontes, log,
+  nomes: {
+    transcricao: nas3((l) => ({ nome: TEXTOS[l].canalTranscricao, topico: TEXTOS[l].topicoTranscricao })),
+    comandos: nas3((l) => ({ nome: TEXTOS[l].canalComandos, topico: TEXTOS[l].topicoComandos })),
+    log: nas3((l) => ({ nome: TEXTOS[l].canalLog, topico: TEXTOS[l].topicoLog })),
+    suporte: nas3((l) => ({ nome: TEXTOS_TICKET[l].canal })),
+    principal: nas3((l) => ({ nome: TEXTOS_CANAL_PRINCIPAL[l].canal, topico: TEXTOS_CANAL_PRINCIPAL[l].topico })),
+  },
+  refazer: [(g) => canalPrincipal.atualizar(g), (g) => tickets.traduzir(g), (g) => traduzirRecepcao(g)],
+});
+const idiomaDoServidor = idioma.de;
+
 // Link de cada pessoa: entra direto no login de Muse (so=muse esconde a entrada
 // de pessoa), com o nome dela já preenchido (de=) e a chave pessoal dos comandos
 // (u= id do Discord, k= chave). Só ela vê: a resposta do /musecall é efêmera.
@@ -328,7 +344,7 @@ async function criarCanaisDoServidor(guild) {
   if (transcricao && comandos && registro) return { transcricao, comandos, registro };
   const eu = guild.members.me || await guild.members.fetchMe();
   if (!eu.permissions.has(P.ManageChannels)) return { transcricao, comandos, registro };
-  const t = tx(idiomaDe(guild.preferredLocale));
+  const t = tx(idiomaDoServidor(guild));
   const motivo = 'MuseCall: canais da transcrição, dos comandos e do registro';
   // Só dá pra pôr nas permissões o que o próprio bot tem.
   const privado = [
@@ -473,7 +489,7 @@ function digitar(est, sim) {
 async function abrir(voz, cfg) {
   const texto = await canalDosMuses(voz, cfg);
   const est = {
-    voz, texto, cfg, lang: cfg.lang || idiomaDe(voz.guild.preferredLocale),
+    voz, texto, cfg, lang: cfg.lang || idiomaDoServidor(voz.guild),
     webhook: await webhookDe(texto, cfg),
     ponte: null, conexao: null, player: null, fila: [], tocando: false,
     ouvindo: new Map(), vazia: null, digitando: null,
@@ -889,9 +905,6 @@ async function ligar(voz, cfg, avisar) {
   return est;
 }
 
-// Call que o bot abre sozinho (suporte, Guardião): o idioma das outras calls do
-// servidor, que veio de quem usou o /musecall. Muito servidor brasileiro está em inglês.
-const idiomaDaCall = (guild) => Object.values(canais).findLast((c) => c.guild === guild.id && c.lang)?.lang || idiomaDe(guild.preferredLocale);
 
 // A IA de suporte vai entrar numa call: garante o bot nela, como no /musecall.
 async function ligarPraSuporte(voz) {
@@ -906,7 +919,7 @@ async function ligarPraSuporte(voz) {
   const est = pontes.get(voz.id);
   if (est?.conexao && !est.soGuarda) return est;
   if (!canais[voz.id]) {
-    canais[voz.id] = { segredo: novoSegredo(), guild: guild.id, lang: idiomaDaCall(guild), texto: null, webhook: null, naCall: false };
+    canais[voz.id] = { segredo: novoSegredo(), guild: guild.id, lang: idiomaDoServidor(guild), texto: null, webhook: null, naCall: false };
     salvar();
   }
   return ligar(voz, canais[voz.id], true);
@@ -921,7 +934,7 @@ const callAberta = (voz) => !!voz.permissionsFor(voz.guild.roles.everyone)?.has(
 async function visitarGuarda(voz) {
   let cfg = canais[voz.id];
   if (!cfg) {
-    cfg = canais[voz.id] = { segredo: novoSegredo(), guild: voz.guild.id, lang: idiomaDaCall(voz.guild), texto: null, webhook: null, naCall: false };
+    cfg = canais[voz.id] = { segredo: novoSegredo(), guild: voz.guild.id, lang: idiomaDoServidor(voz.guild), texto: null, webhook: null, naCall: false };
     salvar();
   }
   const est = pontes.get(voz.id) || await abrir(voz, cfg);
@@ -948,7 +961,7 @@ async function visitarComMuseGuard(voz) {
   if (guardas.has(voz.id)) return guardas.get(voz.id);
   const est = {
     voz, museguard: true, soGuarda: true, guardaDesde: Date.now(), cfg: {}, texto: null,
-    lang: canais[voz.id]?.lang || idiomaDaCall(voz.guild),
+    lang: canais[voz.id]?.lang || idiomaDoServidor(voz.guild),
     ponte: { muses: () => [], definirGente() {}, definirVoz() {} },
     conexao: null, player: null, fila: [], tocando: false, ouvindo: new Map(), vazia: null, vozDe: new Map(), reservas: new Map(),
   };
@@ -1066,7 +1079,7 @@ function trocarVoz(guild, uid, voz, { nome, dono } = {}) {
 // Lista do /musecall-voz (o Discord mostra até 25): a automática, as vozes do
 // idioma do servidor e o Edge; digitando, filtra pelo nome ou pelo jeito.
 function listaDeVozes(i, busca = normNome(i.options.getFocused() || '')) {
-  const lang = [...pontes.values()].find((e) => e.voz.guild.id === i.guild?.id)?.lang || idiomaDe(i.guild?.preferredLocale || i.locale);
+  const lang = [...pontes.values()].find((e) => e.voz.guild.id === i.guild?.id)?.lang || (i.guild ? idiomaDoServidor(i.guild) : idiomaDe(i.locale));
   const t = tx(idiomaDe(i.locale));
   const todas = [
     { name: t.vozAuto, value: 'auto' },
@@ -1118,6 +1131,7 @@ async function prepararCall(i, t, casa = null) {
     cfg = canais[voz.id] = { segredo: novoSegredo(), guild: i.guild.id, lang: idiomaDe(i.locale), texto: null, webhook: null, naCall: false };
     salvar();
     log('call nova ligada', voz.id, i.guild.name);
+    idioma.arrumar(i.guild); // a primeira call ensina o idioma do servidor
   }
   let est;
   try { est = await ligar(voz, cfg, true); } catch (e) {
@@ -1365,7 +1379,7 @@ function testeDeEntrada(guild, canal) {
   if (planoDo(guild.id).tipo !== 'gratis' || !comecarTeste(servidores[guild.id] ||= {})) return;
   salvarServidores();
   log('teste do Full começou na entrada | servidor', guild.id);
-  const lang = idiomaDe(guild.preferredLocale);
+  const lang = idiomaDoServidor(guild);
   const fim = dataDoPlano(lang, fusoDo(guild), servidores[guild.id].plano.teste.fim);
   canal?.send({ content: `<@${guild.ownerId}> ${tp(lang).testeEntrada(fim)}`, allowedMentions: { users: [guild.ownerId] } })
     .catch((e) => log('aviso do teste falhou', e.message));
@@ -1379,7 +1393,7 @@ async function avisarPlanos() {
     const aviso = avisoDoTeste(s);
     if (!aviso) continue;
     salvarServidores();
-    const lang = idiomaDe(guild.preferredLocale);
+    const lang = idiomaDoServidor(guild);
     const t = tp(lang);
     const texto = aviso === 'umDia' ? t.avisoUmDia(dataDoPlano(lang, fusoDo(guild), s.plano.teste.fim)) : t.avisoAcabou + ' ' + t.assinar;
     const canal = s.canais?.comandos && guild.channels.cache.get(s.canais.comandos);
@@ -1451,7 +1465,7 @@ const suporte = criarSuporte({
     falar(est, texto);
   },
 });
-const tickets = criarTickets({ client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, suporte, podeNaCall, log, email: criarEmail({ chave: (process.env.RESEND_API_KEY || '').trim(), para: process.env.SUPORTE_EMAIL, log }) });
+const tickets = criarTickets({ client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, suporte, podeNaCall, log, idiomaServ: idiomaDoServidor, email: criarEmail({ chave: (process.env.RESEND_API_KEY || '').trim(), para: process.env.SUPORTE_EMAIL, log }) });
 suporte.ligarTickets(tickets);
 setInterval(() => { suporte.varrer(); if (client.isReady()) tickets.varrer().catch((e) => log('tickets falharam', e.message)); }, 20 * 1000).unref();
 const painel = criarPainel({ suporte, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
@@ -1460,6 +1474,7 @@ if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 
 const cmds = criarComandos({
   client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse, trocarVoz, guardiao,
+  fusoServ: fusoDo,
   viuPrincipal: (est) => canalPrincipal.guardarCasa(est.voz.guild, est.cfg),
   full, textoPlano: (guild, lang) => textoPlano(planoDo(guild.id), lang, fusoDo(guild)),
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
@@ -1468,7 +1483,7 @@ const cmds = criarComandos({
 // O #muse-principal: os botões da IA principal.
 const canalPrincipal = criarCanalPrincipal({
   client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, sairDaCall, marcar: marcarIa, log,
-  rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
+  idiomaServ: idiomaDoServidor, mudarIdioma: idioma.mudar, rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
   preparar: (i, casa) => prepararCall(i, tx(idiomaDe(i.locale)), casa),
   mostrarLink: async (i, casa) => {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -1517,6 +1532,7 @@ client.once(Events.ClientReady, async (c) => {
   // Servidor de antes do canal do suporte ganha ele agora.
   for (const g of c.guilds.cache.values()) await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', g.id, e.message));
   for (const g of c.guilds.cache.values()) await canalPrincipal.criarCanal(g).then((novo) => novo || canalPrincipal.atualizar(g)).catch((e) => log('canal da IA principal falhou', g.id, e.message));
+  for (const g of c.guilds.cache.values()) idioma.arrumar(g);
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
     // Canal de texto da versão antiga (antes da call de voz), ou apagado: limpa.
@@ -1565,20 +1581,30 @@ const botoesAutonomia = (t) => new ActionRowBuilder().addComponents(
 // Quem está numa call aberta pode chamar o suporte, mas só com este aviso entregue.
 async function avisarSuporteLigado(guild, canal) {
   if (!canal || guild.id === SUPORTE_SERVIDOR || suporte.jaAvisou(guild.id)) return;
-  const t = tSup(idiomaDe(guild.preferredLocale));
+  const t = tSup(idiomaDoServidor(guild));
   const bt = new ButtonBuilder().setCustomId('sup:so').setLabel(t.btDesligar).setStyle(ButtonStyle.Secondary);
-  await canal.send({ content: t.instalado(guild.ownerId), components: [tickets.botaoAbrir(idiomaDe(guild.preferredLocale)), new ActionRowBuilder().addComponents(bt)], allowedMentions: { users: [guild.ownerId] } });
+  await canal.send({ content: t.instalado(guild.ownerId), components: [tickets.botaoAbrir(idiomaDoServidor(guild)), new ActionRowBuilder().addComponents(bt)], allowedMentions: { users: [guild.ownerId] } });
   suporte.instalar(guild);
 }
 
 async function receberDono(guild, canal) {
   const s = (servidores[guild.id] ||= {});
   if (!canal || s.recebido) return;
-  const t = tc(idiomaDe(guild.preferredLocale));
+  const t = tc(idiomaDoServidor(guild));
   await canal.send({ content: t.recepcao(guild.ownerId), components: [botoesAutonomia(t)], allowedMentions: { users: [guild.ownerId] } });
   s.recebido = Date.now();
   salvarServidores();
   log('recepção do dono postada | servidor', guild.id);
+}
+
+// O servidor mudou de idioma: a recepção com os botões, se ainda está entre as últimas do canal.
+async function traduzirRecepcao(guild) {
+  const canal = guild.channels.cache.get(servidores[guild.id]?.canais?.comandos);
+  const m = [...(await canal?.messages.fetch({ limit: 100 }) || new Map()).values()].find((x) => x.author.id === client.user.id && JSON.stringify(x.components).includes('cfg:aut:'));
+  if (!m) return;
+  const t = tc(idiomaDoServidor(guild));
+  const v = AUTONOMIAS.find((a) => Object.values(TEXTOS_CONFIG).some((x) => m.content.includes(x.escolhido(a)))); // a que o dono já tinha escolhido
+  await m.edit({ content: t.recepcao(guild.ownerId) + (v ? '\n\n' + t.escolhido(v) : ''), components: [botoesAutonomia(t)], allowedMentions: { parse: [] } });
 }
 
 // Botão da recepção: só o dono escolhe. A mensagem fica com os botões (dá pra trocar).
@@ -1590,7 +1616,7 @@ async function aoBotaoConfig(i) {
   if (i.user.id !== i.guild.ownerId) return responder(i, t.soDono);
   if (painelPedido) return abrirPainel(i, idiomaDe(i.locale));
   cmds.mudarAutonomia(i.guild.id, v);
-  const tsv = tc(idiomaDe(i.guild.preferredLocale)); // a mensagem fica no idioma do servidor
+  const tsv = tc(idiomaDoServidor(i.guild)); // a mensagem fica no idioma do servidor
   await i.update({ content: tsv.recepcao(i.guild.ownerId) + '\n\n' + tsv.escolhido(v), components: [botoesAutonomia(tsv)], allowedMentions: { parse: [] } });
   return i.followUp({ content: t.mudou[v], flags: MessageFlags.Ephemeral }).catch(() => {});
 }

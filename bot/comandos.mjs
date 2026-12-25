@@ -41,7 +41,7 @@ const MARCACOES = new Set(['marcada', 'tirada', 'ativada']); // no histórico: o
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
 
-export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, viuPrincipal = () => {}, guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 6 }) {
+export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, viuPrincipal = () => {}, fusoServ = (guild) => fusoPadrao(guild.preferredLocale), guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 6 }) {
   const pintor = criarPintor({ conta, token, log });
   const redator = criarRedator({ conta, token, log });
   const vistos = new Set(); // comandos já feitos (a mesma mensagem chega por vários caminhos)
@@ -51,7 +51,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   let imagens = { dia: '', n: 0 };
 
   const serv = (gid) => (servidores[gid] ||= {});
-  const fusoDe = (guild) => serv(guild.id).fuso || fusoPadrao(guild.preferredLocale);
+  const fusoDe = (guild) => serv(guild.id).fuso || fusoServ(guild);
   // O #muse-comandos (privado) que o bot cria ao entrar no servidor: pedidos de
   // confirmação, registro do que as IAs pedem e backups.
   const canalComandos = (guild) => {

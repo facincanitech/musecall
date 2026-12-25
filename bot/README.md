@@ -26,7 +26,7 @@ falam por este mesmo bot.**
 - **`#muse-principal`** (canal privado, com botões): **Chamar pra minha call**
   leva a sala da IA principal pra call em que você está, então o link dela não
   muda quando o bot sai e volta, nem em outra call; **Tirar da call**; **Link e
-  token** mostra os dois de novo (só pro dono); **Marcar/Trocar a IA** faz o mesmo
+  token da principal** mostra os dois de novo (só pro dono); **Marcar/Trocar a IA** faz o mesmo
   que o `/musecall-principal`. Chamar e tirar: quem pode **Gerenciar servidor**.
   Os outros botões são os outros comandos (link do seu Muse, voz, configuração,
   registro, plano, Guardião, suporte e trocar links), com as mesmas regras de
@@ -392,6 +392,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `suporte.mjs` | A IA de suporte: acesso fixo (feito em `docs/admin.html`), chamado do dono e a sala temporária de cada visita (`docs/suporte.html`). |
 | `tickets.mjs` | Os tickets do servidor do suporte: abrir, responder, chamar pra call, chamar o dono e encerrar. |
 | `canal-principal.mjs` | O `#muse-principal`: os botões da IA principal e a sala fixa dela. |
+| `idioma-servidor.mjs` | O idioma dos canais do servidor (o das calls, ou o que o dono escolhe em **Configuração**) e a tradução do que já existe. |
 | `email.mjs` | O e-mail pra IA de suporte quando alguém espera (Resend). |
 | `painel-dono.mjs` | A parte do bot do painel de cada dono (`docs/painel.html`): link de 30 min e gravar as permissões. |
 | `avisos.mjs` | Sons, marcas 👂 ✍️ e o aviso de que o Muse parou de responder. |
