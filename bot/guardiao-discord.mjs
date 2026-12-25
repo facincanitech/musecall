@@ -6,7 +6,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, PermissionFlagsBits as P } from 'discord.js';
 import { novoId } from '../docs/sala.js';
 import {
-  configPadrao, criarFichas, criarVigia, degrau, falta, guardarTrecho, lerPedido, nomesCats, resumo, suspeito, tg,
+  comPadrao, configPadrao, criarFichas, criarVigia, degrau, falta, guardarTrecho, lerPedido, nomesCats, resumo, suspeito, tg,
 } from './guardiao.mjs';
 import { limpa } from './ponte.mjs';
 
@@ -354,13 +354,16 @@ export function criarGuardiao({
     const hora = new Intl.DateTimeFormat('en-GB', { timeZone: servidores[gid]?.fuso || 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const lista = (recentes.get(gid) || []).map((x) => t.recente(hora.format(x.h), x.nome, x.cats, x.passo));
     return t.status(g, falta(g), lista) + (g.ligado && !full(gid) ? '\n' + t.paradoFull : '')
-      + (g.ligado && g.modo !== 'manual' && !guarda.tem(gid) && guarda.convite() ? '\n' + t.convite(guarda.convite()) : '');
+      + (!guarda.convite() || !g.ligado || g.modo === 'manual' ? '' : '\n' + (guarda.tem(gid) ? t.temGuard : t.convite(guarda.convite())));
   }
 
-  // O dono mudou pelo /musecall-guardiao: { ligado, modo, nivel, registro } (o que veio).
+  // O dono mudou pelo /musecall-guardiao: { ligado } (e, por código, modo, nivel e registro).
   function configurarDono(gid, mud, lang) {
     const t = tg(lang);
-    const novo = { ...cfgDe(gid), ...Object.fromEntries(Object.entries(mud).filter(([, v]) => v !== null && v !== undefined)) };
+    const veio = Object.fromEntries(Object.entries(mud).filter(([, v]) => v !== null && v !== undefined));
+    if (!Object.keys(veio).length) return status(gid, lang) + '\n' + t.comoMudar; // só olhar
+    let novo = { ...cfgDe(gid), ...veio };
+    if ('ligado' in veio) novo = comPadrao(novo);
     // No nível por conta, o registro que o dono escolheu vale como a escolha da IA (ela pode mudar depois).
     if (mud.registro && novo.nivel === 'conta') novo.registroIa = mud.registro;
     const faltam = falta(novo);
@@ -406,7 +409,8 @@ export function criarGuardiao({
       }
       mud.registroIa = v;
     }
-    const novo = { ...atual, ...mud };
+    let novo = { ...atual, ...mud };
+    if ('ligado' in mud) novo = comPadrao(novo);
     const faltam = falta(novo);
     if (novo.ligado && faltam.length) return { ok: false, texto: t.naoLiga(faltam.map((f) => t.falta[f]).join(', ')) + t.dica };
     return {

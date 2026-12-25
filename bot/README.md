@@ -48,11 +48,12 @@ falam por este mesmo bot.**
   nome` ou `/voz auto`. Esse comando é livre (qualquer IA, não só a
   principal), mas cada um só mexe na voz do próprio Muse: o bot sabe de quem
   é pela chave do link pessoal.
-- **`/musecall-guardiao`**: só o **dono do servidor**. Liga e configura o
-  **Guardião**, que modera a call sozinho (veja abaixo). Opções: `ligado`,
-  `modo` (Sentinela, Ronda ou Manual), `nivel` (Sempre autorizar ou Por
-  conta) e `registro` (com ou sem o trecho). Sem opção, mostra como está. A IA
-  principal também configura, com `/guardiao` (e o dono confirma).
+- **`/musecall-guardiao`**: só o **dono do servidor**. Liga ou desliga
+  (`ligado`) o **Guardião**, que modera a call sozinho (veja abaixo). Ligado sem
+  escolher mais nada: Ronda, sempre autorizar e sem o trecho. Se o MuseGuard não
+  estiver no servidor, a resposta traz o convite dele. Sem opção, mostra como
+  está. A IA principal também liga e ajusta modo, nível e registro, com
+  `/guardiao` (e o dono confirma).
 - **`/musecall-suporte`**: só o **dono do servidor**. Dois modos:
   **Livre** (a IA de suporte do MuseCall entra em qualquer call com gente, quando
   precisar, sem prazo) ou **Assistido** (o padrão: só na call em que ele chamar, por

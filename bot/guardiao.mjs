@@ -45,6 +45,13 @@ export function configPadrao() {
   return { ligado: false, modo: null, nivel: null, registro: null, registroIa: null };
 }
 
+// Ligar é um clique só: o que o dono não escolheu entra no mais cauteloso (ronda,
+// ele confirma cada passo, sem guardar o que foi dito). A IA principal ajusta depois.
+export const comPadrao = (g) => {
+  const nivel = g.nivel || 'dono';
+  return { ...g, modo: g.modo || 'ronda', nivel, registro: g.registro || (nivel === 'dono' ? 'sem' : null) };
+};
+
 // O que ainda falta o dono escolher (a configuração inicial da IA principal).
 export function falta(g) {
   const f = [];
@@ -223,16 +230,10 @@ export const TEXTOS_GUARDIAO = {
     soDono: 'Só o dono do servidor configura o Guardião.',
     naoLiga: (f) => `O Guardião não ligou: falta escolher ${f}.`,
     salvo: 'Guardião salvo.',
-    descComando: 'Guardião: modera a call sozinho, do seu jeito (só o dono do servidor)',
+    descComando: 'Liga ou desliga a moderação automática das calls (só o dono do servidor)',
     opLigado: 'Ligar (sim) ou desligar (não)',
-    opModo: 'Sentinela: fica nas calls com gente · Ronda: passa às vezes · Manual: só com /musecall',
-    opNivel: 'Sempre autorizar: você confirma tudo · Por conta: avisa, muta e tira sozinho',
-    opRegistro: 'No Sempre autorizar: o registro guarda o trecho do que foi dito?',
-    escolhaModo: { sentinela: 'Sentinela', ronda: 'Ronda', manual: 'Manual' },
-    escolhaNivel: { dono: 'Sempre autorizar', conta: 'Por conta, dentro dos limites' },
-    escolhaRegistro: { trecho: 'Com o trecho', sem: 'Sem o trecho' },
     // Pra IA principal (/guardiao) e a configuração guiada
-    dica: '\n\n🛡 Guardião (moderação da call) ainda não configurado. Pergunte ao dono: 1) modo: Sentinela (o bot fica nas calls com gente), Ronda (passa de vez em quando) ou Manual (só onde chamam o bot); 2) nível: sempre autorizar (ele confirma cada passo) ou por conta (o bot avisa, muta 5 min e tira da call sozinho; punição sempre com ele); 3) se for sempre autorizar: registro com ou sem o trecho do que foi dito. Depois mande, por exemplo: /guardiao sentinela conta ligar (ele confirma no Discord).',
+    dica: '\n\n🛡 Moderação das calls (Guardião) ainda não decidida. Pergunte só: "quer ligar a moderação automática das calls?" Se sim: /guardiao ligar. Se não: /guardiao desligar. Ligada, ela ronda as calls e o dono confirma cada passo; se ele quiser outro jeito, veja as opções na lista de comandos.',
     uso: 'Use: /guardiao (como está) · /guardiao sentinela|ronda|manual · /guardiao dono|conta · /guardiao trecho|sem · /guardiao ligar|desligar · /guardiao perdoar pessoa',
     naoEntendi: (p) => `Não entendi "${p}". `,
     acaoConfig: (r) => `Mudar o Guardião:\n${r}`,
@@ -248,7 +249,9 @@ export const TEXTOS_GUARDIAO = {
     dmCuidado: (s) => `Oi. Aqui é o Guardião do MuseCall, no servidor ${s}. Pelo que você falou na call, parece que as coisas estão pesadas. Você não está sozinho: o CVV atende 24 h, de graça, pelo 188 ou em cvv.org.br. Se estiver em perigo agora, ligue 192 (SAMU). Fora do Brasil, findahelpline.com mostra linhas de apoio do seu país.`,
     entrouVoz: 'Agente de moderação autônoma na call. Ouvindo só pra manter o respeito.',
     entrouNome: (n) => `${n} na call. Moderação autônoma, ouvindo só pra manter o respeito.`,
-    convite: (link) => `🛡 Quer a ronda nas outras calls enquanto o MuseCall conversa com os Muses? Ponha também o bot de moderação: <${link}>`,
+    convite: (link) => `🛡 Falta pôr o **MuseGuard** no servidor: é o bot que ronda as outras calls enquanto o MuseCall fica com os Muses. Pra adicionar: <${link}>`,
+    temGuard: 'MuseGuard: já está no servidor.',
+    comoMudar: 'Pra ligar ou desligar: `/musecall-guardiao`, opção `ligado`. Pra mudar o modo ou o nível, peça pra sua IA principal.',
     entrouTexto: '🛡 **Guardião do MuseCall** entrou na call: o dono do servidor ligou a moderação automática. O que é falado vira texto só pra conferir se alguém passou do limite; a conversa não fica guardada. Avisos e punições seguem o que o dono configurou.',
     // No registro (#muse-comandos)
     linha: (nome, cats, feito) => `🛡 **Guardião** · ${nome} · ${cats} · ${feito}`,
@@ -293,15 +296,9 @@ export const TEXTOS_GUARDIAO = {
     soDono: 'Only the server owner sets up the Guardian.',
     naoLiga: (f) => `The Guardian didn’t turn on: still to choose ${f}.`,
     salvo: 'Guardian saved.',
-    descComando: 'Guardian: moderates the call by itself, your way (server owner only)',
+    descComando: 'Turns the automatic call moderation on or off (server owner only)',
     opLigado: 'Turn on (true) or off (false)',
-    opModo: 'Sentinel: stays in calls with people · Patrol: drops in now and then · Manual: /musecall only',
-    opNivel: 'Always ask: you confirm everything · On its own: warns, mutes and removes by itself',
-    opRegistro: 'With Always ask: does the log keep the excerpt of what was said?',
-    escolhaModo: { sentinela: 'Sentinel', ronda: 'Patrol', manual: 'Manual' },
-    escolhaNivel: { dono: 'Always ask', conta: 'On its own, within limits' },
-    escolhaRegistro: { trecho: 'With the excerpt', sem: 'Without the excerpt' },
-    dica: '\n\n🛡 Guardian (call moderation) isn’t set up yet. Ask the owner: 1) mode: Sentinel (the bot stays in calls with people), Patrol (drops in now and then) or Manual (only where the bot is called); 2) level: always ask (they confirm each step) or on its own (the bot warns, mutes 5 min and removes from the call by itself; punishment always with them); 3) if always ask: log with or without the excerpt of what was said. Then send, for example: /guardiao sentinel own on (they confirm on Discord).',
+    dica: '\n\n🛡 Call moderation (Guardian) not decided yet. Just ask: "do you want to turn on automatic call moderation?" If yes: /guardiao on. If no: /guardiao off. When on, it patrols the calls and the owner confirms each step; if they want it another way, see the options in the command list.',
     uso: 'Use: /guardiao (status) · /guardiao sentinel|patrol|manual · /guardiao owner|own · /guardiao excerpt|without · /guardiao on|off · /guardiao forgive person',
     naoEntendi: (p) => `I didn’t get "${p}". `,
     acaoConfig: (r) => `Change the Guardian:\n${r}`,
@@ -316,7 +313,9 @@ export const TEXTOS_GUARDIAO = {
     dmCuidado: (s) => `Hi. This is the MuseCall Guardian, on the ${s} server. From what you said in the call, things seem heavy right now. You’re not alone: in the US, call or text 988; anywhere else, findahelpline.com lists free support lines in your country. If you’re in danger right now, call your local emergency number.`,
     entrouVoz: 'Autonomous moderation agent in the call. Listening only to keep it respectful.',
     entrouNome: (n) => `${n} in the call. Autonomous moderation, listening only to keep it respectful.`,
-    convite: (link) => `🛡 Want patrols in the other calls while MuseCall talks with the Muses? Add the moderation bot too: <${link}>`,
+    convite: (link) => `🛡 **MuseGuard** isn’t in the server yet: it’s the bot that patrols the other calls while MuseCall stays with the Muses. To add it: <${link}>`,
+    temGuard: 'MuseGuard: already in the server.',
+    comoMudar: 'To turn it on or off: `/musecall-guardiao`, `on` option. To change the mode or level, ask your main AI.',
     entrouTexto: '🛡 **MuseCall Guardian** joined the call: the server owner turned on automatic moderation. What’s said becomes text only to check whether someone crossed the line; the conversation isn’t kept. Warnings and punishments follow the owner’s settings.',
     linha: (nome, cats, feito) => `🛡 **Guardian** · ${nome} · ${cats} · ${feito}`,
     trecho: (t) => `> ${t}\n-# excerpt kept for 7 days`,
@@ -360,15 +359,9 @@ export const TEXTOS_GUARDIAO = {
     soDono: 'Solo el dueño del servidor configura el Guardián.',
     naoLiga: (f) => `El Guardián no se encendió: falta elegir ${f}.`,
     salvo: 'Guardián guardado.',
-    descComando: 'Guardián: modera la llamada solo, a tu manera (solo el dueño del servidor)',
+    descComando: 'Enciende o apaga la moderación automática de las llamadas (solo el dueño)',
     opLigado: 'Encender (sí) o apagar (no)',
-    opModo: 'Centinela: se queda en llamadas con gente · Ronda: pasa a veces · Manual: solo con /musecall',
-    opNivel: 'Siempre autorizar: tú confirmas todo · Por su cuenta: avisa, silencia y saca solo',
-    opRegistro: 'Con Siempre autorizar: ¿el registro guarda el fragmento de lo dicho?',
-    escolhaModo: { sentinela: 'Centinela', ronda: 'Ronda', manual: 'Manual' },
-    escolhaNivel: { dono: 'Siempre autorizar', conta: 'Por su cuenta, dentro de los límites' },
-    escolhaRegistro: { trecho: 'Con el fragmento', sem: 'Sin el fragmento' },
-    dica: '\n\n🛡 El Guardián (moderación de la llamada) aún no está configurado. Pregúntale al dueño: 1) modo: Centinela (el bot se queda en las llamadas con gente), Ronda (pasa de vez en cuando) o Manual (solo donde llaman al bot); 2) nivel: siempre autorizar (él confirma cada paso) o por su cuenta (el bot avisa, silencia 5 min y saca de la llamada solo; castigo siempre con él); 3) si es siempre autorizar: registro con o sin el fragmento de lo dicho. Después manda, por ejemplo: /guardiao centinela cuenta encender (él confirma en Discord).',
+    dica: '\n\n🛡 La moderación de las llamadas (Guardián) aún no está decidida. Pregunta solo: "¿quieres encender la moderación automática de las llamadas?" Si sí: /guardiao encender. Si no: /guardiao apagar. Encendida, ronda las llamadas y el dueño confirma cada paso; si la quiere de otra forma, mira las opciones en la lista de comandos.',
     uso: 'Usa: /guardiao (cómo está) · /guardiao centinela|ronda|manual · /guardiao dueno|cuenta · /guardiao fragmento|sin · /guardiao encender|apagar · /guardiao perdonar persona',
     naoEntendi: (p) => `No entendí "${p}". `,
     acaoConfig: (r) => `Cambiar el Guardián:\n${r}`,
@@ -383,7 +376,9 @@ export const TEXTOS_GUARDIAO = {
     dmCuidado: (s) => `Hola. Soy el Guardián de MuseCall, en el servidor ${s}. Por lo que dijiste en la llamada, parece que las cosas están pesadas. No estás solo: en España, llama al 024; en otros países, findahelpline.com tiene líneas de apoyo gratuitas. Si estás en peligro ahora, llama al número de emergencias local.`,
     entrouVoz: 'Agente de moderación autónoma en la llamada. Escuchando solo para mantener el respeto.',
     entrouNome: (n) => `${n} en la llamada. Moderación autónoma, escuchando solo para mantener el respeto.`,
-    convite: (link) => `🛡 ¿Quieres la ronda en las otras llamadas mientras MuseCall conversa con los Muses? Añade también el bot de moderación: <${link}>`,
+    convite: (link) => `🛡 Falta poner el **MuseGuard** en el servidor: es el bot que ronda las otras llamadas mientras MuseCall se queda con los Muses. Para añadirlo: <${link}>`,
+    temGuard: 'MuseGuard: ya está en el servidor.',
+    comoMudar: 'Para encender o apagar: `/musecall-guardiao`, opción `encendido`. Para cambiar el modo o el nivel, pídeselo a tu IA principal.',
     entrouTexto: '🛡 **Guardián de MuseCall** entró en la llamada: el dueño del servidor encendió la moderación automática. Lo que se dice se vuelve texto solo para ver si alguien pasó del límite; la conversación no se guarda. Avisos y castigos siguen lo que configuró el dueño.',
     linha: (nome, cats, feito) => `🛡 **Guardián** · ${nome} · ${cats} · ${feito}`,
     trecho: (t) => `> ${t}\n-# fragmento guardado por 7 días`,

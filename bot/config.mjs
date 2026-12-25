@@ -73,7 +73,7 @@ export const TEXTOS_CONFIG = {
     },
     dicas: {
       autonomia: '/config autonomia confirmar, parcial ou total (parcial e total, o dono confirma uma vez)',
-      guardiao: 'falta o modo (sentinela: fica nas calls com gente; ronda: passa de vez em quando; manual: só onde chamam), o nível (dono: ele confirma cada passo; conta: o bot avisa, muta 5 min e tira da call sozinho, punição sempre com ele) e o registro (trecho ou sem). Ex.: /guardiao sentinela conta ligar',
+      guardiao: 'falta perguntar se o dono quer a moderação automática das calls. Sim: /guardiao ligar. Não: /guardiao desligar',
       guardiaoFeito: '/guardiao pra mudar',
       fuso: '/fuso America/Sao_Paulo',
       registro: '/registro canal',
@@ -147,7 +147,7 @@ export const TEXTOS_CONFIG = {
     },
     dicas: {
       autonomia: '/config autonomy confirm, partial or full (partial and full, the owner confirms once)',
-      guardiao: 'missing the mode (sentinel: stays in calls with people; patrol: drops in now and then; manual: only where called), the level (owner: they confirm each step; own: the bot warns, mutes 5 min and removes from the call by itself, punishment always with them) and the log (excerpt or without). E.g.: /guardiao sentinel own on',
+      guardiao: 'still to ask whether the owner wants automatic call moderation. Yes: /guardiao on. No: /guardiao off',
       guardiaoFeito: '/guardiao to change',
       fuso: '/timezone America/New_York',
       registro: '/modlog channel',
@@ -221,7 +221,7 @@ export const TEXTOS_CONFIG = {
     },
     dicas: {
       autonomia: '/config autonomia confirmar, parcial o total (parcial y total, el dueño las confirma una vez)',
-      guardiao: 'falta el modo (centinela: se queda en las llamadas con gente; ronda: pasa de vez en cuando; manual: solo donde lo llaman), el nivel (dueno: él confirma cada paso; cuenta: el bot avisa, silencia 5 min y saca de la llamada solo, castigo siempre con él) y el registro (fragmento o sin). Ej.: /guardiao centinela cuenta encender',
+      guardiao: 'falta preguntar si el dueño quiere la moderación automática de las llamadas. Sí: /guardiao encender. No: /guardiao apagar',
       guardiaoFeito: '/guardiao para cambiar',
       fuso: '/zona America/Mexico_City',
       registro: '/registro canal',

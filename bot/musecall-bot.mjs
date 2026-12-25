@@ -36,7 +36,7 @@ import { EDGE, acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.m
 import { criarGuardiao } from './guardiao-discord.mjs';
 import { AUTONOMIAS, TEXTOS_CONFIG, tc } from './config.mjs';
 import { TEXTOS_AVISOS, criarAvisos, tAvisos } from './avisos.mjs';
-import { MODOS, NIVEIS, REGISTROS, TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
+import { TEXTOS_GUARDIAO, tg } from './guardiao.mjs';
 import { criarPainel } from './painel.mjs';
 import { criarPainelDono } from './painel-dono.mjs';
 import { ouvidosDoAmbiente } from './ouvidos.mjs';
@@ -978,7 +978,6 @@ function comandos() {
   const locG = (k) => ({ 'pt-BR': G.pt[k], 'en-US': G.en[k], 'en-GB': G.en[k], 'es-ES': G.es[k], 'es-419': G.es[k] });
   const nomes = (en, es) => ({ 'en-US': en, 'en-GB': en, 'es-ES': es, 'es-419': es });
   const locC = (k) => ({ 'pt-BR': TEXTOS_CONFIG.pt[k], 'en-US': TEXTOS_CONFIG.en[k], 'en-GB': TEXTOS_CONFIG.en[k], 'es-ES': TEXTOS_CONFIG.es[k], 'es-419': TEXTOS_CONFIG.es[k] });
-  const escolhas = (lista, k) => lista.map((v) => ({ name: G.pt[k][v], nameLocalizations: { 'en-US': G.en[k][v], 'en-GB': G.en[k][v], 'es-ES': G.es[k][v], 'es-419': G.es[k][v] }, value: v }));
   return [
     { ...base, name: 'musecall', description: TEXTOS.pt.descMusecall, descriptionLocalizations: loc('descMusecall') },
     { ...base, name: 'musecall-sair', description: TEXTOS.pt.descSair, descriptionLocalizations: loc('descSair') },
@@ -1014,9 +1013,6 @@ function comandos() {
       ...base, name: 'musecall-guardiao', description: TEXTOS_GUARDIAO.pt.descComando, descriptionLocalizations: locG('descComando'), defaultMemberPermissions: P.ManageGuild,
       options: [
         { type: ApplicationCommandOptionType.Boolean, name: 'ligado', nameLocalizations: nomes('on', 'encendido'), description: TEXTOS_GUARDIAO.pt.opLigado, descriptionLocalizations: locG('opLigado'), required: false },
-        { type: ApplicationCommandOptionType.String, name: 'modo', nameLocalizations: nomes('mode', 'modo'), description: TEXTOS_GUARDIAO.pt.opModo, descriptionLocalizations: locG('opModo'), required: false, choices: escolhas(MODOS, 'escolhaModo') },
-        { type: ApplicationCommandOptionType.String, name: 'nivel', nameLocalizations: nomes('level', 'nivel'), description: TEXTOS_GUARDIAO.pt.opNivel, descriptionLocalizations: locG('opNivel'), required: false, choices: escolhas(NIVEIS, 'escolhaNivel') },
-        { type: ApplicationCommandOptionType.String, name: 'registro', nameLocalizations: nomes('log', 'registro'), description: TEXTOS_GUARDIAO.pt.opRegistro, descriptionLocalizations: locG('opRegistro'), required: false, choices: escolhas(REGISTROS, 'escolhaRegistro') },
       ],
     },
   ];
@@ -1167,8 +1163,8 @@ async function aoComando(i) {
   if (i.commandName === 'musecall-guardiao') {
     const lang = idiomaDe(i.locale);
     if (i.user.id !== i.guild.ownerId) return responder(i, tg(lang).soDono);
-    const mud = { ligado: i.options.getBoolean('ligado'), modo: i.options.getString('modo'), nivel: i.options.getString('nivel'), registro: i.options.getString('registro') };
-    return responder(i, guardiao.configurarDono(i.guild.id, mud, lang));
+    // Só liga e desliga. O modo e o nível, a IA principal ajusta com /guardiao.
+    return responder(i, guardiao.configurarDono(i.guild.id, { ligado: i.options.getBoolean('ligado') }, lang));
   }
 
   if (i.commandName === 'musecall-plano') {
