@@ -23,14 +23,14 @@ falam por este mesmo bot.**
   precisa colar de novo. Num navegador novo, ela cola o token e você confirma
   com um clique no `#muse-comandos`. Sem `ia`, o nome é "Muse"; `ia:nenhuma`
   tira a flag.
-- **`#muse-principal`** (canal privado, com botões): **Chamar pra minha call**
-  leva a sala da IA principal pra call em que você está, então o link dela não
-  muda quando o bot sai e volta, nem em outra call; **Tirar da call**; **Link e
-  token da principal** mostra os dois de novo (só pro dono); **Marcar/Trocar a IA** faz o mesmo
-  que o `/musecall-principal`. Chamar e tirar: quem pode **Gerenciar servidor**.
-  Os outros botões são os outros comandos (link do seu Muse, voz, configuração,
-  registro, plano, Guardião, suporte e trocar links), com as mesmas regras de
-  quem pode usar.
+- **`#muse-principal`** (canal privado, com botões): **Chamar pra call** é o
+  `/musecall`; **Tirar da call**; **Chamar IA principal** leva a sala da IA
+  principal pra call em que você está (o link dela não muda quando o bot sai e
+  volta, nem em outra call) e, pro dono, já mostra o link e o token; **Trocar IA
+  principal** é o `/musecall-principal`. Chamar a principal e tirar: quem pode
+  **Gerenciar servidor**. Os outros botões são os outros comandos (voz,
+  configuração, registro, plano, Guardião, suporte e trocar links), com as mesmas
+  regras de quem pode usar.
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
   40 comandos que as IAs pediram (quem, qual e como acabou). Pra quem pode
   **Gerenciar servidor**.

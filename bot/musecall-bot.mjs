@@ -1485,12 +1485,7 @@ const canalPrincipal = criarCanalPrincipal({
   client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, sairDaCall, marcar: marcarIa, log,
   idiomaServ: idiomaDoServidor, mudarIdioma: idioma.mudar, rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
   preparar: (i, casa) => prepararCall(i, tx(idiomaDe(i.locale)), casa),
-  mostrarLink: async (i, casa) => {
-    await i.deferReply({ flags: MessageFlags.Ephemeral });
-    const cfg = canais[casa];
-    const nome = i.guild.channels.cache.get(cfg.em || casa)?.name || '?';
-    await mandarLinkPrincipal(i, cfg, nome, cfg.texto || casa);
-  },
+  mostrarLink: (i, cfg, voz) => mandarLinkPrincipal(i, cfg, voz.name, cfg.texto || voz.id),
 });
 
 // O /musecall-ticket só existe no servidor do suporte. Separado dos outros, pra não

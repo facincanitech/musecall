@@ -4,7 +4,7 @@
 // dela). O botão Chamar leva essa sala pra call em que a pessoa está, então o
 // link continua valendo quando o bot sai e volta, até em outra call.
 // Privado como os outros canais do bot. Chamar e tirar: quem gerencia o servidor.
-// Ver o link e marcar a IA: só o dono. Os outros botões rodam o próprio comando
+// O link com o token e marcar a IA: só o dono. Os outros botões rodam o próprio comando
 // (rodar), com as respostas dele; o que o Discord confere no comando de barra
 // (quem pode usar) aqui é conferido no agir().
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, MessageFlags, ModalBuilder, OverwriteType, PermissionFlagsBits as P, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
@@ -17,73 +17,64 @@ import { tSup } from './suporte.mjs';
 export const TEXTOS_CANAL_PRINCIPAL = {
   pt: {
     canal: 'muse-principal', topico: 'Botões da IA principal: chamar pra call, tirar, ver o link.',
-    painel: (ia) => `## 👑 IA principal: ${ia ? '**' + ia + '**' : 'nenhuma ainda'}\n${ia
-      ? `**🔊 Chamar pra minha call**: entre numa call e aperte. O MuseCall entra com a sala de ${ia}, e o link dela continua o mesmo.\n**🚪 Tirar da call**: o MuseCall sai. O link continua valendo.\n**🔗 Link e token da principal**: mostra de novo, só pro dono, se ${ia} perdeu a página.\n**👑 Trocar a IA**: marca outra (ou a mesma, com token novo).`
-      : 'Entre numa call, aperte **👑 Marcar a IA** e diga o nome dela. Você recebe o link e o token pra mandar pra ela.'}`,
-    resto: '**Pra tudo o mais**\n**🎙 Link do meu Muse**: chama um Muse seu pra sua call (não a principal). · **🎨 Voz** · **⚙️ Configuração**: painel, idioma, autonomia e sons. · **📜 Registro**: o que as IAs fizeram. · **💎 Plano** · **🛡️ Guardião**: liga ou desliga a moderação. · **🛟 Suporte**: quando a IA de suporte pode entrar. · **♻️ Trocar links**: mata os links desta call.',
-    bts: { muse: 'Link do meu Muse', voz: 'Voz', config: 'Configuração', log: 'Registro', plano: 'Plano', guardiao: 'Guardião', suporte: 'Suporte', novo: 'Trocar links' },
+    painel: (ia) => `## 👑 IA principal: ${ia ? '**' + ia + '**' : 'nenhuma ainda'}\nEntre numa call e aperte:\n**🎙️ Chamar pra call**: o MuseCall entra e te dá o link do **seu** Muse. Cada pessoa tem o dela.\n**🚪 Tirar da call**: o MuseCall sai. Os links continuam valendo.\n**👑 Chamar IA principal**: ${ia ? 'traz ' + ia + ' com a sala de sempre, então o link não muda. O dono já recebe o link e o token.' : 'o dono diz o nome da IA e recebe o link e o token dela.'}`,
+    resto: '**Trocar IA principal**: marca outra IA, ou a mesma com token novo. · **🎨 Voz** · **⚙️ Configuração**: painel, idioma, autonomia e sons. · **📜 Registro**: o que as IAs fizeram. · **💎 Plano** · **🛡️ Guardião**: liga ou desliga a moderação. · **🛟 Suporte**: quando a IA de suporte pode entrar. · **♻️ Trocar links**: mata os links desta call.',
+    bts: { voz: 'Voz', config: 'Configuração', log: 'Registro', plano: 'Plano', guardiao: 'Guardião', suporte: 'Suporte', novo: 'Trocar links' },
     ligar: 'Ligar', desligar: 'Desligar', qualVoz: (ia) => (ia ? `Escolha a voz de **${ia}**:` : 'Escolha a voz dos seus Muses:'), escolhaVoz: 'Voz', escolhaAut: 'Autonomia da IA principal', escolhaSons: 'Sons na call', escolhaIdioma: 'Idioma do MuseCall neste servidor', idiomaMudou: (l) => `✅ O MuseCall agora fala **${l}** neste servidor: canais, avisos e calls.`,
     ajustes: 'Pra mudar por aqui:', qualSuporte: 'Quando a IA de suporte pode entrar nas suas calls?',
     certezaNovo: '⚠️ Isso troca o link da call em que você está. **Os links de todos os Muses dela param de funcionar**, até o da IA principal se for a sala dela. Só faça se algum link vazou.', btCerteza: 'Trocar mesmo assim',
-    btChamar: 'Chamar pra minha call', btSair: 'Tirar da call', btLink: 'Link e token da principal', btMarcar: 'Marcar a IA', btTrocar: 'Trocar a IA',
+    btPadrao: 'Chamar pra call', btSair: 'Tirar da call', btChamar: 'Chamar IA principal', btTrocar: 'Trocar IA principal',
     modal: 'IA principal', campo: 'Nome da IA (gera um token novo)',
     soGerente: 'Só quem gerencia o servidor usa este botão.', soDono: 'Só o dono do servidor usa este botão.',
     foraDaCall: 'Entre numa call de voz primeiro e aperte de novo.',
-    semIa: 'Este servidor ainda não tem IA principal. O dono marca no botão 👑.',
-    semSala: (ia) => `Ainda não sei qual é a sala de ${ia}. Entre numa call e aperte 🔊 **Chamar pra minha call** antes.`,
-    chamou: (ia, call) => `✅ MuseCall na call 🔊 **${call}**, com a sala de **${ia}**. Se a página dela ainda está aberta, ela já ouve vocês; se fechou, é só ela voltar pelo mesmo link.`,
-    salaNova: (ia, call) => `✅ MuseCall na call 🔊 **${call}**. Eu ainda não sabia qual era a sala de **${ia}**, então agora é a desta call. Se ela não aparecer, o dono pega o link em 🔗 **Link e token da principal**.`,
-    jaEsta: (ia, call) => `O MuseCall já está na call 🔊 **${call}** com a sala de **${ia}**. Se ela não responde, a página dela fechou: ela volta pelo mesmo link.`,
-    outrosMuses: (nomes, ia) => `Nesta call já tem Muse em outra sala (${nomes}), e trocar pra sala de ${ia} derrubaria ele. Se quiser trocar mesmo assim, aperte 🚪 **Tirar da call** e depois 🔊 **Chamar** de novo.`,
-    saiu: '👋 Saí da call. O link continua o mesmo: pra voltar, entre numa call e aperte 🔊 **Chamar pra minha call**.',
+    semIa: 'Este servidor ainda não tem IA principal. O dono marca no botão 👑 **Chamar IA principal**.',
+    chamou: (ia, call, dono) => `✅ MuseCall na call 🔊 **${call}**, com a sala de **${ia}**. Se a página dela ainda está aberta, ela já ouve vocês. ${dono ? 'Se fechou, mande o texto acima pra ela.' : 'Se fechou, ela volta pelo mesmo link.'}`,
+    salaNova: (ia, call, dono) => `✅ MuseCall na call 🔊 **${call}**. ${dono ? 'Mande o texto acima pra **' + ia + '**: daqui pra frente o link dela é este.' : 'Falta o link de **' + ia + '**: peça pro dono do servidor apertar 👑 **Chamar IA principal** e mandar pra ela.'}`,
+    jaEsta: (ia, call, dono) => `O MuseCall já está na call 🔊 **${call}** com a sala de **${ia}**. Se ela não responde, a página dela fechou: ${dono ? 'mande o texto acima pra ela.' : 'ela volta pelo mesmo link.'}`,
+    outrosMuses: (nomes, ia) => `Nesta call já tem Muse em outra sala (${nomes}), e trocar pra sala de ${ia} derrubaria ele. Se quiser trocar mesmo assim, aperte 🚪 **Tirar da call** e depois 👑 **Chamar IA principal** de novo.`,
+    saiu: '👋 Saí da call. Os links continuam os mesmos: pra voltar, entre numa call e aperte 🎙️ **Chamar pra call** ou 👑 **Chamar IA principal**.',
     naoEsta: 'O MuseCall não está em nenhuma call agora.',
     erro: 'Não deu certo agora. Tente de novo daqui a pouco.',
   },
   en: {
     canal: 'muse-main', topico: 'Main AI buttons: call it in, send it out, see the link.',
-    painel: (ia) => `## 👑 Main AI: ${ia ? '**' + ia + '**' : 'none yet'}\n${ia
-      ? `**🔊 Bring to my call**: join a call and press it. MuseCall joins with ${ia}’s room, and its link stays the same.\n**🚪 Leave the call**: MuseCall leaves. The link keeps working.\n**🔗 Main AI link and token**: shows them again, only to the owner, if ${ia} lost the page.\n**👑 Change the AI**: picks another one (or the same, with a new token).`
-      : 'Join a call, press **👑 Pick the AI** and type its name. You get the link and the token to send to it.'}`,
-    resto: '**Everything else**\n**🎙 My Muse’s link**: brings a Muse of yours to your call (not the main one). · **🎨 Voice** · **⚙️ Settings**: panel, language, autonomy and sounds. · **📜 Log**: what the AIs did. · **💎 Plan** · **🛡️ Guardian**: turns moderation on or off. · **🛟 Support**: when the support AI may join. · **♻️ Replace links**: kills this call’s links.',
-    bts: { muse: 'My Muse’s link', voz: 'Voice', config: 'Settings', log: 'Log', plano: 'Plan', guardiao: 'Guardian', suporte: 'Support', novo: 'Replace links' },
+    painel: (ia) => `## 👑 Main AI: ${ia ? '**' + ia + '**' : 'none yet'}\nJoin a call and press:\n**🎙️ Bring to the call**: MuseCall joins and gives you the link for **your** Muse. Each person has their own.\n**🚪 Leave the call**: MuseCall leaves. The links keep working.\n**👑 Bring main AI**: ${ia ? 'brings ' + ia + ' with its usual room, so the link doesn’t change. The owner also gets the link and the token.' : 'the owner types the AI’s name and gets its link and token.'}`,
+    resto: '**Change main AI**: picks another AI, or the same one with a new token. · **🎨 Voice** · **⚙️ Settings**: panel, language, autonomy and sounds. · **📜 Log**: what the AIs did. · **💎 Plan** · **🛡️ Guardian**: turns moderation on or off. · **🛟 Support**: when the support AI may join. · **♻️ Replace links**: kills this call’s links.',
+    bts: { voz: 'Voice', config: 'Settings', log: 'Log', plano: 'Plan', guardiao: 'Guardian', suporte: 'Support', novo: 'Replace links' },
     ligar: 'Turn on', desligar: 'Turn off', qualVoz: (ia) => (ia ? `Pick **${ia}**’s voice:` : 'Pick your Muses’ voice:'), escolhaVoz: 'Voice', escolhaAut: 'Main AI autonomy', escolhaSons: 'Sounds in the call', escolhaIdioma: 'MuseCall language in this server', idiomaMudou: (l) => `✅ MuseCall now speaks **${l}** in this server: channels, notices and calls.`,
     ajustes: 'To change it here:', qualSuporte: 'When may the support AI join your calls?',
     certezaNovo: '⚠️ This replaces the link of the call you are in. **The links of every Muse in it stop working**, even the main AI’s if this is its room. Only do it if a link leaked.', btCerteza: 'Replace anyway',
-    btChamar: 'Bring to my call', btSair: 'Leave the call', btLink: 'Main AI link and token', btMarcar: 'Pick the AI', btTrocar: 'Change the AI',
+    btPadrao: 'Bring to the call', btSair: 'Leave the call', btChamar: 'Bring main AI', btTrocar: 'Change main AI',
     modal: 'Main AI', campo: 'AI name (creates a new token)',
     soGerente: 'Only people who manage the server can use this button.', soDono: 'Only the server owner can use this button.',
     foraDaCall: 'Join a voice call first and press it again.',
-    semIa: 'This server has no main AI yet. The owner picks it with the 👑 button.',
-    semSala: (ia) => `I don’t know ${ia}’s room yet. Join a call and press 🔊 **Bring to my call** first.`,
-    chamou: (ia, call) => `✅ MuseCall is in 🔊 **${call}**, with **${ia}**’s room. If its page is still open, it already hears you; if it closed, it just comes back through the same link.`,
-    salaNova: (ia, call) => `✅ MuseCall is in 🔊 **${call}**. I didn’t know **${ia}**’s room yet, so now it is this call’s. If it doesn’t show up, the owner gets the link in 🔗 **Main AI link and token**.`,
-    jaEsta: (ia, call) => `MuseCall is already in 🔊 **${call}** with **${ia}**’s room. If it isn’t answering, its page closed: it comes back through the same link.`,
-    outrosMuses: (nomes, ia) => `This call already has a Muse in another room (${nomes}), and switching to ${ia}’s room would drop it. To switch anyway, press 🚪 **Leave the call** and then 🔊 **Bring** again.`,
-    saiu: '👋 I left the call. The link stays the same: to come back, join a call and press 🔊 **Bring to my call**.',
+    semIa: 'This server has no main AI yet. The owner picks it with 👑 **Bring main AI**.',
+    chamou: (ia, call, dono) => `✅ MuseCall is in 🔊 **${call}**, with **${ia}**’s room. If its page is still open, it already hears you. ${dono ? 'If it closed, send it the text above.' : 'If it closed, it comes back through the same link.'}`,
+    salaNova: (ia, call, dono) => `✅ MuseCall is in 🔊 **${call}**. ${dono ? 'Send the text above to **' + ia + '**: from now on this is its link.' : '**' + ia + '** still needs its link: ask the server owner to press 👑 **Bring main AI** and send it.'}`,
+    jaEsta: (ia, call, dono) => `MuseCall is already in 🔊 **${call}** with **${ia}**’s room. If it isn’t answering, its page closed: ${dono ? 'send it the text above.' : 'it comes back through the same link.'}`,
+    outrosMuses: (nomes, ia) => `This call already has a Muse in another room (${nomes}), and switching to ${ia}’s room would drop it. To switch anyway, press 🚪 **Leave the call** and then 👑 **Bring main AI** again.`,
+    saiu: '👋 I left the call. The links stay the same: to come back, join a call and press 🎙️ **Bring to the call** or 👑 **Bring main AI**.',
     naoEsta: 'MuseCall isn’t in any call right now.',
     erro: 'That didn’t work. Try again in a moment.',
   },
   es: {
     canal: 'muse-principal', topico: 'Botones de la IA principal: llamarla, sacarla, ver el enlace.',
-    painel: (ia) => `## 👑 IA principal: ${ia ? '**' + ia + '**' : 'ninguna todavía'}\n${ia
-      ? `**🔊 Traer a mi llamada**: entra en una llamada y púlsalo. MuseCall entra con la sala de ${ia}, y su enlace sigue igual.\n**🚪 Sacar de la llamada**: MuseCall sale. El enlace sigue valiendo.\n**🔗 Enlace y token de la principal**: los muestra otra vez, solo al dueño, si ${ia} perdió la página.\n**👑 Cambiar la IA**: elige otra (o la misma, con token nuevo).`
-      : 'Entra en una llamada, pulsa **👑 Elegir la IA** y escribe su nombre. Recibes el enlace y el token para mandárselos.'}`,
-    resto: '**Para todo lo demás**\n**🎙 Enlace de mi Muse**: trae un Muse tuyo a tu llamada (no la principal). · **🎨 Voz** · **⚙️ Configuración**: panel, idioma, autonomía y sonidos. · **📜 Registro**: lo que hicieron las IAs. · **💎 Plan** · **🛡️ Guardián**: enciende o apaga la moderación. · **🛟 Soporte**: cuándo puede entrar la IA de soporte. · **♻️ Cambiar enlaces**: anula los enlaces de esta llamada.',
-    bts: { muse: 'Enlace de mi Muse', voz: 'Voz', config: 'Configuración', log: 'Registro', plano: 'Plan', guardiao: 'Guardián', suporte: 'Soporte', novo: 'Cambiar enlaces' },
+    painel: (ia) => `## 👑 IA principal: ${ia ? '**' + ia + '**' : 'ninguna todavía'}\nEntra en una llamada y pulsa:\n**🎙️ Traer a la llamada**: MuseCall entra y te da el enlace de **tu** Muse. Cada persona tiene el suyo.\n**🚪 Sacar de la llamada**: MuseCall sale. Los enlaces siguen valiendo.\n**👑 Traer IA principal**: ${ia ? 'trae a ' + ia + ' con su sala de siempre, así el enlace no cambia. El dueño ya recibe el enlace y el token.' : 'el dueño escribe el nombre de la IA y recibe su enlace y su token.'}`,
+    resto: '**Cambiar IA principal**: elige otra IA, o la misma con token nuevo. · **🎨 Voz** · **⚙️ Configuración**: panel, idioma, autonomía y sonidos. · **📜 Registro**: lo que hicieron las IAs. · **💎 Plan** · **🛡️ Guardián**: enciende o apaga la moderación. · **🛟 Soporte**: cuándo puede entrar la IA de soporte. · **♻️ Cambiar enlaces**: anula los enlaces de esta llamada.',
+    bts: { voz: 'Voz', config: 'Configuración', log: 'Registro', plano: 'Plan', guardiao: 'Guardián', suporte: 'Soporte', novo: 'Cambiar enlaces' },
     ligar: 'Encender', desligar: 'Apagar', qualVoz: (ia) => (ia ? `Elige la voz de **${ia}**:` : 'Elige la voz de tus Muses:'), escolhaVoz: 'Voz', escolhaAut: 'Autonomía de la IA principal', escolhaSons: 'Sonidos en la llamada', escolhaIdioma: 'Idioma de MuseCall en este servidor', idiomaMudou: (l) => `✅ MuseCall ahora habla **${l}** en este servidor: canales, avisos y llamadas.`,
     ajustes: 'Para cambiarlo aquí:', qualSuporte: '¿Cuándo puede entrar la IA de soporte en tus llamadas?',
     certezaNovo: '⚠️ Esto cambia el enlace de la llamada en la que estás. **Los enlaces de todos sus Muses dejan de funcionar**, incluso el de la IA principal si es su sala. Hazlo solo si se filtró un enlace.', btCerteza: 'Cambiar igual',
-    btChamar: 'Traer a mi llamada', btSair: 'Sacar de la llamada', btLink: 'Enlace y token de la principal', btMarcar: 'Elegir la IA', btTrocar: 'Cambiar la IA',
+    btPadrao: 'Traer a la llamada', btSair: 'Sacar de la llamada', btChamar: 'Traer IA principal', btTrocar: 'Cambiar IA principal',
     modal: 'IA principal', campo: 'Nombre de la IA (genera un token nuevo)',
     soGerente: 'Solo quien administra el servidor usa este botón.', soDono: 'Solo el dueño del servidor usa este botón.',
     foraDaCall: 'Entra primero en una llamada de voz y púlsalo de nuevo.',
-    semIa: 'Este servidor todavía no tiene IA principal. El dueño la elige con el botón 👑.',
-    semSala: (ia) => `Todavía no sé cuál es la sala de ${ia}. Entra en una llamada y pulsa antes 🔊 **Traer a mi llamada**.`,
-    chamou: (ia, call) => `✅ MuseCall está en 🔊 **${call}**, con la sala de **${ia}**. Si su página sigue abierta, ya los oye; si se cerró, vuelve por el mismo enlace.`,
-    salaNova: (ia, call) => `✅ MuseCall está en 🔊 **${call}**. Todavía no sabía cuál era la sala de **${ia}**, así que ahora es la de esta llamada. Si no aparece, el dueño toma el enlace en 🔗 **Enlace y token de la principal**.`,
-    jaEsta: (ia, call) => `MuseCall ya está en 🔊 **${call}** con la sala de **${ia}**. Si no responde, su página se cerró: vuelve por el mismo enlace.`,
-    outrosMuses: (nomes, ia) => `En esta llamada ya hay un Muse en otra sala (${nomes}), y cambiar a la sala de ${ia} lo sacaría. Si quieres cambiar igual, pulsa 🚪 **Sacar de la llamada** y luego 🔊 **Traer** otra vez.`,
-    saiu: '👋 Salí de la llamada. El enlace sigue igual: para volver, entra en una llamada y pulsa 🔊 **Traer a mi llamada**.',
+    semIa: 'Este servidor todavía no tiene IA principal. El dueño la elige con 👑 **Traer IA principal**.',
+    chamou: (ia, call, dono) => `✅ MuseCall está en 🔊 **${call}**, con la sala de **${ia}**. Si su página sigue abierta, ya los oye. ${dono ? 'Si se cerró, mándale el texto de arriba.' : 'Si se cerró, vuelve por el mismo enlace.'}`,
+    salaNova: (ia, call, dono) => `✅ MuseCall está en 🔊 **${call}**. ${dono ? 'Mándale el texto de arriba a **' + ia + '**: de ahora en adelante este es su enlace.' : 'Falta el enlace de **' + ia + '**: pide al dueño del servidor que pulse 👑 **Traer IA principal** y se lo mande.'}`,
+    jaEsta: (ia, call, dono) => `MuseCall ya está en 🔊 **${call}** con la sala de **${ia}**. Si no responde, su página se cerró: ${dono ? 'mándale el texto de arriba.' : 'vuelve por el mismo enlace.'}`,
+    outrosMuses: (nomes, ia) => `En esta llamada ya hay un Muse en otra sala (${nomes}), y cambiar a la sala de ${ia} lo sacaría. Si quieres cambiar igual, pulsa 🚪 **Sacar de la llamada** y luego 👑 **Traer IA principal** otra vez.`,
+    saiu: '👋 Salí de la llamada. Los enlaces siguen iguales: para volver, entra en una llamada y pulsa 🎙️ **Traer a la llamada** o 👑 **Traer IA principal**.',
     naoEsta: 'MuseCall no está en ninguna llamada ahora.',
     erro: 'No funcionó ahora. Inténtalo de nuevo en un momento.',
   },
@@ -91,7 +82,8 @@ export const TEXTOS_CANAL_PRINCIPAL = {
 export const tPrincipal = (lang) => TEXTOS_CANAL_PRINCIPAL[lang] || TEXTOS_CANAL_PRINCIPAL.en;
 
 // preparar(i, t): põe o bot na call de quem apertou (o prepararCall do bot).
-// marcar(i, nome): o mesmo do /musecall-principal. mostrarLink(i, casa): link e token.
+// marcar(i, nome): o mesmo do /musecall-principal. mostrarLink(i, cfg, voz): link e
+// token na resposta já adiada.
 export function criarCanalPrincipal({ client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, sairDaCall, rodar, vozes, idiomaServ = (g) => idiomaDe(g.preferredLocale), mudarIdioma, estadoGuardiao, log = () => {} }) {
   const privado = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   const semMarca = (s) => String(s || '').replace(/[*_`~|\\<>@]/g, '');
@@ -113,15 +105,15 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
   function mensagem(guild) {
     const t = tPrincipal(idiomaServ(guild));
     const pr = principalDe(guild);
-    const bt = (id, nome, emoji, estilo, parado = false) => new ButtonBuilder().setCustomId('pr:' + id).setLabel(nome).setEmoji(emoji).setStyle(estilo).setDisabled(parado);
+    const bt = (id, nome, emoji, estilo) => new ButtonBuilder().setCustomId('pr:' + id).setLabel(nome).setEmoji(emoji).setStyle(estilo);
     return {
       content: t.painel(pr ? semMarca(pr.ia) : '') + '\n\n' + t.resto, allowedMentions: { parse: [] },
       components: [new ActionRowBuilder().addComponents(
-        bt('chamar', t.btChamar, '🔊', ButtonStyle.Success, !pr),
+        bt('muse', t.btPadrao, '🎙️', ButtonStyle.Success),
         bt('sair', t.btSair, '🚪', ButtonStyle.Secondary),
-        bt('link', t.btLink, '🔗', ButtonStyle.Secondary, !pr),
-        bt('marcar', pr ? t.btTrocar : t.btMarcar, '👑', pr ? ButtonStyle.Secondary : ButtonStyle.Primary),
-      ), ...[[['muse', '🎙'], ['voz', '🎨'], ['config', '⚙️'], ['log', '📜'], ['plano', '💎']], [['guardiao', '🛡️'], ['suporte', '🛟'], ['novo', '♻️']]]
+        bt('chamar', t.btChamar, '👑', ButtonStyle.Primary),
+        ...(pr ? [bt('marcar', t.btTrocar, '🔁', ButtonStyle.Secondary)] : []),
+      ), ...[[['voz', '🎨'], ['config', '⚙️'], ['log', '📜'], ['plano', '💎'], ['guardiao', '🛡️']], [['suporte', '🛟'], ['novo', '♻️']]]
         .map((l) => new ActionRowBuilder().addComponents(l.map(([id, emoji]) => bt(id, t.bts[id], emoji, ButtonStyle.Secondary))))],
     };
   }
@@ -157,23 +149,39 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     await canal.messages.edit(c.principalMsg, mensagem(guild)).catch((e) => log('painel da IA principal falhou', e.message));
   }
 
-  async function chamar(i, t) {
+  // Traz a sala da IA principal pra call. O dono já recebe o link e o token, sem
+  // ter que apertar outro botão; quem gerencia só chama.
+  async function chamar(i, t, dono) {
     const voz = i.guild.voiceStates.cache.get(i.user.id)?.channel;
     const pr = principalDe(i.guild);
-    if (!pr) return privado(i, t.semIa);
     if (!voz) return privado(i, t.foraDaCall);
+    if (!pr) return dono ? perguntarNome(i, t) : privado(i, t.semIa);
     const casa = casaDe(i.guild), ia = semMarca(pr.ia);
     const est = pontes.get(voz.id);
-    if (est?.conexao && !est.soGuarda && casa) {
-      if (est.cfg === canais[casa]) return privado(i, t.jaEsta(ia, voz.name));
-      const outros = est.ponte.muses().map((p) => semMarca(p.nome));
+    let cfg = canais[casa], avisos = '', texto = t.jaEsta;
+    if (est?.conexao && !est.soGuarda && casa && est.cfg === cfg) await i.deferReply({ flags: MessageFlags.Ephemeral });
+    else {
+      const outros = est?.conexao && !est.soGuarda && casa ? est.ponte.muses().map((p) => semMarca(p.nome)) : [];
       if (outros.length) return privado(i, t.outrosMuses(outros.join(', '), ia));
+      const pronto = await preparar(i, casa);
+      if (!pronto) return null; // já respondeu o porquê
+      ({ cfg, avisos } = pronto);
+      guardarCasa(i.guild, cfg);
+      texto = casa ? t.chamou : t.salaNova;
+      log('IA principal chamada pelo botão', voz.id);
     }
-    const pronto = await preparar(i, casa);
-    if (!pronto) return null; // já respondeu o porquê
-    guardarCasa(i.guild, pronto.cfg);
-    log('IA principal chamada pelo botão', voz.id);
-    return i.editReply({ content: (casa ? t.chamou : t.salaNova)(ia, voz.name) + (pronto.avisos || ''), allowedMentions: { parse: [] } });
+    const content = texto(ia, voz.name, dono) + (avisos || '');
+    if (!dono) return i.editReply({ content, allowedMentions: { parse: [] } });
+    await mostrarLink(i, cfg, voz);
+    return i.followUp({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+  }
+
+  // A janela com o nome da IA (marcar a primeira ou trocar).
+  function perguntarNome(i, t) {
+    const campo = new TextInputBuilder().setCustomId('ia').setLabel(t.campo).setStyle(TextInputStyle.Short).setMaxLength(40).setRequired(true);
+    const atual = principalDe(i.guild)?.ia;
+    if (atual) campo.setValue(atual);
+    return i.showModal(new ModalBuilder().setCustomId('pr:modal').setTitle(t.modal).addComponents(new ActionRowBuilder().addComponents(campo)));
   }
 
   async function sair(i, t) {
@@ -241,23 +249,14 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const [, acao, escolha] = i.customId.split(':');
     if (acao === 'chamar' || acao === 'sair') {
       if (!dono && !i.memberPermissions?.has(P.ManageGuild)) return privado(i, t.soGerente);
-      return acao === 'chamar' ? chamar(i, t) : sair(i, t);
+      return acao === 'chamar' ? chamar(i, t, dono) : sair(i, t);
     }
     const feito = await comando(i, t, acao, escolha, dono);
     if (feito !== false) return feito;
     if (!dono) return privado(i, t.soDono);
-    if (acao === 'link') {
-      const pr = principalDe(i.guild);
-      if (!pr) return privado(i, t.semIa);
-      const casa = casaDe(i.guild);
-      return casa ? mostrarLink(i, casa) : privado(i, t.semSala(semMarca(pr.ia)));
-    }
     if (acao === 'marcar') {
       if (!i.guild.voiceStates.cache.get(i.user.id)?.channel) return privado(i, t.foraDaCall);
-      const campo = new TextInputBuilder().setCustomId('ia').setLabel(t.campo).setStyle(TextInputStyle.Short).setMaxLength(40).setRequired(true);
-      const atual = principalDe(i.guild)?.ia;
-      if (atual) campo.setValue(atual);
-      return i.showModal(new ModalBuilder().setCustomId('pr:modal').setTitle(t.modal).addComponents(new ActionRowBuilder().addComponents(campo)));
+      return perguntarNome(i, t);
     }
     if (acao === 'modal') return marcar(i, i.fields.getTextInputValue('ia'));
     return null;
