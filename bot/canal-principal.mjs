@@ -25,7 +25,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
     ligar: 'Ligar', desligar: 'Desligar', qualVoz: (ia) => (ia ? `Escolha a voz de **${ia}**:` : 'Escolha a voz dos seus Muses:'), escolhaVoz: 'Voz', escolhaAut: 'Autonomia da IA principal', escolhaSons: 'Sons na call', escolhaIdioma: 'Idioma do MuseCall neste servidor', idiomaMudou: (l) => `✅ O MuseCall agora fala **${l}** neste servidor: canais, avisos e calls.`,
     ajustes: 'Pra mudar por aqui:', qualSuporte: 'Quando a IA de suporte pode entrar nas suas calls?',
     certezaNovo: '⚠️ Isso troca o link da call em que você está. **Os links de todos os Muses dela param de funcionar**, até o da IA principal se for a sala dela. Só faça se algum link vazou.', btCerteza: 'Trocar mesmo assim',
-    btChamar: 'Chamar Muse principal', btSair: 'Tirar da call', btPadrao: 'Chamar Muse padrão', btMais: 'Mais opções', btTrocar: 'Trocar principal', btLink: 'Preciso do link',
+    btChamar: 'Chamar Muse principal', btSair: 'Tirar da call', btPadrao: 'Chamar Muse padrão', btMais: 'Mais opções', btTrocar: 'Trocar principal', btLink: 'Preciso do link', btVoz: 'Escolher voz',
     modal: 'IA principal', campo: 'Nome da IA (gera um token novo)',
     soDono: 'Só o dono do servidor usa este botão.',
     foraDaCall: 'Entre numa call de voz primeiro e aperte de novo.',
@@ -48,7 +48,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
     ligar: 'Turn on', desligar: 'Turn off', qualVoz: (ia) => (ia ? `Pick **${ia}**’s voice:` : 'Pick your Muses’ voice:'), escolhaVoz: 'Voice', escolhaAut: 'Main AI autonomy', escolhaSons: 'Sounds in the call', escolhaIdioma: 'MuseCall language in this server', idiomaMudou: (l) => `✅ MuseCall now speaks **${l}** in this server: channels, notices and calls.`,
     ajustes: 'To change it here:', qualSuporte: 'When may the support AI join your calls?',
     certezaNovo: '⚠️ This replaces the link of the call you are in. **The links of every Muse in it stop working**, even the main AI’s if this is its room. Only do it if a link leaked.', btCerteza: 'Replace anyway',
-    btChamar: 'Bring main Muse', btSair: 'Leave the call', btPadrao: 'Bring regular Muse', btMais: 'More options', btTrocar: 'Change main', btLink: 'I need the link',
+    btChamar: 'Bring main Muse', btSair: 'Leave the call', btPadrao: 'Bring regular Muse', btMais: 'More options', btTrocar: 'Change main', btLink: 'I need the link', btVoz: 'Pick a voice',
     modal: 'Main AI', campo: 'AI name (creates a new token)',
     soDono: 'Only the server owner can use this button.',
     foraDaCall: 'Join a voice call first and press it again.',
@@ -71,7 +71,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
     ligar: 'Encender', desligar: 'Apagar', qualVoz: (ia) => (ia ? `Elige la voz de **${ia}**:` : 'Elige la voz de tus Muses:'), escolhaVoz: 'Voz', escolhaAut: 'Autonomía de la IA principal', escolhaSons: 'Sonidos en la llamada', escolhaIdioma: 'Idioma de MuseCall en este servidor', idiomaMudou: (l) => `✅ MuseCall ahora habla **${l}** en este servidor: canales, avisos y llamadas.`,
     ajustes: 'Para cambiarlo aquí:', qualSuporte: '¿Cuándo puede entrar la IA de soporte en tus llamadas?',
     certezaNovo: '⚠️ Esto cambia el enlace de la llamada en la que estás. **Los enlaces de todos sus Muses dejan de funcionar**, incluso el de la IA principal si es su sala. Hazlo solo si se filtró un enlace.', btCerteza: 'Cambiar igual',
-    btChamar: 'Traer Muse principal', btSair: 'Sacar de la llamada', btPadrao: 'Traer Muse normal', btMais: 'Más opciones', btTrocar: 'Cambiar principal', btLink: 'Necesito el enlace',
+    btChamar: 'Traer Muse principal', btSair: 'Sacar de la llamada', btPadrao: 'Traer Muse normal', btMais: 'Más opciones', btTrocar: 'Cambiar principal', btLink: 'Necesito el enlace', btVoz: 'Elegir voz',
     modal: 'IA principal', campo: 'Nombre de la IA (genera un token nuevo)',
     soDono: 'Solo el dueño del servidor usa este botón.',
     foraDaCall: 'Entra primero en una llamada de voz y púlsalo de nuevo.',
@@ -209,7 +209,8 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const dono = guild.members.cache?.get(guild.ownerId)?.displayName;
     return normNome(pr.ia) !== 'muse' || !dono || normNome(p.dono) === normNome(dono);
   }
-  const linkDeNovo = (t, qual) => [new ActionRowBuilder().addComponents(bt('link:' + qual, t.btLink, '🔗'))];
+  // Pra quem já está com o Muse on: a voz (só a do Muse da própria pessoa) e o link.
+  const linkDeNovo = (t, qual, nome) => [new ActionRowBuilder().addComponents(bt('minhavoz:' + nome.slice(0, 40), t.btVoz, '🎨'), bt('link:' + qual, t.btLink, '🔗'))];
   const depois = (i, content, components = []) => i.followUp({ content, components, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 
   // Chamar o Muse principal ou o padrão (o da pessoa): o bot entra se não estiver
@@ -238,7 +239,7 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const nome = normNome(nomeDe(i));
     const on = !forcar && await esperarMuse(est, (p) => (principal ? ehPrincipal(i.guild, p) : normNome(p.dono) === nome && !(dono && ehPrincipal(i.guild, p))));
     const mostra = !principal || dono;
-    if (on) return i.editReply({ content: t.on(semMarca(on.nome), voz.name) + (avisos || ''), components: mostra ? linkDeNovo(t, principal ? 'principal' : 'padrao') : [], allowedMentions: { parse: [] } });
+    if (on) return i.editReply({ content: t.on(semMarca(on.nome), voz.name) + (avisos || ''), components: mostra ? linkDeNovo(t, principal ? 'principal' : 'padrao', on.nome) : [], allowedMentions: { parse: [] } });
     if (!mostra) return i.editReply({ content: t.soDonoTem(ia, voz.name) + (avisos || ''), allowedMentions: { parse: [] } });
     if (principal) {
       await mostrarLink(i, est.cfg, voz);
@@ -315,7 +316,12 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const [, acao, escolha] = i.customId.split(':');
     if (acao === 'chamar' || acao === 'padrao') return chamar(i, t, dono, acao === 'chamar');
     if (acao === 'link' && (dono || escolha === 'padrao')) return chamar(i, t, dono, escolha === 'principal', true);
-    if (!dono) return privado(i, t.soDono); // o resto é só convidar
+    if (acao === 'minhavoz') {
+      const muse = i.customId.split(':').slice(2).join(':');
+      if (i.values?.[0]) return rodar(i, 'musecall-voz', { voz: i.values[0], muse }); // só mexe na dos Muses de quem clicou
+      return perguntar(i, t.qualVoz(semMarca(muse)), [menu('minhavoz:' + muse, t.escolhaVoz, vozes(i))]);
+    }
+    if (!dono) return privado(i, t.soDono); // o resto é só convidar e a própria voz
     if (acao === 'sair') return sair(i, t);
     if (acao === 'mais') return maisOpcoes(i, t);
     const feito = await comando(i, t, acao, escolha);

@@ -162,7 +162,7 @@ const TEXTOS = {
     opcaoVoz: 'A voz (comece a digitar pra buscar)',
     opcaoMuse: 'O nome de um Muse seu, pra trocar só a dele. Vazio: vale pra todos os seus Muses.',
     vozAuto: 'Automática: uma diferente pra cada Muse',
-    vozTipo: { natural: 'natural', basica: 'básica' },
+    vozTipo: { natural: 'natural', m: 'masculina', f: 'feminina' },
     vozPaga: 'As vozes naturais são do **Full pago**: não entram no Grátis nem no teste. Escolha uma das básicas ou deixe na automática.',
     vozTrocada: (voz, muse) => `Pronto: ${muse || 'seu Muse'} agora fala com a voz **${voz}**. Vale a partir da próxima fala; troque quando quiser com /musecall-voz.`,
     vozVoltouAuto: (muse) => `Pronto: ${muse || 'seu Muse'} volta pra voz automática (uma diferente pra cada Muse da call).`,
@@ -214,7 +214,7 @@ const TEXTOS = {
     opcaoVoz: 'The voice (start typing to search)',
     opcaoMuse: 'The name of one of your Muses, to change only theirs. Empty: applies to all your Muses.',
     vozAuto: 'Automatic: a different one for each Muse',
-    vozTipo: { natural: 'natural', basica: 'basic' },
+    vozTipo: { natural: 'natural', m: 'male', f: 'female' },
     vozPaga: 'Natural voices are part of **paid Full**: they aren’t in Free or in the trial. Pick a basic one or leave it on automatic.',
     vozTrocada: (voz, muse) => `Done: ${muse || 'your Muse'} now speaks with the **${voz}** voice. It applies from the next line; change it anytime with /musecall-voz.`,
     vozVoltouAuto: (muse) => `Done: ${muse || 'your Muse'} is back to the automatic voice (a different one for each Muse in the call).`,
@@ -266,7 +266,7 @@ const TEXTOS = {
     opcaoVoz: 'La voz (empieza a escribir para buscar)',
     opcaoMuse: 'El nombre de uno de tus Muses, para cambiar solo la suya. Vacío: vale para todos tus Muses.',
     vozAuto: 'Automática: una distinta para cada Muse',
-    vozTipo: { natural: 'natural', basica: 'básica' },
+    vozTipo: { natural: 'natural', m: 'masculina', f: 'femenina' },
     vozPaga: 'Las voces naturales son del **Full pagado**: no entran en el Gratis ni en la prueba. Elige una de las básicas o déjala en automática.',
     vozTrocada: (voz, muse) => `Listo: ${muse || 'tu Muse'} ahora habla con la voz **${voz}**. Vale desde la próxima línea; cámbiala cuando quieras con /musecall-voz.`,
     vozVoltouAuto: (muse) => `Listo: ${muse || 'tu Muse'} vuelve a la voz automática (una distinta para cada Muse de la llamada).`,
@@ -1101,7 +1101,7 @@ function listaDeVozes(i, busca = normNome(i.options.getFocused() || '')) {
   const t = tx(idiomaDe(i.locale));
   const todas = [
     { name: t.vozAuto, value: 'auto' },
-    ...opcoesDeVoz(lang, !!i.guild && vozNatural(i.guild.id)).map((v) => ({ name: `${v.nome} · ${v.ref ? t.vozTipo.natural + ', ' + v.jeito : t.vozTipo.basica}`, value: v.id })),
+    ...opcoesDeVoz(lang, !!i.guild && vozNatural(i.guild.id)).map((v) => ({ name: `${v.nome} · ${v.ref ? t.vozTipo.natural + ', ' + v.jeito : t.vozTipo[v.g]}`, value: v.id })),
   ];
   return todas.filter((o) => !busca || normNome(o.name).includes(busca)).slice(0, 25).map((o) => ({ name: o.name.slice(0, 100), value: o.value }));
 }

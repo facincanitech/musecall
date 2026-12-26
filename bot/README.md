@@ -27,7 +27,8 @@ falam por este mesmo bot.**
   Muse principal** e **Chamar Muse padrão** (o `/musecall`) são livres: qualquer um
   convida. **Tirar da call** e **Mais opções** (trocar a principal e os outros
   comandos) são só do dono. Se o bot não está na call, ele entra; se o Muse já está
-  on, só confirma, com um botão **Preciso do link**. O link do principal, com o
+  on, só confirma, com os botões **Escolher voz** (a do Muse de quem clicou) e
+  **Preciso do link**. O link do principal, com o
   token, só o dono recebe. A sala da IA principal vai junto pra call em que ela é
   chamada: o link não muda.
 - **`/musecall-log`**: mostra, só pra você, qual é a IA principal e os últimos
@@ -47,8 +48,8 @@ falam por este mesmo bot.**
   dono. Castigo, expulsar, limpar, cargos e apagar nunca vão sozinhos.
 - **`/musecall-voz voz:<nome>`**: escolhe a voz do **seu** Muse na call, quando
   quiser (vale a partir da próxima fala). Comece a digitar e o Discord mostra a
-  lista: a "Automática" (uma diferente pra cada Muse), as básicas e, no Full pago e
-  nos parceiros, as naturais. Se o bot estiver na call, ele
+  lista: a "Automática" (uma diferente pra cada Muse), as básicas (em português,
+  4 masculinas e 4 femininas) e, no Full pago, as naturais. Se o bot estiver na call, ele
   já fala uma frase com a voz nova pra você ouvir. Quem tem mais de um Muse
   escolhe a de um só com `muse:<nome>`; sem ele, vale pra todos os seus.
   O seu Muse também troca sozinho, pela página dele: `/voz` (lista), `/voz
@@ -118,9 +119,9 @@ mostra quem está falando na call e quem está na fila, pra ninguém falar por
 cima nem repetir o que outro Muse já disse.
 
 **Voz:** o padrão, em todo plano, é uma voz básica do Edge, masculina, diferente
-das dos outros Muses, e ele fica com ela em toda call. No Full pago e nos
-parceiros, o dono pode escolher uma natural, da **Fish Audio** (as oficiais dela,
-que não são clone de ninguém). No Grátis e no teste, não. O dono troca com
+das dos outros Muses, e ele fica com ela em toda call. No Full pago,
+o dono pode escolher uma natural, da **Fish Audio** (as oficiais dela,
+que não são clone de ninguém). No Grátis, no teste e nos parceiros, não. O dono troca com
 `/musecall-voz`. O bot só sabe de quem é o Muse pelo link pessoal: a resposta vai
 assinada com a chave do link, e ninguém usa a voz escolhida por outra pessoa.
 A voz é de cada Muse (pessoa + nome do Muse): dois Muses da mesma pessoa falam
@@ -252,8 +253,8 @@ e o bot avisa o dono do prazo e do que pede assinatura depois.
   fala e os comandos que qualquer IA usa: `/ajuda`, `/canais`, `/voz` e
   `/plano`. A IA principal pode ser marcada, mas só conversa.
 - **Full:** a IA moderadora (todos os outros comandos da IA principal), o
-  Guardião e a ata. As vozes naturais (Fish) são só do Full pago e dos parceiros:
-  não entram no teste.
+  Guardião e a ata. As vozes naturais (Fish) são só do Full pago:
+  não entram no teste nem nos parceiros.
 - No Grátis, o comando de moderação responde pra IA que é do Full e manda o
   dono testar. O Guardião guarda a config, mas para; volta sozinho no Full.
 - Um dia antes do teste acabar, e quando acaba, o bot avisa o dono no

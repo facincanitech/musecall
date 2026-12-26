@@ -2,7 +2,7 @@
 // - BASICAS: as do Microsoft Edge, grátis. São o padrão de todo Muse, em qualquer
 //   plano: cada um ganha uma diferente, sempre a mesma.
 // - VOZES, as naturais: as oficiais da Fish Audio (feitas por ela, não são clone de
-//   gente de verdade). Só no Full pago e nos parceiros, pra quem escolher uma com
+//   gente de verdade). Só no Full pago, pra quem escolher uma com
 //   /musecall-voz (temVozNatural, no planos.mjs).
 // g: gênero da voz.
 

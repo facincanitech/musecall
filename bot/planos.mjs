@@ -7,7 +7,7 @@
 // Grátis: o bot na call, as vozes, a transcrição, a fila e o que qualquer IA usa
 // (/ajuda, /canais, /voz, /plano). Full: a IA moderadora (os outros comandos da
 // IA principal: organização, eventos, sorteios, backup…), o Guardião e a ata.
-// As vozes naturais (Fish) são só do Full pago e dos parceiros, fora do teste.
+// As vozes naturais (Fish) são só do Full pago: nem teste nem parceiro.
 
 export const TESTE = 7 * 24 * 3600 * 1000;
 export const UM_DIA = 24 * 3600 * 1000;
@@ -24,7 +24,7 @@ export function planoDe(s, gid, parceiros, agora = Date.now()) {
 }
 
 export const temFull = (pl) => pl.tipo !== 'gratis';
-export const temVozNatural = (pl) => pl.tipo === 'pago' || pl.tipo === 'parceiro';
+export const temVozNatural = (pl) => pl.tipo === 'pago';
 
 // O teste vale uma vez por servidor. Devolve se começou.
 export function comecarTeste(s, agora = Date.now()) {
