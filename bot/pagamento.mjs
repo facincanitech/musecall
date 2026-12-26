@@ -1,0 +1,120 @@
+// Pagamento do Full pelo Mercado Pago (Pix, cartão ou saldo), sem ninguém no meio:
+// o /musecall-plano dá o link; pagou, o servidor vira Full por 30 dias sozinho.
+// - Cada link leva o id do servidor (external_reference). O aviso do Mercado Pago só
+//   traz o número do pagamento: o bot busca ele na API e confere tudo lá. Aviso falso
+//   não libera nada.
+// - Se o aviso se perder, a conferência de 10 em 10 min acha o pagamento.
+// - Devolvido ou contestado: os 30 dias saem.
+// - Só vende com a credencial de verdade (a de teste aceita cartão de mentira).
+// No diário, nunca quem pagou: só o número do pagamento e o servidor.
+import { UM_DIA } from './planos.mjs';
+
+export const PRECO = 59.9;
+export const DIAS = 30;
+const API = 'https://api.mercadopago.com';
+const REF = /^musecall:(\d{5,25})$/;
+
+export function criarPagamento({ token, urlBot, servidores, salvarServidores, temServidor = () => true, aoMudar = () => {}, log = () => {}, buscar = fetch }) {
+  token = String(token || '').trim();
+  let real = false;
+  const pedir = async (caminho, corpo, chave) => {
+    const r = await buscar(API + caminho, {
+      method: corpo ? 'POST' : 'GET', signal: AbortSignal.timeout(20000), body: corpo ? JSON.stringify(corpo) : undefined,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(chave ? { 'X-Idempotency-Key': chave } : {}) },
+    });
+    if (!r.ok) throw new Error('Mercado Pago: HTTP ' + r.status);
+    return r.json();
+  };
+
+  // A credencial é de verdade? Conferido ao ligar (e de novo se a API falhou).
+  async function conferir() {
+    if (!token) return false;
+    const eu = await pedir('/users/me');
+    real = !(eu.tags || []).includes('test_user') && !token.startsWith('TEST-');
+    log('Mercado Pago:', real ? 'credencial de verdade' : 'credencial de TESTE (não vende)');
+    return real;
+  }
+
+  async function criarLink(gid) {
+    const j = await pedir('/checkout/preferences', {
+      items: [{ id: 'full-30', title: `MuseCall Full, ${DIAS} dias`, quantity: 1, currency_id: 'BRL', unit_price: PRECO }],
+      external_reference: 'musecall:' + gid, metadata: { preco: PRECO },
+      notification_url: urlBot + '/pagamento/aviso?source_news=webhooks',
+      back_urls: { success: 'https://facincanitech.github.io/musecall/', pending: 'https://facincanitech.github.io/musecall/', failure: 'https://facincanitech.github.io/musecall/' },
+      // Sem boleto (leva dias) e sem parcelar uma mensalidade.
+      payment_methods: { installments: 1, excluded_payment_types: [{ id: 'ticket' }] },
+      expires: true, expiration_date_to: new Date(Date.now() + 3 * UM_DIA).toISOString(),
+    }, `${gid}-${Date.now()}`);
+    if (!/^https:\/\/([\w-]+\.)*mercadopago\.com(\.br)?\//.test(j.init_point || '')) throw new Error('Mercado Pago: sem link');
+    return j.init_point;
+  }
+
+  // p: o pagamento como a API devolve. Cada um vale uma vez só.
+  function aplicar(p, agora = Date.now()) {
+    const gid = REF.exec(p?.external_reference || '')?.[1];
+    if (!gid || !/^\d+$/.test(String(p.id))) return null;
+    const plano = servidores[gid]?.plano;
+    const feito = plano?.pagamentos?.[p.id];
+    if (p.status === 'approved') {
+      if (feito || (!servidores[gid] && !temServidor(gid))) return null;
+      if (p.live_mode === false || p.currency_id !== 'BRL' || !(p.transaction_amount >= Number(p.metadata?.preco || PRECO))) {
+        log('pagamento recusado na conferência', p.id, '| servidor', gid);
+        return null;
+      }
+      const pl = ((servidores[gid] ||= {}).plano ||= {});
+      pl.pago = { ate: Math.max(agora, pl.pago?.ate || 0) + DIAS * UM_DIA, via: 'mercadopago' };
+      (pl.pagamentos ||= {})[p.id] = { em: agora };
+      salvarServidores();
+      log('pagamento', p.id, 'aprovado: Full +' + DIAS, 'dias | servidor', gid);
+      aoMudar(gid, 'pago', pl.pago.ate);
+      return 'pago';
+    }
+    if (['refunded', 'charged_back'].includes(p.status) && feito && !feito.devolvido) {
+      feito.devolvido = true;
+      if (plano.pago) plano.pago.ate -= DIAS * UM_DIA;
+      salvarServidores();
+      log('pagamento', p.id, 'devolvido: Full -' + DIAS, 'dias | servidor', gid);
+      aoMudar(gid, 'devolvido');
+      return 'devolvido';
+    }
+    return null;
+  }
+
+  const verUm = async (id) => aplicar(await pedir('/v1/payments/' + id));
+
+  // Os que mudaram nos últimos 7 dias: pega o que o aviso perdeu.
+  async function verTodos() {
+    if (!real && !(await conferir())) return 0;
+    let n = 0;
+    for (let de = 0; de < 500; de += 50) {
+      const j = await pedir(`/v1/payments/search?sort=date_last_updated&criteria=desc&range=date_last_updated&begin_date=NOW-7DAYS&end_date=NOW&limit=50&offset=${de}`);
+      const lista = j.results || [];
+      for (const p of lista) if (aplicar(p)) n++;
+      if (lista.length < 50) break;
+    }
+    return n;
+  }
+
+  // POST /pagamento/aviso. Responde na hora (o Mercado Pago repete se demorar).
+  // Aberto a qualquer um: no máximo 60 consultas por minuto.
+  let minuto = 0, vistos = 0;
+  async function atender(req, res) {
+    const url = new URL(req.url, 'http://x');
+    if (url.pathname !== '/pagamento/aviso') return false;
+    let txt = '';
+    for await (const c of req) { txt += c; if (txt.length > 5000) break; }
+    res.writeHead(200);
+    res.end();
+    let corpo = {};
+    try { corpo = JSON.parse(txt) || {}; } catch { /* vem na URL também */ }
+    const tipo = corpo.type || url.searchParams.get('type');
+    const id = String(corpo.data?.id || url.searchParams.get('data.id') || '');
+    if (!real || req.method !== 'POST' || tipo !== 'payment' || !/^\d{1,20}$/.test(id)) return true;
+    const m = Math.floor(Date.now() / 60000);
+    if (m !== minuto) { minuto = m; vistos = 0; }
+    if (++vistos <= 60) verUm(id).catch((e) => log('aviso de pagamento falhou', e.message));
+    return true;
+  }
+
+  return { conferir, criarLink, aplicar, verTodos, atender, real: () => real };
+}

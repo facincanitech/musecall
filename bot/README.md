@@ -245,7 +245,7 @@ principal com `/musecall-principal` e manda o link e o token pra ela.
 
 ## Planos
 
-Por servidor: **Grátis** e **Full** (R$ 29,90/mês). Servidor novo já entra com
+Por servidor: **Grátis** e **Full** (R$ 59,90/mês). Servidor novo já entra com
 7 dias de teste do Full valendo, uma vez por servidor (sair e voltar não renova),
 e o bot avisa o dono do prazo e do que pede assinatura depois.
 
@@ -260,7 +260,13 @@ e o bot avisa o dono do prazo e do que pede assinatura depois.
 - Um dia antes do teste acabar, e quando acaba, o bot avisa o dono no
   `#muse-comandos`.
 - Servidor parceiro (`PARCEIROS` no `.env`, ou marcado no painel) tem o Full
-  sem pagar. O pagamento pelo Mercado Pago ainda não está ligado.
+  sem pagar.
+- **Pagamento** (`pagamento.mjs`): o `/musecall-plano` dá o link do Mercado Pago
+  (Pix ou cartão). Pagou, o Full liga sozinho por 30 dias; o bot avisa 3 dias antes
+  de vencer, e vencido volta pro Grátis. Só vende com a credencial de verdade em
+  `MERCADOPAGO_ACCESS_TOKEN` e a voz natural num modelo pago (`FISH_MODELO`).
+- **Voz natural:** 3 h de fala por mês por servidor (`cota.mjs`). Passou, os Muses
+  seguem na básica até o mês virar. O painel mostra os minutos usados de cada um.
 
 ### Painel do site
 

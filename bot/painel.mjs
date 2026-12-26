@@ -6,6 +6,7 @@
 // Nada de segredo sai daqui: só ids, nomes, contagens e o plano.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { TESTE, UM_DIA } from './planos.mjs';
+import { usoDoMes } from './cota.mjs';
 
 const ORIGENS = new Set(['https://facincanitech.github.io']);
 const ERROS_MAX = 5;
@@ -55,7 +56,7 @@ export function criarPainel({ suporte = null, senha, client, servidores, salvarS
       return {
         id: g.id, nome: g.name, icone: g.iconURL?.({ size: 64 }) || null, membros: g.memberCount || 0, entrou: g.joinedTimestamp || null,
         plano: pl.tipo, ate: pl.ate || null, testeUsado: !!s.plano?.teste, parceiroEnv: parceirosEnv.has(g.id),
-        principal: !!s.principal, guardiao: !!s.guardiao?.ligado, naCall: !!call, muses: call ? call.ponte.muses().length : 0,
+        principal: !!s.principal, guardiao: !!s.guardiao?.ligado, naCall: !!call, voz: { natural: Math.round(usoDoMes(s).natural / 60), basica: Math.round(usoDoMes(s).basica / 60) }, muses: call ? call.ponte.muses().length : 0,
       };
     }).sort((a, b) => b.membros - a.membros);
   }

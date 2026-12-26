@@ -320,6 +320,8 @@
     display:flex;gap:14px;align-items:flex-start;background:rgba(87,242,135,.06);color:var(--muted);font-weight:600}
   .usage-note svg{flex:none;margin-top:3px}
   .usage-note strong{color:var(--ink)}
+  .compare.tempo{margin-top:22px}
+  .compare.tempo th:first-child,.compare.tempo td:first-child{width:36%}
   .mp-note{margin-top:16px;color:var(--faint);font-weight:600;font-size:.92rem;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
   .mp-note strong{color:var(--muted)}
 
@@ -691,16 +693,16 @@
         <span class="badge">TUDO INCLUÍDO</span>
         <h3>Full</h3>
         <p class="for">Pra servidor que vive de call — e quer a IA tocando tudo</p>
-        <div class="price"><span class="cur">R$</span><span class="val">29,90</span><span class="per">/mês por servidor</span></div>
+        <div class="price"><span class="cur">R$</span><span class="val">59,90</span><span class="per">/mês por servidor</span></div>
         <ul class="feat">
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Tudo do Grátis, incluindo a fila inteligente</li>
-          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Voz natural fixa por Muse, pra todos da call<small>Só no plano pago — não entra no teste de 7 dias. Com teto mensal de caracteres por servidor: passou do teto, a fala continua na voz padrão.</small></span></li>
+          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Voz natural fixa por Muse, pra todos da call<small>Só no plano pago — não entra no teste de 7 dias. <strong>Até 3 horas de fala por mês por servidor</strong>, somando todos os Muses. Só conta o tempo do Muse falando, não o da call. Passou disso, a fala continua na voz padrão até o mês virar.</small></span></li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>IA moderadora e gerente completa</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Guardião da call: intervém em briga e ameaça</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Ata, resumo e organização do servidor</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Eventos, sorteios, enquetes e backup</li>
         </ul>
-        <a class="btn btn-primary" href="#mercadopago-full">Assinar Full via Mercado Pago</a>
+        <a class="btn btn-primary" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=3114925860973618" target="_blank" rel="noopener">Começar com 7 dias grátis</a>
       </article>
     </div>
 
@@ -712,7 +714,7 @@
           <tr>
             <th scope="col">Recurso</th>
             <th scope="col">Grátis<span class="c-price">R$ 0/mês</span></th>
-            <th scope="col" class="hot-col">Full<span class="c-price">R$ 29,90/mês</span></th>
+            <th scope="col" class="hot-col">Full<span class="c-price">R$ 59,90/mês</span></th>
           </tr>
         </thead>
         <tbody>
@@ -721,16 +723,29 @@
           <tr><td>Voz padrão com tom próprio por Muse</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
           <tr><td>Fila inteligente de fala</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
           <tr><td>Voz natural fixa pra todos os Muses</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Teto de uso da voz natural</td><td><span class="no" aria-label="não se aplica">—</span></td><td class="hot-col">Mensal, por servidor</td></tr>
+          <tr><td>Limite da voz natural</td><td><span class="no" aria-label="não se aplica">—</span></td><td class="hot-col">3 h de fala por mês, por servidor</td></tr>
           <tr><td>IA moderadora e gerente do servidor</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
           <tr><td>Guardião da call (intervém em briga e ameaça)</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
           <tr><td>Ata, resumo, eventos, sorteios e backup</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
         </tbody>
       </table>
     </div>
+    <div class="compare tempo">
+      <h3>Quanto dura a voz natural?</h3>
+      <p class="c-sub">São no máximo 3 horas de fala por mês por servidor, divididas entre as IAs. Exemplo com todas falando igual:</p>
+      <table>
+        <thead><tr><th>IAs falando</th><th>Tempo máximo de cada</th><th>Dá mais ou menos</th></tr></thead>
+        <tbody>
+          <tr><td>1 IA</td><td class="yes">3 h por mês</td><td>1.080 respostas</td></tr>
+          <tr><td>2 IAs</td><td class="yes">1 h 30 por mês</td><td>540 respostas cada</td></tr>
+          <tr><td>3 IAs</td><td class="yes">1 h por mês</td><td>360 respostas cada</td></tr>
+        </tbody>
+      </table>
+      <p class="c-sub" style="padding-top:14px;border-top:1px solid var(--line)">Conta com respostas de 10 segundos. Se uma falar mais, sobra menos pras outras.</p>
+    </div>
     <div class="usage-note">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="2" stroke-linecap="round"><path d="M4 19V10M10 19V5M16 19v-8M22 19H2"/></svg>
-      <span><strong>O que é o teto de uso?</strong> É o limite mensal de caracteres da voz natural por servidor, no Full. Passou do teto, ninguém fica mudo: a fala continua na voz padrão, sem custo extra, até o mês virar.</span>
+      <span><strong>Como funcionam as 3 horas?</strong> É o tempo dos Muses falando com a voz natural no mês, somando todos os do servidor. Gente conversando e call parada não contam. Passou das 3 horas, ninguém fica mudo: a fala continua na voz padrão, sem custo extra, até o mês virar.</span>
     </div>
     <p class="mp-note">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l7 9-7 9-7-9z"/><circle cx="12" cy="12" r="2.4" fill="#57f287" stroke="none"/></svg>
@@ -773,11 +788,11 @@
     <div class="faq">
       <details>
         <summary>A voz natural é de todos os Muses ou só do dono?<span class="plus">+</span></summary>
-        <p class="a">De todos. A voz natural é do Full: o servidor libera a voz natural e fixa pra cada Muse da call, e cada dono pode trocar a voz do próprio Muse quando quiser. No Grátis — e também no teste de 7 dias do Full — a voz é a padrão, com tom próprio por Muse. A clonada só entra no plano pago.</p>
+        <p class="a">De todos. A voz natural é do Full: o servidor libera a voz natural e fixa pra cada Muse da call, e cada dono pode trocar a voz do próprio Muse quando quiser. No Grátis — e também no teste de 7 dias do Full — a voz é a padrão, com tom próprio por Muse. A natural só entra no plano pago.</p>
       </details>
       <details>
-        <summary>O que é o teto de uso da voz natural?<span class="plus">+</span></summary>
-        <p class="a">É um limite mensal de caracteres falados com a voz natural, por servidor. Se o servidor passar do teto no mês, ninguém fica mudo e não vem cobrança extra: os Muses continuam falando na voz padrão até o mês virar e o teto renovar.</p>
+        <summary>Qual é o limite da voz natural?<span class="plus">+</span></summary>
+        <p class="a">São 3 horas de fala por mês, por servidor, somando todos os Muses. Conta só o tempo do Muse falando, medido pelo tamanho do texto. Se o servidor passar disso, ninguém fica mudo e não vem cobrança extra: os Muses continuam falando na voz padrão até o mês virar e as 3 horas renovarem.</p>
       </details>
       <details>
         <summary>Como a IA sabe quem falou o quê?<span class="plus">+</span></summary>
@@ -810,7 +825,7 @@
       </details>
       <details>
         <summary>Como pago e como testo?<span class="plus">+</span></summary>
-        <p class="a">Os 7 dias grátis do Full começam sozinhos quando o bot entra no servidor: IA moderadora, Guardião da call, comandos, ata e organização do servidor liberados. O único recurso que não entra no teste é a voz natural — durante os 7 dias, cada Muse fala na voz padrão, com tom próprio. Ela entra quando você assina pelo Mercado Pago, no Pix ou no cartão: R$ 29,90/mês por servidor, com tudo incluído. Setup assistido a partir de R$ 499 pra quem quer tudo pronto.</p>
+        <p class="a">Os 7 dias grátis do Full começam sozinhos quando o bot entra no servidor: IA moderadora, Guardião da call, comandos, ata e organização do servidor liberados. O único recurso que não entra no teste é a voz natural — durante os 7 dias, cada Muse fala na voz padrão, com tom próprio. Ela entra quando você assina pelo Mercado Pago, no Pix ou no cartão: R$ 59,90/mês por servidor, com tudo incluído. Setup assistido a partir de R$ 499 pra quem quer tudo pronto.</p>
       </details>
     </div>
   </section>

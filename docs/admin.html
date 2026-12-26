@@ -150,6 +150,7 @@
             <span>${s.principal ? 'IA principal ✓' : 'sem IA principal'}</span>
             <span>${s.guardiao ? 'Guardião ligado' : 'Guardião desligado'}</span>
             <span>${s.naCall ? `na call agora (${s.muses} Muse${s.muses === 1 ? '' : 's'})` : 'fora de call'}</span>
+            ${s.voz ? `<span>voz no mês: ${s.voz.natural} min natural, ${s.voz.basica} min padrão</span>` : ''}
             ${s.entrou ? `<span>bot desde ${data(s.entrou)}</span>` : ''}
             <span class="mono">${esc(s.id)}</span>
           </div>

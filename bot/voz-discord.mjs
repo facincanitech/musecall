@@ -134,6 +134,8 @@ const TEMPO_FISH = { outra: 8000, limite: 20000, pausa: 1500 };
 const chaveFish = () => (process.env.FISH_API_KEY || '').trim();
 let fishForaAte = 0, falhas = 0;
 export const temFish = () => !!chaveFish();
+// Dá pra oferecer voz natural a quem paga? Só com o modelo pago: o grátis proíbe.
+export const vozNaturalPronta = () => temFish() && modeloFish() !== 's3-pro-free';
 const modeloFish = () => (process.env.FISH_MODELO || '').trim() || 's3-pro-free';
 
 class ErroFish extends Error {

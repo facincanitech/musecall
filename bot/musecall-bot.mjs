@@ -31,7 +31,9 @@ import { NINGUEM, normNome, ta } from './acoes.mjs';
 import { criarComandos } from './comandos.mjs';
 import { criarMuseGuard } from './museguard.mjs';
 import { criarAcompanhar, origemDe, tAcompanhar } from './acompanhar.mjs';
-import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz } from './voz-discord.mjs';
+import { audioPraFalar, autoteste, criarOuvido, temFish, textoPraVoz, vozNaturalPronta } from './voz-discord.mjs';
+import { HORAS_NATURAL, restaNatural, somarFala, usoDoMes } from './cota.mjs';
+import { criarPagamento } from './pagamento.mjs';
 import { acharVoz, opcoesDeVoz, tipoDeAnuncio, vozDaCall } from './vozes.mjs';
 import { criarGuardiao } from './guardiao-discord.mjs';
 import { AUTONOMIAS, TEXTOS_CONFIG, tc } from './config.mjs';
@@ -45,7 +47,7 @@ import { TEXTOS_TICKET, criarTickets } from './tickets.mjs';
 import { TEXTOS_CANAL_PRINCIPAL, criarCanalPrincipal } from './canal-principal.mjs';
 import { criarIdioma } from './idioma-servidor.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
-import { TEXTOS_PLANO, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, temVozNatural, textoPlano, tp } from './planos.mjs';
+import { TEXTOS_PLANO, avisoDoPago, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, temVozNatural, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -110,7 +112,7 @@ const PARCEIROS = lerParceiros(process.env.PARCEIROS);
 log('servidores parceiros (Full):', PARCEIROS.size);
 const planoDo = (gid) => planoDe(servidores[gid], gid, PARCEIROS);
 const full = (gid) => temFull(planoDo(gid));
-const vozNatural = (gid) => temVozNatural(planoDo(gid)); // as da Fish
+const vozNatural = (gid) => temVozNatural(planoDo(gid)) && vozNaturalPronta();
 const fusoDo = (guild) => idioma.fuso(guild);
 
 const ouvido = criarOuvido({ servicos: ouvidosDoAmbiente(), log });
@@ -625,7 +627,7 @@ function vozDoMuse(est, item, u) {
   const chave = u ? chaveVoz(u, item.quem) : chaveMuse(item.quem, item.dono);
   const escolhida = u ? vozes[chave] ?? vozes[u] : null;
   const dele = escolhida === 'auto' ? null : escolhida;
-  const voz = vozDaCall(est.lang, est.vozDe, chave, dele, srv.vozFixa, vozNatural(est.voz.guild.id));
+  const voz = vozDaCall(est.lang, est.vozDe, chave, dele, srv.vozFixa, vozNatural(est.voz.guild.id) && restaNatural(srv) > 0);
   // A automática fica guardada: a mesma em toda call, até depois de o bot reiniciar.
   // Só de quem provou quem é (u), pra ninguém encher a lista com nome inventado.
   if (u && voz.id !== dele && srv.vozFixa?.[chave] !== voz.id && Object.keys(srv.vozFixa || {}).length < 200) {
@@ -783,6 +785,18 @@ function mostrarVez(est, agora = est.falandoAgora) {
   est.ponte?.definirVoz(est.falandoAgora, est.fila.map((f) => f.quem));
 }
 
+// Conta o tempo de fala dos Muses (cota.mjs). Guarda de minuto em minuto, não a cada fala.
+let usoMudou = false;
+function contarFala(est, texto, voz) {
+  if (!voz) return; // o próprio bot
+  usoMudou = true;
+  if (!somarFala(servidores[est.voz.guild.id] ||= {}, texto, !!voz.ref)) return;
+  log('acabou a voz natural do mês | servidor', est.voz.guild.id);
+  est.texto?.send({ content: tp(est.lang).vozAcabou(HORAS_NATURAL), allowedMentions: { parse: [] } }).catch(() => {});
+}
+const guardarUso = () => { if (usoMudou) { usoMudou = false; salvarServidores(); } };
+setInterval(guardarUso, 60000);
+
 async function tocarProxima(est) {
   if (est.tocando || est.mudando || !est.conexao || !est.player) return;
   while (est.fila.length && Date.now() - est.fila[0].hora > FALA_VELHA) { est.fila.shift(); log('fala velha descartada', est.voz.id); }
@@ -793,6 +807,7 @@ async function tocarProxima(est) {
   try {
     const t0 = Date.now();
     const { audio, motor } = await (pronta || audioPraFalar(texto, est.lang, voz, log));
+    contarFala(est, texto, voz);
     const tts = Date.now() - t0; // na Fish, até o primeiro pedaço (o resto vem tocando)
     if (est.conexao) {
       const recurso = createAudioResource(Buffer.isBuffer(audio) ? Readable.from([audio]) : audio, { inputType: StreamType.Arbitrary });
@@ -1380,9 +1395,40 @@ function abrirPainel(i, lang, antes = '') {
 
 // O plano do servidor, com o botão do teste de 7 dias quando ele ainda não foi usado.
 function respostaPlano(guild, lang) {
-  const pl = planoDo(guild.id);
-  const botao = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('mp:teste').setLabel(tp(lang).btTeste).setStyle(ButtonStyle.Success));
-  return { content: textoPlano(pl, lang, fusoDo(guild)), components: pl.tipo === 'gratis' && !pl.testeUsado ? [botao] : [] };
+  const pl = planoDo(guild.id), t = tp(lang), vende = vendendo();
+  const bt = (id, nome) => new ButtonBuilder().setCustomId(id).setLabel(nome).setStyle(ButtonStyle.Success);
+  const bts = [];
+  if (pl.tipo === 'gratis' && !pl.testeUsado) bts.push(bt('mp:teste', t.btTeste));
+  if (vende && pl.tipo !== 'parceiro') bts.push(bt('mp:assinar', pl.tipo === 'pago' ? t.btRenovar : t.btAssinar));
+  const uso = pl.tipo === 'pago' ? '\n' + t.usoVoz(Math.round(usoDoMes(servidores[guild.id]).natural / 60), HORAS_NATURAL) : '';
+  return { content: textoPlano(pl, lang, fusoDo(guild), Date.now(), vende) + uso, components: bts.length ? [new ActionRowBuilder().addComponents(bts)] : [] };
+}
+
+// Só vende com a credencial de verdade e com a voz natural pronta pra entregar.
+const vendendo = () => !!pagamento?.real() && vozNaturalPronta();
+
+// Botão "Assinar": cria o link do Mercado Pago deste servidor.
+async function aoBotaoAssinar(i) {
+  const t = tp(idiomaDe(i.locale));
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  if (!vendendo() || planoDo(i.guild.id).tipo === 'parceiro') return i.editReply({ content: t.assinar });
+  try {
+    const url = await pagamento.criarLink(i.guild.id);
+    return await i.editReply({ content: t.linkPronto, components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t.btPagar).setURL(url))] });
+  } catch (e) {
+    log('link de pagamento falhou', e.message);
+    return i.editReply({ content: t.linkErro });
+  }
+}
+
+// Avisa o dono no #muse-comandos.
+function avisarDono(gid, montar) {
+  const guild = client.guilds.cache.get(gid);
+  if (!guild) return;
+  const lang = idiomaDoServidor(guild);
+  const canal = guild.channels.cache.get(servidores[gid]?.canais?.comandos);
+  canal?.send({ content: `<@${guild.ownerId}> ${montar(tp(lang), (h) => dataDoPlano(lang, fusoDo(guild), h))}`, allowedMentions: { users: [guild.ownerId] } })
+    .catch((e) => log('aviso do plano falhou', e.message));
 }
 
 // Botão "Começar teste de 7 dias": só o dono do servidor, uma vez por servidor.
@@ -1411,6 +1457,14 @@ function testeDeEntrada(guild, canal) {
 
 // Avisa o dono no #muse-comandos: falta 1 dia pro teste acabar, e quando acaba.
 async function avisarPlanos() {
+  for (const guild of client.guilds.cache.values()) {
+    if (PARCEIROS.has(guild.id)) continue;
+    const s = servidores[guild.id], aviso = avisoDoPago(s);
+    if (!aviso) continue;
+    salvarServidores();
+    log('aviso do Full pago |', aviso, '| servidor', guild.id);
+    avisarDono(guild.id, (t, data) => (aviso === 'acabou' ? t.pagoAcabou : t.pagoTresDias(data(s.plano.pago.ate))));
+  }
   for (const guild of client.guilds.cache.values()) {
     const s = servidores[guild.id];
     if (!s?.plano?.teste || PARCEIROS.has(guild.id)) continue;
@@ -1492,6 +1546,11 @@ const suporte = criarSuporte({
 const tickets = criarTickets({ client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, suporte, podeNaCall, log, idiomaServ: idiomaDoServidor, email: criarEmail({ chave: (process.env.RESEND_API_KEY || '').trim(), para: process.env.SUPORTE_EMAIL, log }) });
 suporte.ligarTickets(tickets);
 setInterval(() => { suporte.varrer(); if (client.isReady()) tickets.varrer().catch((e) => log('tickets falharam', e.message)); }, 20 * 1000).unref();
+const pagamento = criarPagamento({
+  token: process.env.MERCADOPAGO_ACCESS_TOKEN, urlBot: (process.env.RENDER_EXTERNAL_URL || 'https://musecall-bot.onrender.com').replace(/\/+$/, ''),
+  servidores, salvarServidores, temServidor: (gid) => client.guilds.cache.has(gid), log,
+  aoMudar: (gid, oQue, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(data(ate)) : t.pagoDevolvido)),
+});
 const painel = criarPainel({ suporte, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
@@ -1548,6 +1607,11 @@ client.once(Events.ClientReady, async (c) => {
   for (const g of c.guilds.cache.values()) testeDeEntrada(g, g.channels.cache.get(servidores[g.id]?.canais?.comandos));
   avisarPlanos().catch(() => {});
   setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
+  if (process.env.MERCADOPAGO_ACCESS_TOKEN) {
+    const ver = () => pagamento.verTodos().catch((e) => log('conferir pagamentos falhou', e.message));
+    ver();
+    setInterval(ver, 10 * 60 * 1000);
+  }
   await registrarComandos(c).catch((e) => log('registrar comandos falhou', e.message));
   // Servidor de antes do canal do suporte ganha ele agora.
   for (const g of c.guilds.cache.values()) await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', g.id, e.message));
@@ -1644,6 +1708,7 @@ async function aoBotaoConfig(i) {
 client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton() && i.customId.startsWith('mc:')) return cmds.aoBotao(i).catch((e) => log('botão falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
+  if (i.isButton() && i.customId === 'mp:assinar') return aoBotaoAssinar(i).catch((e) => log('botão de assinar falhou', e.message));
   if (i.isButton() && i.customId === 'mp:teste') return aoBotaoPlano(i).catch((e) => log('botão do plano falhou', e.message));
   if ((i.isButton() || i.isModalSubmit()) && i.customId.startsWith('tk:')) return tickets.aoInteragir(i).catch((e) => log('ticket falhou', e.message));
   if ((i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()) && i.customId.startsWith('pr:')) return canalPrincipal.aoInteragir(i);
@@ -1709,6 +1774,7 @@ client.on(Events.Error, (e) => log('erro do Discord', e.message));
 if (process.env.PORT) {
   http.createServer(async (req, res) => {
     try {
+      if (await pagamento.atender(req, res)) return;
       if (await painelDono.atender(req, res)) return;
       if (await suporte.atender(req, res)) return;
       if (painel && await painel(req, res)) return;
@@ -1736,6 +1802,7 @@ async function sair() {
   saindo = true;
   log('saindo');
   await Promise.allSettled([...[...guardas.values()].map((e) => sairGuarda(e, 'reiniciando')), ...[...pontes.keys()].map(fechar)]);
+  guardarUso();
   await Promise.all([armazem.esperar(), armazemServ.esperar()]);
   museguard.desligar();
   client.destroy();
