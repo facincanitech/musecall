@@ -1009,7 +1009,7 @@ async function visitarComMuseGuard(voz) {
   s.guardaAviso = { call: voz.id, h: Date.now() };
   salvarServidores();
   const t = tg(est.lang), msg = { content: t.entrouTexto, allowedMentions: { parse: [] } };
-  falar(est, t.entrouNome(museguard.nome()), null, vozDoGuardiao(est));
+  // Entra calado: só observa. O aviso de que está ouvindo vai por escrito.
   Promise.resolve(museguard.canal(voz)?.send(msg)).catch(() => voz.send(msg)).catch(() => {});
   return est;
 }

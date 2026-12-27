@@ -289,7 +289,7 @@ configurado, a resposta do bot já diz o que ela deve perguntar ao dono.
 - **Modo:** **Sentinela** (o bot entra sozinho na call com mais gente, com 2
   pessoas ou mais, e fica), **Ronda** (a cada 15 min passa 3 min numa call, uma
   de cada vez) ou **Manual** (só modera onde chamaram o bot com `/musecall`).
-  Quando entra sozinho, avisa por voz e no chat da call. Nessa visita, o texto
+  Quando entra sozinho, avisa por voz e no chat da call (o MuseGuard entra calado: só avisa no chat). Nessa visita, o texto
   só passa pelo Guardião: não vai pro `#muse-transcrição` nem pra sala. Se
   alguém usar `/musecall` ali, vira call do MuseCall normal.
 - **Como julga:** um filtro de palavras (grátis) separa o que parece problema;
@@ -451,7 +451,7 @@ Com o **Guardião** ligado, o que vira texto (e o chat da call) passa por um
 filtro de palavras no próprio bot; só o que parece problema vai pro Cloudflare
 (Llama Guard). O trecho de um caso só fica no `#muse-comandos` se o dono (ou a
 IA principal) escolheu, e o bot apaga em 7 dias. Quando o Guardião entra
-sozinho numa call, ele avisa por voz e no chat dela.
+sozinho numa call, ele avisa por voz e no chat dela (o MuseGuard, só no chat).
 
 Pro `/resumo` e pra ata, o bot guarda a conversa da call **só na memória**
 enquanto a call dura, e apaga quando sai. Quando alguém pede o resumo (ou a ata
