@@ -28,8 +28,8 @@ export const TEXTOS_TICKET = {
     painelFora: '🛟 **Suporte do MuseCall**\nDúvida ou problema com o MuseCall? Abra um ticket: nasce um canal privado aqui no servidor, e a equipe do MuseCall e a nossa **IA de suporte** respondem nele. Quem gerencia o servidor pode abrir.',
     btAbrir: 'Abrir ticket',
     modal: 'Suporte do MuseCall', campo: 'Como a gente ajuda?',
-    aberto: (c) => `✅ Ticket aberto: ${c}`,
-    ja: (c) => `Você já tem um ticket aberto: ${c}`,
+    aberto: (c) => `✅ Ticket aberto! A conversa é no canal ${c}: escreva lá, e a resposta chega lá também.`, btIr: 'Ir pra conversa',
+    ja: (c) => `Você já tem um ticket aberto. Converse no canal ${c}.`,
     cheio: 'Tem muito ticket aberto agora. Tente de novo mais tarde.',
     inicio: (uid, ia) => `🛟 <@${uid}>, ticket aberto. Quem lê e responde aqui é ${ia ? `**${ia}**, a IA de suporte do MuseCall, e ` : ''}o dono do servidor. Não mande senha, token nem link pessoal.\nPrefere por voz? Entre numa call de um servidor que tenha o MuseCall e clique em **Chamar pra minha call**.`,
     inicioFora: (uid, ia) => `🛟 <@${uid}>, ticket aberto. O que for escrito aqui vai pro servidor de suporte do MuseCall, onde ${ia ? `**${ia}**, a nossa IA de suporte, e ` : ''}a equipe leem e respondem. A resposta chega neste canal. Não mande senha, token nem link pessoal.\nPrefere por voz? Entre numa call daqui e clique em **Chamar pra minha call**.`,
@@ -55,8 +55,8 @@ export const TEXTOS_TICKET = {
     painelFora: '🛟 **MuseCall support**\nA question or a problem with MuseCall? Open a ticket: a private channel is created here in the server, and the MuseCall team and our **support AI** reply in it. Whoever manages the server can open one.',
     btAbrir: 'Open ticket',
     modal: 'MuseCall support', campo: 'How can we help?',
-    aberto: (c) => `✅ Ticket opened: ${c}`,
-    ja: (c) => `You already have an open ticket: ${c}`,
+    aberto: (c) => `✅ Ticket opened! The conversation is in ${c}: write there, and the reply arrives there too.`, btIr: 'Go to the conversation',
+    ja: (c) => `You already have an open ticket. Talk in ${c}.`,
     cheio: 'There are too many open tickets right now. Try again later.',
     inicio: (uid, ia) => `🛟 <@${uid}>, ticket opened. The ones who read and reply here are ${ia ? `**${ia}**, the MuseCall support AI, and ` : ''}the server owner. Don’t send passwords, tokens or personal links.\nPrefer voice? Join a call in a server that has MuseCall and click **Call to my voice call**.`,
     inicioFora: (uid, ia) => `🛟 <@${uid}>, ticket opened. What is written here goes to the MuseCall support server, where ${ia ? `**${ia}**, our support AI, and ` : ''}the team read and reply. The reply arrives in this channel. Don’t send passwords, tokens or personal links.\nPrefer voice? Join a call here and click **Call to my voice call**.`,
@@ -82,8 +82,8 @@ export const TEXTOS_TICKET = {
     painelFora: '🛟 **Soporte de MuseCall**\n¿Una duda o un problema con MuseCall? Abre un ticket: se crea un canal privado aquí en el servidor, y el equipo de MuseCall y nuestra **IA de soporte** responden en él. Lo puede abrir quien administra el servidor.',
     btAbrir: 'Abrir ticket',
     modal: 'Soporte de MuseCall', campo: '¿Cómo te ayudamos?',
-    aberto: (c) => `✅ Ticket abierto: ${c}`,
-    ja: (c) => `Ya tienes un ticket abierto: ${c}`,
+    aberto: (c) => `✅ ¡Ticket abierto! La conversación es en ${c}: escribe allí, y la respuesta llega allí también.`, btIr: 'Ir a la conversación',
+    ja: (c) => `Ya tienes un ticket abierto. Conversa en ${c}.`,
     cheio: 'Hay demasiados tickets abiertos ahora. Inténtalo más tarde.',
     inicio: (uid, ia) => `🛟 <@${uid}>, ticket abierto. Aquí leen y responden ${ia ? `**${ia}**, la IA de soporte de MuseCall, y ` : ''}el dueño del servidor. No envíes contraseñas, tokens ni enlaces personales.\n¿Prefieres por voz? Entra en una llamada de un servidor que tenga MuseCall y haz clic en **Llamar a mi llamada**.`,
     inicioFora: (uid, ia) => `🛟 <@${uid}>, ticket abierto. Lo que se escriba aquí va al servidor de soporte de MuseCall, donde ${ia ? `**${ia}**, nuestra IA de soporte, y ` : ''}el equipo leen y responden. La respuesta llega a este canal. No envíes contraseñas, tokens ni enlaces personales.\n¿Prefieres por voz? Entra en una llamada de aquí y haz clic en **Llamar a mi llamada**.`,
@@ -123,9 +123,10 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
   const canalFora = (t) => (t.fora && client.channels.cache.get(t.fora.canal)) || null;
   const gerente = (i) => i.user.id === i.guild.ownerId || !!i.memberPermissions?.has(P.ManageGuild);
   // Leva pro outro lado. Arquivo grande demais ou recusado: vai só o texto.
-  async function levar(canal, content, anexos = []) {
+  // marcar: quem abriu o ticket, pra receber a notificação da resposta.
+  async function levar(canal, content, anexos = [], marcar = null) {
     if (!canal) return false;
-    const msg = { content: content.slice(0, 2000), allowedMentions: { parse: [] } };
+    const msg = { content: ((marcar ? `<@${marcar}> ` : '') + content).slice(0, 2000), allowedMentions: marcar ? { users: [marcar] } : { parse: [] } };
     const files = anexos.filter((a) => a.size < 8e6).slice(0, 5).map((a) => ({ attachment: a.url, name: a.name }));
     if (files.length) { try { await canal.send({ ...msg, files }); return true; } catch {} }
     try { await canal.send(msg); return true; } catch (e) { log('levar ticket falhou', e.message); return false; }
@@ -137,6 +138,16 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
   const privado = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 
   const botaoAbrir = (t) => new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('tk:abrir').setLabel(t.btAbrir).setEmoji('🛟').setStyle(ButtonStyle.Primary));
+  // O ticket que a pessoa já tem aberto neste servidor (o id do canal onde ela lê).
+  const canalDe = (uid, gid) => {
+    const x = Object.entries(todos()).find(([id, tk]) => tk.uid === uid && !tk.fechado && client.channels.cache.has(tk.fora?.canal || id) && (tk.fora?.guild || servidorDoSuporte) === gid);
+    return x ? x[1].fora?.canal || x[0] : null;
+  };
+  // Resposta com o botão que leva pro canal do ticket.
+  const comLink = (t, texto, gid, canal) => ({
+    content: texto(`<#${canal}>`), allowedMentions: { parse: [] },
+    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t.btIr).setEmoji('💬').setURL(`https://discord.com/channels/${gid}/${canal}`))],
+  });
   const botoes = (t) => new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('tk:call').setLabel(t.btCall).setEmoji('🔊').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('tk:fechar').setLabel(t.btFechar).setStyle(ButtonStyle.Secondary),
@@ -221,8 +232,8 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     if (!g || !i.guild) return privado(i, t.erro);
     if (fora && !gerente(i)) return privado(i, t.soGerente);
     await i.deferReply({ flags: MessageFlags.Ephemeral });
-    const meu = Object.entries(todos()).find(([id, x]) => x.uid === i.user.id && !x.fechado && client.channels.cache.has(x.fora?.canal || id) && (x.fora?.guild || g.id) === i.guild.id);
-    if (meu) return i.editReply(t.ja(`<#${meu[1].fora?.canal || meu[0]}>`));
+    const meu = canalDe(i.user.id, i.guild.id);
+    if (meu) return i.editReply(comLink(t, t.ja, i.guild.id, meu));
     if (abrindo.has(i.user.id)) return i.deleteReply().catch(() => {});
     if (Object.values(todos()).filter((x) => !x.fechado).length >= MAX_ABERTOS) return i.editReply(t.cheio);
     const assunto = linhas(i.fields.getTextInputValue('assunto'), 1500);
@@ -257,7 +268,7 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
       anotar(canal.id, tk, { de: 'pessoa', quem: nome, texto: assunto, hora: Date.now() });
       log('ticket aberto', canal.id);
       if (!suporte.temIa()) await chamarDono(canal.id, t.falta);
-      return await i.editReply(t.aberto(`<#${(la || canal).id}>`));
+      return await i.editReply(comLink(t, t.aberto, i.guild.id, (la || canal).id));
     } catch (e) {
       log('abrir ticket falhou', e.message);
       // Não deixa metade pra trás: os dois canais acabaram de nascer aqui.
@@ -287,6 +298,8 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     if (i.customId === 'tk:abrir') {
       const t = tTicket(idiomaDe(i.locale));
       if (i.guild?.id !== servidorDoSuporte && !gerente(i)) return privado(i, t.soGerente);
+      const meu = casa() && i.guild && canalDe(i.user.id, i.guild.id);
+      if (meu) return i.reply({ ...comLink(t, t.ja, i.guild.id, meu), flags: MessageFlags.Ephemeral });
       const campo = new TextInputBuilder().setCustomId('assunto').setLabel(t.campo).setStyle(TextInputStyle.Paragraph).setMaxLength(1500).setRequired(true);
       return i.showModal(new ModalBuilder().setCustomId('tk:modal').setTitle(t.modal).addComponents(new ActionRowBuilder().addComponents(campo)));
     }
@@ -317,7 +330,7 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
       const destino = x.fora ? client.channels.cache.get(id) : canalFora(tk);
       const txt = `${x.fora ? '💬' : '👤'} **${semMarca(linha.quem)}${x.fora ? '' : ' (MuseCall)'}:** ${linha.texto}`;
       // Na fila do ticket: duas seguidas chegam na ordem.
-      filas.set(id, (filas.get(id) || Promise.resolve()).then(() => levar(destino, txt, anexos)).then((foi) => { if (!foi) return m.channel?.send({ content: tTicket(x.fora ? tk.lang : 'pt').naoChegou, allowedMentions: { parse: [] } }); }).catch(() => {}));
+      filas.set(id, (filas.get(id) || Promise.resolve()).then(() => levar(destino, txt, anexos, x.fora ? null : tk.uid)).then((foi) => { if (!foi) return m.channel?.send({ content: tTicket(x.fora ? tk.lang : 'pt').naoChegou, allowedMentions: { parse: [] } }); }).catch(() => {}));
     }
     return true;
   }
@@ -371,7 +384,7 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     if (acao !== 'responder') return { status: 400, erro: 'Pedido inválido.' };
     const nome = semMarca(suporte.nomeIa());
     // Primeiro onde a pessoa lê: se não chegou lá, a IA fica sabendo.
-    if (tk.fora && !await levar(canalFora(tk), `🛟 **${nome}:** ${txt}`)) return { status: 502, erro: 'Não chegou no servidor da pessoa. Tente de novo.' };
+    if (tk.fora && !await levar(canalFora(tk), `🛟 **${nome}:** ${txt}`, [], tk.uid)) return { status: 502, erro: 'Não chegou no servidor da pessoa. Tente de novo.' };
     await canal.send({ content: `🛟 **${nome}:** ${txt}`, allowedMentions: { parse: [] } });
     anotar(canal.id, tk, { de: 'ia', quem: nome, texto: txt, hora: Date.now() });
     return { ok: true };
