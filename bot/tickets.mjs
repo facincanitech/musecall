@@ -17,7 +17,8 @@ export const ESPERA = 10 * 60 * 1000;
 const LONGE = 90 * 1000; // sem a página pedir a lista por isso: a IA não está vendo
 const PARADA = 3 * 60 * 1000; // página aberta, mas ninguém responde: avisa do mesmo jeito
 const PAGINA = 'https://facincanitech.github.io/musecall/suporte.html';
-const APAGA = 24 * 60 * 60 * 1000; // o canal some 1 dia depois de encerrado
+const APAGA = 24 * 60 * 60 * 1000; // encerrado pela IA: o canal some 1 dia depois (dá tempo de ler)
+const JA = 5 * 1000; // encerrado por gente: some na próxima ronda
 const MAX_ABERTOS = 40;
 const MAX_MSGS = 40;
 
@@ -45,7 +46,8 @@ export const TEXTOS_TICKET = {
     chamou: (call, srv) => `🔊 Suporte chamado pra call **${call}** (${srv}), por até 1 hora. A IA ouve a call pra poder responder, a call é avisada quando ela entrar, e qualquer pessoa na call pode tirar ela de lá.`,
     dono: (uid, motivo) => `🙋 <@${uid}>, precisam de você aqui: ${motivo}`,
     demora: 'ninguém respondeu este ticket ainda.', falta: 'a IA de suporte não está disponível.',
-    fechado: '✅ Ticket encerrado. Este canal some em 24 horas.',
+    fechado: '✅ Ticket encerrado. Este canal some em 24 horas, ou na hora, clicando em **Encerrar ticket**.',
+    fechadoJa: '✅ Ticket encerrado. Este canal some em alguns segundos.',
     naoSeu: 'Só quem abriu o ticket ou a equipe pode fazer isso.',
     erro: 'Não consegui abrir o ticket. Avise a equipe do servidor.',
   },
@@ -72,7 +74,8 @@ export const TEXTOS_TICKET = {
     chamou: (call, srv) => `🔊 Support called to **${call}** (${srv}), for up to 1 hour. The AI listens to the call so it can reply, the call is told when it joins, and anyone in the call can remove it.`,
     dono: (uid, motivo) => `🙋 <@${uid}>, you’re needed here: ${motivo}`,
     demora: 'nobody has replied to this ticket yet.', falta: 'the support AI isn’t available.',
-    fechado: '✅ Ticket closed. This channel goes away in 24 hours.',
+    fechado: '✅ Ticket closed. This channel goes away in 24 hours, or right away if you click **Close ticket**.',
+    fechadoJa: '✅ Ticket closed. This channel goes away in a few seconds.',
     naoSeu: 'Only the person who opened the ticket or the team can do that.',
     erro: 'I couldn’t open the ticket. Please tell the server team.',
   },
@@ -99,7 +102,8 @@ export const TEXTOS_TICKET = {
     chamou: (call, srv) => `🔊 Soporte llamado a **${call}** (${srv}), por hasta 1 hora. La IA escucha la llamada para poder responder, la llamada recibe un aviso cuando entre, y cualquiera en la llamada puede sacarla.`,
     dono: (uid, motivo) => `🙋 <@${uid}>, te necesitan aquí: ${motivo}`,
     demora: 'nadie ha respondido este ticket todavía.', falta: 'la IA de soporte no está disponible.',
-    fechado: '✅ Ticket cerrado. Este canal desaparece en 24 horas.',
+    fechado: '✅ Ticket cerrado. Este canal desaparece en 24 horas, o ya mismo con **Cerrar ticket**.',
+    fechadoJa: '✅ Ticket cerrado. Este canal desaparece en unos segundos.',
     naoSeu: 'Solo quien abrió el ticket o el equipo puede hacer eso.',
     erro: 'No pude abrir el ticket. Avisa al equipo del servidor.',
   },
@@ -305,13 +309,18 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     }
     if (i.customId === 'tk:modal') return abrir(i);
     const x = achar(i.channelId);
-    if (!x) return i.deferUpdate();
+    if (!x) {
+      // Já encerrado, mas o canal ainda está aí: o botão apaga de vez.
+      const velho = i.customId === 'tk:fechar' && Object.values(todos()).find((t, n) => t.fechado && (Object.keys(todos())[n] === i.channelId || t.fora?.canal === i.channelId));
+      if (velho && (i.user.id === velho.uid || i.user.id === i.guild.ownerId)) { velho.apaga = Date.now(); salvarServidores(); }
+      return i.deferUpdate();
+    }
     const { id, tk } = x;
     if (i.customId === 'tk:call') return chamarPraCall(i, tk);
     if (i.customId === 'tk:fechar') {
       if (i.user.id !== tk.uid && i.user.id !== i.guild.ownerId) return privado(i, tTicket(idiomaDe(i.locale)).naoSeu);
       await i.deferUpdate();
-      return fechar(id);
+      return fechar(id, true);
     }
   }
 
@@ -345,22 +354,26 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     log('ticket: dono chamado', id);
     return true;
   }
-  async function fechar(id) {
+  // ja: quem encerrou foi gente, o canal some em segundos.
+  async function fechar(id, ja = false) {
     const tk = aberto(id), canal = client.channels.cache.get(id);
     if (!tk) return;
     tk.fechado = Date.now();
+    tk.apaga = tk.fechado + (ja ? JA : APAGA);
     conversas.delete(id);
     filas.delete(id);
     salvarServidores();
     log('ticket encerrado', id);
-    for (const c of [canal, canalFora(tk)]) await c?.send({ content: tTicket(tk.lang).fechado, allowedMentions: { parse: [] } }).catch(() => {});
+    for (const c of [canal, canalFora(tk)]) await c?.send({ content: tTicket(tk.lang)[ja ? 'fechadoJa' : 'fechado'], allowedMentions: { parse: [] } }).catch(() => {});
     await (tk.fora ? canalFora(tk) : canal)?.permissionOverwrites?.edit(tk.uid, { SendMessages: false }).catch(() => {}); // sem permissão lá: só não é mais levado
   }
 
   // Encerra os abertos de uma vez (painel do dono do MuseCall). Devolve quantos.
   async function fecharTodos() {
     const ids = Object.keys(todos()).filter(aberto);
-    for (const id of ids) await fechar(id);
+    for (const id of ids) await fechar(id, true);
+    for (const t of Object.values(todos())) if (t.apaga > Date.now() + JA || !t.apaga) t.apaga = Date.now(); // e some com os canais que sobraram
+    salvarServidores();
     return ids.length;
   }
 
@@ -424,7 +437,7 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
       // Um dos dois canais foi apagado (ou tiraram o bot de lá): o ticket acaba.
       if (!t.fechado && (!canal || (t.fora && !la))) await fechar(id);
       if (!canal && !la) { delete todos()[id]; conversas.delete(id); salvarServidores(); continue; }
-      if (t.fechado) { if (agora - t.fechado > APAGA) for (const c of [canal, la]) await c?.delete('Ticket encerrado').catch((e) => log('apagar ticket falhou', e.message)); continue; }
+      if (t.fechado) { if (agora > (t.apaga || t.fechado + APAGA)) for (const c of [canal, la]) await c?.delete('Ticket encerrado').catch((e) => log('apagar ticket falhou', e.message)); continue; }
       // Uma vez por espera, e no máximo de hora em hora.
       const jaChamou = t.chamou && (t.chamou >= t.espera || agora - t.chamou < 6 * ESPERA);
       if (t.espera && !jaChamou && agora - t.espera > ESPERA) await chamarDono(id, tTicket(t.lang).demora).catch((e) => log('chamar dono falhou', e.message));

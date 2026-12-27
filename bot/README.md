@@ -432,7 +432,7 @@ o botão. Nos outros servidores, quem gerencia abre pelo `/musecall-suporte` ou 
 aviso de instalação: nasce um canal lá e o par dele no servidor do suporte, e o bot
 leva as mensagens de um pro outro. Cada ticket é um canal só da pessoa e da equipe; a IA lê e responde pela
 mesma página dela. Sem resposta em 10 minutos, o bot marca o dono. Encerrado, o
-canal some em 24 horas. A conversa fica só no Discord. Se a página da IA não
+canal some em segundos (se foi a IA que encerrou, em 24 horas). A conversa fica só no Discord. Se a página da IA não
 está aberta (ou está, e ninguém responde em 3 minutos), ela recebe um e-mail, um por
 espera, sem a conversa nem o link de acesso.
 

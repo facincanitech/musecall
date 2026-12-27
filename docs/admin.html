@@ -191,7 +191,7 @@
     try { await chamar('/painel/suporte', { acao: 'cortar' }); await carregar(); } catch (e) { alert(e.message); }
   });
   $('#tk-fechar').addEventListener('click', async () => {
-    if (!confirm('Encerrar todos os tickets abertos, em todos os servidores? Os canais somem em 24 h.')) return;
+    if (!confirm('Encerrar todos os tickets abertos, em todos os servidores? Os canais somem na hora.')) return;
     try { const r = await chamar('/painel/fechar-tickets', {}); $('#feito').textContent = '· tickets encerrados: ' + r.fechados; } catch (e) { alert(e.message); }
   });
   $('#sup-copiar').addEventListener('click', async () => {
