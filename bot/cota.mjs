@@ -1,5 +1,5 @@
 // Quanto os Muses de cada servidor falaram no mês, em segundos. Só o tempo, nunca o
-// que foi dito. A voz natural (Full pago) tem limite por servidor, somando todos os
+// que foi dito. A voz natural (plano Pro) tem limite por servidor, somando todos os
 // Muses: passou, eles seguem na voz básica até o mês virar.
 // O tempo é estimado pelo tamanho do texto, que é como o serviço de voz cobra
 // (50 mil letras = 1 hora).

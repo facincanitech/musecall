@@ -47,7 +47,7 @@ import { TEXTOS_TICKET, criarTickets } from './tickets.mjs';
 import { TEXTOS_CANAL_PRINCIPAL, criarCanalPrincipal } from './canal-principal.mjs';
 import { criarIdioma } from './idioma-servidor.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
-import { TEXTOS_PLANO, avisoDoPago, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temFull, temVozNatural, textoPlano, tp } from './planos.mjs';
+import { NOMES, PRECOS, TEXTOS_PLANO, avisoDoPago, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -106,12 +106,12 @@ try {
 }
 const salvarServidores = () => armazemServ.salvar(servidores);
 
-// ---------- Plano (Grátis ou Full) ----------
-// Servidor parceiro tem o Full sem pagar (PARCEIROS no .env, ids separados por vírgula).
+// ---------- Plano (Grátis, Plus ou Pro) ----------
+// Servidor parceiro tem o Plus sem pagar (PARCEIROS no .env, ids separados por vírgula).
 const PARCEIROS = lerParceiros(process.env.PARCEIROS);
-log('servidores parceiros (Full):', PARCEIROS.size);
+log('servidores parceiros (Plus):', PARCEIROS.size);
 const planoDo = (gid) => planoDe(servidores[gid], gid, PARCEIROS);
-const full = (gid) => temFull(planoDo(gid));
+const full = (gid) => temComandos(planoDo(gid)); // o que é do Plus pra cima
 const vozNatural = (gid) => temVozNatural(planoDo(gid)) && vozNaturalPronta();
 const fusoDo = (guild) => idioma.fuso(guild);
 
@@ -165,7 +165,7 @@ const TEXTOS = {
     opcaoMuse: 'O nome de um Muse seu, pra trocar só a dele. Vazio: vale pra todos os seus Muses.',
     vozAuto: 'Automática: uma diferente pra cada Muse',
     vozTipo: { natural: 'natural', m: 'masculina', f: 'feminina' },
-    vozPaga: 'As vozes naturais são do **Full pago**: não entram no Grátis nem no teste. Escolha uma das básicas ou deixe na automática.',
+    vozPaga: 'As vozes naturais são do plano **Pro**. Escolha uma das básicas ou deixe na automática.',
     vozTrocada: (voz, muse) => `Pronto: ${muse || 'seu Muse'} agora fala com a voz **${voz}**. Vale a partir da próxima fala; troque quando quiser com /musecall-voz.`,
     vozVoltouAuto: (muse) => `Pronto: ${muse || 'seu Muse'} volta pra voz automática (uma diferente pra cada Muse da call).`,
     vozTeste: (muse) => `${muse} vai falar assim.`,
@@ -217,7 +217,7 @@ const TEXTOS = {
     opcaoMuse: 'The name of one of your Muses, to change only theirs. Empty: applies to all your Muses.',
     vozAuto: 'Automatic: a different one for each Muse',
     vozTipo: { natural: 'natural', m: 'male', f: 'female' },
-    vozPaga: 'Natural voices are part of **paid Full**: they aren’t in Free or in the trial. Pick a basic one or leave it on automatic.',
+    vozPaga: 'Natural voices are part of the **Pro** plan. Pick a basic one or leave it on automatic.',
     vozTrocada: (voz, muse) => `Done: ${muse || 'your Muse'} now speaks with the **${voz}** voice. It applies from the next line; change it anytime with /musecall-voz.`,
     vozVoltouAuto: (muse) => `Done: ${muse || 'your Muse'} is back to the automatic voice (a different one for each Muse in the call).`,
     vozTeste: (muse) => `${muse} will sound like this.`,
@@ -269,7 +269,7 @@ const TEXTOS = {
     opcaoMuse: 'El nombre de uno de tus Muses, para cambiar solo la suya. Vacío: vale para todos tus Muses.',
     vozAuto: 'Automática: una distinta para cada Muse',
     vozTipo: { natural: 'natural', m: 'masculina', f: 'femenina' },
-    vozPaga: 'Las voces naturales son del **Full pagado**: no entran en el Gratis ni en la prueba. Elige una de las básicas o déjala en automática.',
+    vozPaga: 'Las voces naturales son del plan **Pro**. Elige una de las básicas o déjala en automática.',
     vozTrocada: (voz, muse) => `Listo: ${muse || 'tu Muse'} ahora habla con la voz **${voz}**. Vale desde la próxima línea; cámbiala cuando quieras con /musecall-voz.`,
     vozVoltouAuto: (muse) => `Listo: ${muse || 'tu Muse'} vuelve a la voz automática (una distinta para cada Muse de la llamada).`,
     vozTeste: (muse) => `${muse} va a hablar así.`,
@@ -1110,7 +1110,7 @@ function trocarVoz(guild, uid, voz, { nome, dono } = {}) {
 }
 
 // Lista do /musecall-voz (o Discord mostra até 25): a automática, as básicas e, no
-// Full pago, as naturais; digitando, filtra pelo nome ou pelo jeito.
+// Pro, as naturais; digitando, filtra pelo nome ou pelo jeito.
 function listaDeVozes(i, busca = normNome(i.options.getFocused() || '')) {
   const lang = [...pontes.values()].find((e) => e.voz.guild.id === i.guild?.id)?.lang || (i.guild ? idiomaDoServidor(i.guild) : idiomaDe(i.locale));
   const t = tx(idiomaDe(i.locale));
@@ -1399,22 +1399,26 @@ function respostaPlano(guild, lang) {
   const bt = (id, nome) => new ButtonBuilder().setCustomId(id).setLabel(nome).setStyle(ButtonStyle.Success);
   const bts = [];
   if (pl.tipo === 'gratis' && !pl.testeUsado) bts.push(bt('mp:teste', t.btTeste));
-  if (vende && pl.tipo !== 'parceiro') bts.push(bt('mp:assinar', pl.tipo === 'pago' ? t.btRenovar : t.btAssinar));
-  const uso = pl.tipo === 'pago' ? '\n' + t.usoVoz(Math.round(usoDoMes(servidores[guild.id]).natural / 60), HORAS_NATURAL) : '';
+  for (const n of ['plus', 'pro']) {
+    if (!vende[n] || (n === 'plus' && ['parceiro', 'pro'].includes(pl.tipo))) continue;
+    bts.push(bt('mp:assinar:' + n, (pl.tipo === n ? t.btRenovar : t.btAssinar)(NOMES[n], PRECOS[n])));
+  }
+  const uso = pl.tipo === 'pro' ? '\n' + t.usoVoz(Math.round(usoDoMes(servidores[guild.id]).natural / 60), HORAS_NATURAL) : '';
   return { content: textoPlano(pl, lang, fusoDo(guild), Date.now(), vende) + uso, components: bts.length ? [new ActionRowBuilder().addComponents(bts)] : [] };
 }
 
-// Só vende com a credencial de verdade e com a voz natural pronta pra entregar.
-const vendendo = () => !!pagamento?.real() && vozNaturalPronta();
+// Só vende com a credencial de verdade, e o Pro só com a voz natural pronta pra entregar.
+const vendendo = () => { const real = !!pagamento?.real(); return { plus: real, pro: real && vozNaturalPronta() }; };
 
 // Botão "Assinar": cria o link do Mercado Pago deste servidor.
 async function aoBotaoAssinar(i) {
   const t = tp(idiomaDe(i.locale));
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  if (!vendendo() || planoDo(i.guild.id).tipo === 'parceiro') return i.editReply({ content: t.assinar });
+  const nivel = i.customId.split(':')[2];
+  if (!vendendo()[nivel] || (nivel === 'plus' && planoDo(i.guild.id).tipo === 'parceiro')) return i.editReply({ content: t.assinar });
   try {
-    const url = await pagamento.criarLink(i.guild.id);
-    return await i.editReply({ content: t.linkPronto, components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t.btPagar).setURL(url))] });
+    const url = await pagamento.criarLink(i.guild.id, nivel);
+    return await i.editReply({ content: t.linkPronto(NOMES[nivel]), components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t.btPagar).setURL(url))] });
   } catch (e) {
     log('link de pagamento falhou', e.message);
     return i.editReply({ content: t.linkErro });
@@ -1439,16 +1443,16 @@ async function aoBotaoPlano(i) {
   const s = (servidores[i.guild.id] ||= {});
   if (planoDo(i.guild.id).tipo !== 'gratis' || !comecarTeste(s)) return i.update(respostaPlano(i.guild, lang));
   salvarServidores();
-  log('teste do Full começou | servidor', i.guild.id);
+  log('teste do Plus começou | servidor', i.guild.id);
   return i.update({ content: t.testeComecou(dataDoPlano(lang, fusoDo(i.guild), s.plano.teste.fim)), components: [] });
 }
 
-// Servidor novo já entra com os 7 dias do Full valendo (uma vez por servidor, e
+// Servidor novo já entra com os 7 dias do Plus valendo (uma vez por servidor, e
 // parceiro não precisa). Avisa o dono do prazo e do que pede assinatura depois.
 function testeDeEntrada(guild, canal) {
   if (planoDo(guild.id).tipo !== 'gratis' || !comecarTeste(servidores[guild.id] ||= {})) return;
   salvarServidores();
-  log('teste do Full começou na entrada | servidor', guild.id);
+  log('teste do Plus começou na entrada | servidor', guild.id);
   const lang = idiomaDoServidor(guild);
   const fim = dataDoPlano(lang, fusoDo(guild), servidores[guild.id].plano.teste.fim);
   canal?.send({ content: `<@${guild.ownerId}> ${tp(lang).testeEntrada(fim)}`, allowedMentions: { users: [guild.ownerId] } })
@@ -1458,12 +1462,11 @@ function testeDeEntrada(guild, canal) {
 // Avisa o dono no #muse-comandos: falta 1 dia pro teste acabar, e quando acaba.
 async function avisarPlanos() {
   for (const guild of client.guilds.cache.values()) {
-    if (PARCEIROS.has(guild.id)) continue;
-    const s = servidores[guild.id], aviso = avisoDoPago(s);
+    const s = servidores[guild.id], aviso = avisoDoPago(s, PARCEIROS.has(guild.id));
     if (!aviso) continue;
     salvarServidores();
-    log('aviso do Full pago |', aviso, '| servidor', guild.id);
-    avisarDono(guild.id, (t, data) => (aviso === 'acabou' ? t.pagoAcabou : t.pagoTresDias(data(s.plano.pago.ate))));
+    log('aviso do plano pago |', aviso.nivel, aviso.qual, '| servidor', guild.id);
+    avisarDono(guild.id, (t, data) => (aviso.qual === 'acabou' ? t.pagoAcabou(NOMES[aviso.nivel], full(guild.id)) : t.pagoTresDias(NOMES[aviso.nivel], data(s.plano[aviso.nivel].ate))));
   }
   for (const guild of client.guilds.cache.values()) {
     const s = servidores[guild.id];
@@ -1473,7 +1476,7 @@ async function avisarPlanos() {
     salvarServidores();
     const lang = idiomaDoServidor(guild);
     const t = tp(lang);
-    const texto = aviso === 'umDia' ? t.avisoUmDia(dataDoPlano(lang, fusoDo(guild), s.plano.teste.fim)) : t.avisoAcabou + ' ' + t.assinar;
+    const texto = aviso === 'umDia' ? t.avisoUmDia(dataDoPlano(lang, fusoDo(guild), s.plano.teste.fim)) : t.avisoAcabou + ' ' + (vendendo().plus ? t.assinarJa : t.assinar);
     const canal = s.canais?.comandos && guild.channels.cache.get(s.canais.comandos);
     log('aviso do teste |', aviso, '| servidor', guild.id, canal ? '' : '(sem #muse-comandos)');
     canal?.send({ content: `<@${guild.ownerId}> ${texto}`, allowedMentions: { users: [guild.ownerId] } }).catch((e) => log('aviso do teste falhou', e.message));
@@ -1549,7 +1552,7 @@ setInterval(() => { suporte.varrer(); if (client.isReady()) tickets.varrer().cat
 const pagamento = criarPagamento({
   token: process.env.MERCADOPAGO_ACCESS_TOKEN, urlBot: (process.env.RENDER_EXTERNAL_URL || 'https://musecall-bot.onrender.com').replace(/\/+$/, ''),
   servidores, salvarServidores, temServidor: (gid) => client.guilds.cache.has(gid), log,
-  aoMudar: (gid, oQue, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(data(ate)) : t.pagoDevolvido)),
+  aoMudar: (gid, oQue, nivel, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(NOMES[nivel], data(ate)) : t.pagoDevolvido(NOMES[nivel]))),
 });
 const painel = criarPainel({ suporte, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
@@ -1559,7 +1562,7 @@ const cmds = criarComandos({ vozNatural,
   client, log, servidores, salvarServidores, salvarCanais: salvar, pontes, falar, nomeWebhook, imagemMuse, trocarVoz, guardiao,
   fusoServ: fusoDo,
   viuPrincipal: (est) => canalPrincipal.guardarCasa(est.voz.guild, est.cfg),
-  full, textoPlano: (guild, lang) => textoPlano(planoDo(guild.id), lang, fusoDo(guild)),
+  full, textoPlano: (guild, lang) => textoPlano(planoDo(guild.id), lang, fusoDo(guild), Date.now(), vendendo()),
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
 
@@ -1708,7 +1711,7 @@ async function aoBotaoConfig(i) {
 client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton() && i.customId.startsWith('mc:')) return cmds.aoBotao(i).catch((e) => log('botão falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
-  if (i.isButton() && i.customId === 'mp:assinar') return aoBotaoAssinar(i).catch((e) => log('botão de assinar falhou', e.message));
+  if (i.isButton() && i.customId.startsWith('mp:assinar:')) return aoBotaoAssinar(i).catch((e) => log('botão de assinar falhou', e.message));
   if (i.isButton() && i.customId === 'mp:teste') return aoBotaoPlano(i).catch((e) => log('botão do plano falhou', e.message));
   if ((i.isButton() || i.isModalSubmit()) && i.customId.startsWith('tk:')) return tickets.aoInteragir(i).catch((e) => log('ticket falhou', e.message));
   if ((i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()) && i.customId.startsWith('pr:')) return canalPrincipal.aoInteragir(i);

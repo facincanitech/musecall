@@ -425,7 +425,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     return { confirmar: { acao: total ? t.acaoTotal : t.acaoParcial, sempre: true, fazer: () => { mudarAutonomia(guild.id, r.valor); return (total ? t.totalOk : t.parcialOk) + t.nivelIa[r.valor]; } } };
   };
 
-  // /plano: o plano do servidor (Grátis ou Full) e o que dá pra fazer. Livre.
+  // /plano: o plano do servidor (Grátis, Plus ou Pro) e o que dá pra fazer. Livre.
   FAZ.plano = async ({ guild, lang }) => ({ ok: true, texto: textoPlano(guild, lang) });
 
   FAZ.postar = async (ctx) => {
@@ -1077,7 +1077,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
 
   // Call acabou de verdade (não é o bot reiniciando): posta a ata, se estiver ligada.
   async function fimDaCall(est) {
-    if (!est.cfg.ata || !redator || !full(est.voz.guild.id)) return; // a ata é do plano Full
+    if (!est.cfg.ata || !redator || !full(est.voz.guild.id)) return; // a ata é do plano Plus
     const { texto, linhas } = transcricao(est);
     const pessoas = new Set((est.conversa || []).map((f) => f.quem));
     if (linhas < 6) return;
@@ -1231,7 +1231,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       return resp(false, porQue());
     }
     if (!LIVRES.has(c.nome) && como !== 'ok') return recusar(porQue());
-    // A IA moderadora (tudo fora os livres) é do plano Full.
+    // A IA moderadora (tudo fora os livres) é do plano Plus.
     if (!LIVRES.has(c.nome) && !full(guild.id)) return recusar(a.soFull);
     const ctx = {
       est, a, guild, dono, rotulo, cmd, de, nome: c.nome, args: c.args, lang: est.lang,

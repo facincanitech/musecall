@@ -40,7 +40,7 @@ export function criarGuardiao({
   const pausas = new Map(); // call -> até quando o Guardião não entra nela
 
   const cfgDe = (gid) => ({ ...configPadrao(), ...(servidores[gid]?.guardiao || {}) });
-  // O Guardião é do plano Full: fora dele, a config fica guardada, mas ele não age.
+  // O Guardião é do plano Plus: fora dele, a config fica guardada, mas ele não age.
   const ligadoEm = (gid) => { const g = cfgDe(gid); return g.ligado && !falta(g).length && full(gid); };
   function guardar(gid, mud) {
     const s = (servidores[gid] ||= {});
@@ -312,7 +312,7 @@ export function criarGuardiao({
       if (dele && est && comMuseCall(est.voz)) { await sair('guardião: o MuseCall está nesta call'); continue; }
       // Guardião desligado, em manual ou sem cota: sai das calls onde entrou sozinho.
       if (!g.ligado || falta(g).length || g.modo === 'manual' || semCota() || !full(guild.id)) {
-        if (vigiando) await sair('guardião: ' + (semCota() ? 'sem cota de transcrição' : !full(guild.id) ? 'fora do plano Full' : 'desligado'));
+        if (vigiando) await sair('guardião: ' + (semCota() ? 'sem cota de transcrição' : !full(guild.id) ? 'fora do plano Plus' : 'desligado'));
         continue;
       }
       const r = rondas.get(guild.id) || { ultima: 0, visitadas: new Map() };

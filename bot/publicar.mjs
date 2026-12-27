@@ -40,7 +40,7 @@ function variaveis() {
   for (const k of CHAVES_OUVIDO) if (env(k)) v[k] = env(k);
   // Voz de cada Muse (Fish Audio, modelo grátis): sem ela, todos falam na voz do Edge.
   if (env('FISH_API_KEY')) v.FISH_API_KEY = env('FISH_API_KEY');
-  // Servidores parceiros (Full sem pagar), o servidor do suporte (/musecall-ticket)
+  // Servidores parceiros (Plus sem pagar), o servidor do suporte (/musecall-ticket)
   // e a senha do painel do site (docs/admin.html).
   for (const k of ['PARCEIROS', 'SUPORTE_SERVIDOR', 'PAINEL_SENHA', 'RESEND_API_KEY', 'SUPORTE_EMAIL', 'GUARDIAO_TOKEN', 'MERCADOPAGO_ACCESS_TOKEN', 'FISH_MODELO']) if (env(k)) v[k] = env(k);
   console.log('Variáveis:', Object.keys(v).join(', '));

@@ -41,7 +41,7 @@
   .selo{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.8rem;font-weight:800;margin-left:8px;vertical-align:2px}
   .selo.gratis{background:rgba(167,170,208,.15);color:var(--muted)}
   .selo.teste{background:rgba(255,176,46,.15);color:var(--amber)}
-  .selo.pago,.selo.parceiro{background:rgba(87,242,135,.14);color:var(--mint)}
+  .selo.plus,.selo.pro,.selo.parceiro{background:rgba(87,242,135,.14);color:var(--mint)}
   .acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.82rem;color:var(--faint)}
   textarea{width:100%;min-height:150px;margin:12px 0 8px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;color:var(--ink);padding:10px 12px;font:inherit;font-size:.92rem}
@@ -98,7 +98,7 @@
   const $ = (s) => document.querySelector(s);
   let senha = localStorage.getItem(GUARDA) || sessionStorage.getItem(GUARDA) || '';
 
-  const NOME_PLANO = { gratis: 'Grátis', teste: 'Full em teste', pago: 'Full', parceiro: 'Full · parceiro' };
+  const NOME_PLANO = { gratis: 'Grátis', teste: 'Plus em teste', plus: 'Plus', pro: 'Pro', parceiro: 'Plus · parceiro' };
   const data = (h) => new Date(h).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -137,7 +137,7 @@
 
   function mostrar(lista) {
     const full = lista.filter((s) => s.plano !== 'gratis').length;
-    $('#resumo').textContent = `${lista.length} servidor${lista.length === 1 ? '' : 'es'} com o bot · ${full} no Full`;
+    $('#resumo').textContent = `${lista.length} servidor${lista.length === 1 ? '' : 'es'} com o bot · ${full} no Plus ou Pro`;
     $('#lista').innerHTML = lista.map((s) => `
       <article class="serv" data-id="${esc(s.id)}">
         <div class="icone">${s.icone ? `<img src="${esc(s.icone)}" alt="" />` : esc(s.nome.slice(0, 1).toUpperCase())}</div>
@@ -156,7 +156,7 @@
           </div>
           <div class="acoes">
             <button data-acao="teste">Liberar teste de 7 dias</button>
-            <button class="leve" data-acao="full">Full +</button><input type="number" min="1" max="3660" value="30" aria-label="dias" /><span class="resumo">dias</span>
+            <button class="leve" data-acao="plus">Plus +</button><button class="leve" data-acao="pro">Pro +</button><input type="number" min="1" max="3660" value="30" aria-label="dias" /><span class="resumo">dias</span>
             <button class="leve" data-acao="parceiro" ${s.plano === 'parceiro' ? 'disabled' : ''}>Parceiro</button>
             <button class="perigo" data-acao="gratis" ${s.plano === 'gratis' || s.parceiroEnv ? 'disabled' : ''} ${s.parceiroEnv ? 'title="Parceiro pelo .env (PARCEIROS)"' : ''}>Voltar pro Grátis</button>
           </div>
@@ -202,7 +202,7 @@
     const nome = card.querySelector('.nome').firstChild.textContent;
     const acao = b.dataset.acao;
     const dias = Number(card.querySelector('input[type=number]').value);
-    const pergunta = { teste: `Liberar 7 dias de teste do Full pro ${nome}?`, full: `Dar mais ${dias} dias de Full pro ${nome}?`, parceiro: `Marcar ${nome} como parceiro (Full sem prazo)?`, gratis: `Voltar ${nome} pro Grátis agora?` }[acao];
+    const pergunta = { teste: `Liberar 7 dias de teste do Plus pro ${nome}?`, plus: `Dar mais ${dias} dias de Plus pro ${nome}?`, pro: `Dar mais ${dias} dias de Pro pro ${nome}?`, parceiro: `Marcar ${nome} como parceiro (Plus sem prazo)?`, gratis: `Voltar ${nome} pro Grátis agora?` }[acao];
     if (!confirm(pergunta)) return;
     b.disabled = true;
     try {

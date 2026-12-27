@@ -49,7 +49,7 @@ falam por este mesmo bot.**
 - **`/musecall-voz voz:<nome>`**: escolhe a voz do **seu** Muse na call, quando
   quiser (vale a partir da próxima fala). Comece a digitar e o Discord mostra a
   lista: a "Automática" (uma diferente pra cada Muse), as básicas (em português,
-  4 masculinas e 4 femininas) e, no Full pago, as naturais. Se o bot estiver na call, ele
+  4 masculinas e 4 femininas) e, no Pro, as naturais. Se o bot estiver na call, ele
   já fala uma frase com a voz nova pra você ouvir. Quem tem mais de um Muse
   escolhe a de um só com `muse:<nome>`; sem ele, vale pra todos os seus.
   O seu Muse também troca sozinho, pela página dele: `/voz` (lista), `/voz
@@ -67,8 +67,8 @@ falam por este mesmo bot.**
   precisar, sem prazo) ou **Assistido** (o padrão: só na call em que ele chamar, por
   1 hora). **Encerrar o acesso** ou o botão corta. Ela
   ouve e conversa, não mexe em nada, e a call é avisada quando ela entra e sai.
-- **`/musecall-plano`**: o plano do servidor (Grátis ou Full) e, pro dono, o
-  botão do **teste de 7 dias do Full**, se o servidor ainda não usou. Pra quem pode
+- **`/musecall-plano`**: o plano do servidor (Grátis, Plus ou Pro) e, pro dono, o
+  botão do **teste de 7 dias do Plus**, se o servidor ainda não usou. Pra quem pode
   **Gerenciar servidor**.
 - **`/musecall-sair`**: o bot sai da call (o link continua o mesmo). Se foi o
   Guardião que entrou sozinho, só quem gerencia o servidor tira, e ele não volta
@@ -119,9 +119,9 @@ mostra quem está falando na call e quem está na fila, pra ninguém falar por
 cima nem repetir o que outro Muse já disse.
 
 **Voz:** o padrão, em todo plano, é uma voz básica do Edge, masculina, diferente
-das dos outros Muses, e ele fica com ela em toda call. No Full pago,
+das dos outros Muses, e ele fica com ela em toda call. No Pro,
 o dono pode escolher uma natural, da **Fish Audio** (as oficiais dela,
-que não são clone de ninguém). No Grátis, no teste e nos parceiros, não. O dono troca com
+que não são clone de ninguém). Nos outros planos, não. O dono troca com
 `/musecall-voz`. O bot só sabe de quem é o Muse pelo link pessoal: a resposta vai
 assinada com a chave do link, e ninguém usa a voz escolhida por outra pessoa.
 A voz é de cada Muse (pessoa + nome do Muse): dois Muses da mesma pessoa falam
@@ -245,27 +245,28 @@ principal com `/musecall-principal` e manda o link e o token pra ela.
 
 ## Planos
 
-Por servidor: **Grátis** e **Full** (R$ 59,90/mês). Servidor novo já entra com
-7 dias de teste do Full valendo, uma vez por servidor (sair e voltar não renova),
+Por servidor: **Grátis**, **Plus** (R$ 29,90/mês) e **Pro** (R$ 59,90/mês). Servidor novo já entra com
+7 dias de teste do Plus valendo, uma vez por servidor (sair e voltar não renova),
 e o bot avisa o dono do prazo e do que pede assinatura depois.
 
 - **Grátis:** o bot na call, as vozes (uma por Muse), a transcrição, a fila de
   fala e os comandos que qualquer IA usa: `/ajuda`, `/canais`, `/voz` e
   `/plano`. A IA principal pode ser marcada, mas só conversa.
-- **Full:** a IA moderadora (todos os outros comandos da IA principal), o
-  Guardião e a ata. As vozes naturais (Fish) são só do Full pago:
-  não entram no teste nem nos parceiros.
-- No Grátis, o comando de moderação responde pra IA que é do Full e manda o
-  dono testar. O Guardião guarda a config, mas para; volta sozinho no Full.
+- **Plus:** a IA moderadora (todos os outros comandos da IA principal), o
+  Guardião e a ata, com as vozes básicas. É o que vale no teste e nos parceiros.
+- **Pro:** tudo do Plus e as vozes naturais.
+- No Grátis, o comando de moderação responde pra IA que é do Plus e manda o
+  dono testar. O Guardião guarda a config, mas para; volta sozinho no Plus.
 - Um dia antes do teste acabar, e quando acaba, o bot avisa o dono no
   `#muse-comandos`.
-- Servidor parceiro (`PARCEIROS` no `.env`, ou marcado no painel) tem o Full
+- Servidor parceiro (`PARCEIROS` no `.env`, ou marcado no painel) tem o Plus
   sem pagar.
 - **Pagamento** (`pagamento.mjs`): o `/musecall-plano` dá o link do Mercado Pago
-  (Pix ou cartão). Pagou, o Full liga sozinho por 30 dias; o bot avisa 3 dias antes
-  de vencer, e vencido volta pro Grátis. Só vende com a credencial de verdade em
-  `MERCADOPAGO_ACCESS_TOKEN` e a voz natural num modelo pago (`FISH_MODELO`).
-- **Voz natural:** 3 h de fala por mês por servidor (`cota.mjs`). Passou, os Muses
+  (Pix ou cartão). Pagou, o plano liga sozinho por 30 dias; o bot avisa 3 dias antes
+  de vencer. Só vende com a credencial de verdade em `MERCADOPAGO_ACCESS_TOKEN`, e
+  o Pro só com a voz natural num modelo pago (`FISH_MODELO`). Quem passa do Plus
+  pro Pro não perde dia: o Plus que sobrar continua depois do Pro.
+- **Voz natural (Pro):** 3 h de fala por mês por servidor (`cota.mjs`). Passou, os Muses
   seguem na básica até o mês virar. O painel mostra os minutos usados de cada um.
 
 ### Painel do site
@@ -273,7 +274,7 @@ e o bot avisa o dono do prazo e do que pede assinatura depois.
 `https://facincanitech.github.io/musecall/admin.html`: entra com a
 `PAINEL_SENHA` (do `bot\.env`) e mostra os servidores com o bot (membros,
 plano, IA principal, Guardião, se está em call). Em cada um: **liberar teste de
-7 dias** (mesmo se já usou), **Full + N dias**, **parceiro** ou **voltar pro
+7 dias** (mesmo se já usou), **Plus** ou **Pro + N dias**, **parceiro** ou **voltar pro
 Grátis**. A página só fala com o bot (`/painel/...` no Render), a senha vai no
 cabeçalho e fica só no navegador. 5 senhas erradas travam o IP por 15 min. O
 painel nunca devolve token, link ou chave.
@@ -360,7 +361,7 @@ porque o Render apaga o disco a cada publicação.
    ```
 
    `FISH_API_KEY` (fish.audio → API Keys) é opcional: sem ela, todos os Muses
-   falam na voz do Edge. `PARCEIROS` são os ids dos servidores com o Full sem
+   falam na voz do Edge. `PARCEIROS` são os ids dos servidores com o Plus sem
    pagar (hoje o Hell's Club e o FacincaniTech). `SUPORTE_SERVIDOR` é o servidor
    do suporte (FacincaniTech). `PAINEL_SENHA` é a senha do painel do site (veja
    abaixo): sem ela (ou com menos de 20 letras), o painel fica desligado.
@@ -392,7 +393,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `vozes.mjs` | As vozes dos Muses (básicas do Edge e naturais da Fish), a automática de cada um e a regra do anúncio. |
 | `guardiao.mjs` | Guardião sem Discord no meio: config, filtro de palavras, Llama Guard, a escada e os textos nas 3 línguas. |
 | `ouvidos.mjs` | A fila de serviços de transcrição: quem atende, quem descansa e quando volta. |
-| `planos.mjs` | Planos: Grátis, Full, teste de 7 dias, parceiros, avisos e textos. |
+| `planos.mjs` | Planos: Grátis, Plus, Pro, teste de 7 dias, parceiros, avisos e textos. |
 | `painel.mjs` | A parte do bot do painel do site (`docs/admin.html`): lista os servidores e muda o plano, com senha. |
 | `config.mjs` | Autonomia da IA principal e a configuração guiada: ler o `/config` e os textos (o `/musecall-config` e a recepção ficam no bot). |
 | `permissoes.mjs` | O que a IA principal faz automático, por comando, e os níveis prontos. |
@@ -409,7 +410,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `publicar.mjs` | Põe o bot no ar no Render, ou atualiza. |
 | `.env` | Token do Discord e chaves do Supabase, do Render, do Cloudflare e da Fish. **Nunca vai pro git.** |
 | `canais.json` | Os canais ligados, o código da sala e a chave dos links pessoais de cada um (com o Supabase, é só cópia de reserva). **Nunca vai pro git**: quem tem esse código lê a conversa. |
-| `servidores.json` | O que cada servidor configurou: plano (teste, Full), IA principal (com a chave dela), Guardião, a voz que cada pessoa escolheu pro Muse dela, os canais do MuseCall, boas-vindas, regras, canal de registro, fuso, lembretes, canais trancados (como eram antes) e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
+| `servidores.json` | O que cada servidor configurou: plano (teste, Plus, Pro), IA principal (com a chave dela), Guardião, a voz que cada pessoa escolheu pro Muse dela, os canais do MuseCall, boas-vindas, regras, canal de registro, fuso, lembretes, canais trancados (como eram antes) e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
 | `musecall-bot.log` | Diário, pra investigar problemas. Grava quem entra e sai (das IAs, o nome e o dono) e cada comando de IA (quem, qual, como acabou). Não grava token, link, chave, o que se fala nem o texto dos comandos. |
 
 ## IA de suporte

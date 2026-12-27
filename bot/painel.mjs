@@ -1,11 +1,11 @@
 // Painel do dono do MuseCall: a página docs/admin.html fala com o bot por aqui.
-// Mostra os servidores onde o bot está e libera o Full: teste de 7 dias (mesmo se
-// o servidor já usou), Full por N dias, parceiro ou voltar pro Grátis.
+// Mostra os servidores onde o bot está e libera planos: teste do Plus (mesmo se
+// o servidor já usou), Plus ou Pro por N dias, parceiro ou voltar pro Grátis.
 // Entra com a senha do painel (PAINEL_SENHA no .env e no Render), que vai no
 // cabeçalho Authorization (nunca na URL). 5 senhas erradas: o IP espera 15 min.
 // Nada de segredo sai daqui: só ids, nomes, contagens e o plano.
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { TESTE, UM_DIA } from './planos.mjs';
+import { TESTE, somarDias } from './planos.mjs';
 import { usoDoMes } from './cota.mjs';
 
 const ORIGENS = new Set(['https://facincanitech.github.io']);
@@ -61,7 +61,7 @@ export function criarPainel({ suporte = null, senha, client, servidores, salvarS
     }).sort((a, b) => b.membros - a.membros);
   }
 
-  // acao: 'teste' (7 dias a partir de agora), 'full' (+dias), 'parceiro', 'gratis'.
+  // acao: 'teste' (7 dias a partir de agora), 'plus' ou 'pro' (+dias), 'parceiro', 'gratis'.
   function liberar(gid, acao, dias) {
     if (!client.guilds.cache.has(gid)) return { erro: 'Servidor não encontrado (o bot não está nele).' };
     const s = (servidores[gid] ||= {});
@@ -70,22 +70,23 @@ export function criarPainel({ suporte = null, senha, client, servidores, salvarS
     if (acao === 'teste') {
       p.teste = { inicio: agora, fim: agora + TESTE, via: 'painel' };
       p.avisos = {};
-    } else if (acao === 'full') {
+    } else if (acao === 'plus' || acao === 'pro') {
       const d = Math.round(Number(dias));
       if (!(d >= 1 && d <= 3660)) return { erro: 'Dias: de 1 a 3660.' };
-      p.pago = { ate: Math.max(agora, p.pago?.ate || 0) + d * UM_DIA, via: 'painel' };
+      somarDias(p, acao, d, 'painel', agora);
     } else if (acao === 'parceiro') {
       p.parceiro = true;
     } else if (acao === 'gratis') {
       if (parceirosEnv.has(gid)) return { erro: 'Esse é parceiro pelo PARCEIROS do .env: tire de lá.' };
-      delete p.pago;
+      delete p.plus;
+      delete p.pro;
       delete p.parceiro;
       if (p.teste && p.teste.fim > agora) p.teste.fim = agora;
     } else {
       return { erro: 'Ação desconhecida.' };
     }
     salvarServidores();
-    log('painel:', acao, acao === 'full' ? '+' + Math.round(Number(dias)) + ' dias' : '', '| servidor', gid);
+    log('painel:', acao, ['plus', 'pro'].includes(acao) ? '+' + Math.round(Number(dias)) + ' dias' : '', '| servidor', gid);
     return { ok: true, plano: planoDo(gid) };
   }
 
