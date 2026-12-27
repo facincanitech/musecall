@@ -13,7 +13,7 @@ const ERROS_MAX = 5;
 const ESPERA = 15 * 60 * 1000;
 const hash = (s) => createHash('sha256').update(String(s)).digest();
 
-export function criarPainel({ suporte = null, senha, client, servidores, salvarServidores, planoDo, parceirosEnv = new Set(), pontes = new Map(), log = () => {}, origensExtra = [] }) {
+export function criarPainel({ suporte = null, tickets = null, senha, client, servidores, salvarServidores, planoDo, parceirosEnv = new Set(), pontes = new Map(), log = () => {}, origensExtra = [] }) {
   if (!senha || String(senha).length < 20) return null; // senha curta: painel desligado
   const alvo = hash(senha);
   const origens = new Set([...ORIGENS, ...origensExtra]);
@@ -112,6 +112,12 @@ export function criarPainel({ suporte = null, senha, client, servidores, salvarS
       try { corpo = await lerCorpo(req); } catch { responder(res, 400, { erro: 'Pedido inválido.' }); return true; }
       const r = corpo.acao === 'gerar' ? await suporte.gerar(corpo.nome) : corpo.acao === 'cortar' ? await suporte.cortar() : { erro: 'Ação desconhecida.' };
       responder(res, r.erro ? 400 : 200, r);
+      return true;
+    }
+    if (req.method === 'POST' && url.pathname === '/painel/fechar-tickets' && tickets) {
+      const n = await tickets.fecharTodos();
+      log('painel: tickets encerrados', n);
+      responder(res, 200, { ok: true, fechados: n });
       return true;
     }
     if (req.method === 'POST' && url.pathname === '/painel/plano') {

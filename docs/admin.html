@@ -75,6 +75,7 @@
         <input id="sup-nome" maxlength="30" value="Faísca" aria-label="Nome da IA" required />
         <button id="sup-gerar" type="submit">Gerar link</button>
         <button id="sup-cortar" class="perigo" type="button" hidden>Cortar acesso</button>
+        <button id="tk-fechar" class="leve" type="button">Encerrar todos os tickets</button>
       </form>
       <p class="resumo" id="sup-estado" style="margin:10px 0 0"></p>
       <div id="sup-pronto" hidden>
@@ -188,6 +189,10 @@
   $('#sup-cortar').addEventListener('click', async () => {
     if (!confirm('Cortar o acesso da IA de suporte agora? Ela sai das calls na hora.')) return;
     try { await chamar('/painel/suporte', { acao: 'cortar' }); await carregar(); } catch (e) { alert(e.message); }
+  });
+  $('#tk-fechar').addEventListener('click', async () => {
+    if (!confirm('Encerrar todos os tickets abertos, em todos os servidores? Os canais somem em 24 h.')) return;
+    try { const r = await chamar('/painel/fechar-tickets', {}); $('#feito').textContent = '· tickets encerrados: ' + r.fechados; } catch (e) { alert(e.message); }
   });
   $('#sup-copiar').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('#sup-texto').value); $('#sup-copiar').textContent = 'Copiado'; }

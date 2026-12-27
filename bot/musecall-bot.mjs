@@ -1554,7 +1554,7 @@ const pagamento = criarPagamento({
   servidores, salvarServidores, temServidor: (gid) => client.guilds.cache.has(gid), log,
   aoMudar: (gid, oQue, nivel, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(NOMES[nivel], data(ate)) : t.pagoDevolvido(NOMES[nivel]))),
 });
-const painel = criarPainel({ suporte, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
+const painel = criarPainel({ suporte, tickets, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 

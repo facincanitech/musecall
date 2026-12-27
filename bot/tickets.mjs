@@ -357,6 +357,13 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     await (tk.fora ? canalFora(tk) : canal)?.permissionOverwrites?.edit(tk.uid, { SendMessages: false }).catch(() => {}); // sem permissão lá: só não é mais levado
   }
 
+  // Encerra os abertos de uma vez (painel do dono do MuseCall). Devolve quantos.
+  async function fecharTodos() {
+    const ids = Object.keys(todos()).filter(aberto);
+    for (const id of ids) await fechar(id);
+    return ids.length;
+  }
+
   // ---------- A página da IA ----------
 
   async function lista() {
@@ -425,5 +432,5 @@ export function criarTickets({ client, servidores, salvarServidores, servidorDoS
     await avisarPorEmail(agora);
   }
 
-  return { traduzir, postar, criarCanal, botaoAbrir: (lang) => botaoAbrir(tTicket(lang)), aoInteragir, aoMensagem, lista, agir, varrer };
+  return { traduzir, postar, criarCanal, botaoAbrir: (lang) => botaoAbrir(tTicket(lang)), aoInteragir, aoMensagem, lista, agir, varrer, fecharTodos };
 }
