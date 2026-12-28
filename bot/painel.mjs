@@ -13,7 +13,7 @@ const ERROS_MAX = 5;
 const ESPERA = 15 * 60 * 1000;
 const hash = (s) => createHash('sha256').update(String(s)).digest();
 
-export function criarPainel({ suporte = null, tickets = null, senha, client, servidores, salvarServidores, planoDo, parceirosEnv = new Set(), pontes = new Map(), log = () => {}, origensExtra = [] }) {
+export function criarPainel({ suporte = null, tickets = null, senha, client, servidores, salvarServidores, planoDo, parceirosEnv = new Set(), pontes = new Map(), log = () => {}, aoLiberarTeste = () => {}, origensExtra = [] }) {
   if (!senha || String(senha).length < 20) return null; // senha curta: painel desligado
   const alvo = hash(senha);
   const origens = new Set([...ORIGENS, ...origensExtra]);
@@ -87,6 +87,7 @@ export function criarPainel({ suporte = null, tickets = null, senha, client, ser
     }
     salvarServidores();
     log('painel:', acao, ['plus', 'pro'].includes(acao) ? '+' + Math.round(Number(dias)) + ' dias' : '', '| servidor', gid);
+    if (acao === 'teste') aoLiberarTeste(gid, p.teste.fim);
     return { ok: true, plano: planoDo(gid) };
   }
 

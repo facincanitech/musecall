@@ -67,8 +67,8 @@ falam por este mesmo bot.**
   precisar, sem prazo) ou **Assistido** (o padrão: só na call em que ele chamar, por
   1 hora). **Encerrar o acesso** ou o botão corta. Ela
   ouve e conversa, não mexe em nada, e a call é avisada quando ela entra e sai.
-- **`/musecall-plano`**: o plano do servidor (Grátis, Plus ou Pro) e, pro dono, o
-  botão do **teste de 7 dias do Plus**, se o servidor ainda não usou. Pra quem pode
+- **`/musecall-plano`**: o plano do servidor (Grátis, Plus ou Pro) e o
+  botão de **pedir o teste de 7 dias do Plus**, se o servidor ainda não usou. Pra quem pode
   **Gerenciar servidor**.
 - **`/musecall-sair`**: o bot sai da call (o link continua o mesmo). Se foi o
   Guardião que entrou sozinho, só quem gerencia o servidor tira, e ele não volta
@@ -246,8 +246,8 @@ principal com `/musecall-principal` e manda o link e o token pra ela.
 ## Planos
 
 Por servidor: **Grátis**, **Plus** (R$ 29,90/mês) e **Pro** (R$ 59,90/mês). Servidor novo entra
-no Grátis, e o dono recebe o botão dos 7 dias de teste do Plus: só contam a partir do
-clique, uma vez por servidor (sair e voltar não renova).
+no Grátis, e o dono recebe um botão pra pedir os 7 dias de teste do Plus. O pedido
+vira ticket, e só o dono do MuseCall libera, no painel admin; o bot avisa lá.
 
 - **Grátis:** o bot na call, as vozes (uma por Muse), a transcrição, a fila de
   fala e os comandos que qualquer IA usa: `/ajuda`, `/canais`, `/voz` e

@@ -4,8 +4,8 @@
 // Plus: a IA moderadora (os outros comandos da IA principal: organização, eventos,
 //   sorteios, backup…), o Guardião e a ata. Vozes básicas.
 // Pro: tudo do Plus e as vozes naturais, com limite por mês (cota.mjs).
-// Servidor novo entra no Grátis; o dono começa os 7 dias de teste do Plus no botão, uma
-// vez por servidor. Servidor parceiro (PARCEIROS no .env, ids separados por vírgula, ou marcado no painel) tem o
+// Servidor novo entra no Grátis. Os 7 dias de teste do Plus, quem libera é o dono do
+// MuseCall, no painel (o servidor pede por ticket). Servidor parceiro (PARCEIROS no .env, ids separados por vírgula, ou marcado no painel) tem o
 // Plus sem pagar. O pagamento (pagamento.mjs) soma 30 dias por vez, sozinho.
 
 export const TESTE = 7 * 24 * 3600 * 1000;
@@ -48,14 +48,6 @@ export function tirarDias(p, nivel, dias, agora = Date.now()) {
   if (!p[nivel]) return;
   if (nivel === 'pro' && p.plus?.ate > agora) p.plus.ate -= Math.min(d, Math.max(0, p.pro.ate - agora));
   p[nivel].ate -= d;
-}
-
-// O teste vale uma vez por servidor. Devolve se começou.
-export function comecarTeste(s, agora = Date.now()) {
-  s.plano ||= {};
-  if (s.plano.teste) return false;
-  s.plano.teste = { inicio: agora, fim: agora + TESTE };
-  return true;
 }
 
 // Servidor sem direito ao teste (SEM_TESTE no .env): conta como já usado, sem avisos.
@@ -116,7 +108,7 @@ export const TEXTOS_PLANO = {
     })[pl.tipo],
     oQuePlus: '**Plus** (R$ 29,90/mês por servidor): IA moderadora (os comandos da IA principal), Guardião da call, ata, organização, eventos, sorteios e backup, com as vozes básicas.',
     oQuePro: (vende) => '**Pro** (R$ 59,90/mês por servidor): tudo do Plus e voz natural por Muse (**3 h de fala por mês** por servidor; depois, voz básica até o mês virar).' + (vende ? '' : ' Em breve.'),
-    podeTestar: 'Dá pra testar o Plus por **7 dias grátis**, uma vez por servidor.',
+    podeTestar: 'Dá pra testar o Plus por **7 dias grátis**: aperte **Pedir teste grátis**, e a equipe do MuseCall libera.',
     testeUsado: 'O teste de 7 dias deste servidor já foi usado.',
     assinar: 'A assinatura pelo Mercado Pago (Pix ou cartão) chega em breve.',
     assinarJa: 'Pra assinar, use /musecall-plano e escolha o plano. Pix ou cartão, e ele liga sozinho assim que o pagamento cai. São 30 dias por vez, sem cobrança automática: eu aviso antes de vencer.',
@@ -129,11 +121,10 @@ export const TEXTOS_PLANO = {
     pagoTresDias: (n, data) => `⏳ O ${n} deste servidor vence em ${data}. Pra renovar: /musecall-plano. Os 30 dias novos somam no fim.`,
     pagoAcabou: (n, sobrou) => `⌛ O ${n} venceu e o servidor ${sobrou ? 'segue no **Plus**' : 'voltou pro Grátis'}. Pra ligar de novo: /musecall-plano.`,
     vozAcabou: (horas) => `🔈 As ${horas} h de voz natural deste mês acabaram. Os Muses seguem na voz básica até o mês virar.`,
-    btTeste: 'Começar teste de 7 dias do Plus',
-    soDonoTeste: 'Só o dono do servidor começa o teste.',
-    principalGratis: '💎 Este servidor está no plano Grátis: a IA principal conversa e lê, mas os comandos de moderação e o Guardião são do Plus. Teste o Plus 7 dias grátis com /musecall-plano.',
-    testeEntrada: '🎁 Este servidor pode testar o **Plus por 7 dias grátis**: todos os comandos da IA principal, o Guardião, a ata e o backup. O prazo só começa a contar quando você clicar no botão, uma vez por servidor. Sem o teste, ele fica no Grátis: bot na call, vozes, transcrição e fila. O botão também está em /musecall-plano.',
-    testeComecou: (data) => `✅ Teste do Plus começou: vale até ${data}. A IA principal já usa os comandos de moderação, e o Guardião pode ser ligado com /musecall-guardiao.`,
+    btTeste: 'Pedir teste grátis',
+    principalGratis: '💎 Este servidor está no plano Grátis: a IA principal conversa e lê, mas os comandos de moderação e o Guardião são do Plus. Pra pedir 7 dias grátis do Plus: /musecall-plano.',
+    testeEntrada: '🎁 Este servidor pode testar o **Plus por 7 dias grátis**: todos os comandos da IA principal, o Guardião, a ata e o backup. Clique no botão pra pedir: a equipe do MuseCall libera e eu aviso aqui. Sem o teste, ele fica no Grátis: bot na call, vozes, transcrição e fila. O botão também está em /musecall-plano.',
+    testeComecou: (data) => `✅ Teste do Plus liberado: vale até ${data}. A IA principal já usa os comandos de moderação, e o Guardião pode ser ligado com /musecall-guardiao.`,
     avisoUmDia: (data) => `⏳ O teste do Plus deste servidor acaba amanhã (${data}). Depois, a IA moderadora, o Guardião e a ata param; o resto continua no Grátis.`,
     avisoAcabou: '⌛ O teste do Plus acabou e o servidor voltou pro Grátis: bot na call, vozes, transcrição e fila continuam. A IA moderadora, o Guardião e a ata pararam. Pra ter acesso completo aos comandos, precisa assinar o Plus (R$ 29,90/mês por servidor).',
   },
@@ -148,7 +139,7 @@ export const TEXTOS_PLANO = {
     })[pl.tipo],
     oQuePlus: '**Plus** (R$ 29.90/month per server): moderator AI (the main AI’s commands), call Guardian, minutes, organization, events, giveaways and backup, with the basic voices.',
     oQuePro: (vende) => '**Pro** (R$ 59.90/month per server): everything in Plus and a natural voice per Muse (**3 h of speech a month** per server; after that, basic voice until the month turns).' + (vende ? '' : ' Coming soon.'),
-    podeTestar: 'You can try Plus **free for 7 days**, once per server.',
+    podeTestar: 'You can try Plus **free for 7 days**: press **Ask for a free trial**, and the MuseCall team turns it on.',
     testeUsado: 'This server already used its 7-day trial.',
     assinar: 'Subscribing through Mercado Pago (Pix or card) is coming soon.',
     assinarJa: 'To subscribe, use /musecall-plano and pick the plan. Pix or card, and it turns on by itself once the payment lands. It’s 30 days at a time, with no automatic charge: I’ll remind you before it ends.',
@@ -161,11 +152,10 @@ export const TEXTOS_PLANO = {
     pagoTresDias: (n, data) => `⏳ This server’s ${n} ends on ${data}. To renew: /musecall-plano. The new 30 days are added at the end.`,
     pagoAcabou: (n, sobrou) => `⌛ ${n} has ended and the server is ${sobrou ? 'still on **Plus**' : 'back on Free'}. To turn it on again: /musecall-plano.`,
     vozAcabou: (horas) => `🔈 This month’s ${horas} h of natural voice are used up. The Muses keep talking in the basic voice until the month turns.`,
-    btTeste: 'Start the 7-day Plus trial',
-    soDonoTeste: 'Only the server owner starts the trial.',
-    principalGratis: '💎 This server is on the Free plan: the main AI talks and reads, but the moderation commands and the Guardian are Plus. Try Plus free for 7 days with /musecall-plano.',
-    testeEntrada: '🎁 This server can try **Plus free for 7 days**: every main AI command, the Guardian, minutes and backup. The time only starts when you press the button, once per server. Without the trial, the server stays on Free: bot in the call, voices, transcription and queue. The button is also in /musecall-plano.',
-    testeComecou: (data) => `✅ Plus trial started: it lasts until ${data}. The main AI can now use the moderation commands, and the Guardian can be turned on with /musecall-guardiao.`,
+    btTeste: 'Ask for a free trial',
+    principalGratis: '💎 This server is on the Free plan: the main AI talks and reads, but the moderation commands and the Guardian are Plus. To ask for 7 free days of Plus: /musecall-plano.',
+    testeEntrada: '🎁 This server can try **Plus free for 7 days**: every main AI command, the Guardian, minutes and backup. Press the button to ask: the MuseCall team turns it on and I’ll tell you here. Without the trial, the server stays on Free: bot in the call, voices, transcription and queue. The button is also in /musecall-plano.',
+    testeComecou: (data) => `✅ Plus trial is on: it lasts until ${data}. The main AI can now use the moderation commands, and the Guardian can be turned on with /musecall-guardiao.`,
     avisoUmDia: (data) => `⏳ This server’s Plus trial ends tomorrow (${data}). After that, the moderator AI, the Guardian and the minutes stop; the rest stays on Free.`,
     avisoAcabou: '⌛ The Plus trial ended and the server is back on Free: bot in the call, voices, transcription and queue keep working. The moderator AI, the Guardian and the minutes stopped. Plus access to the commands needs the Plus subscription (R$ 29.90/month per server).',
   },
@@ -180,7 +170,7 @@ export const TEXTOS_PLANO = {
     })[pl.tipo],
     oQuePlus: '**Plus** (R$ 29,90/mes por servidor): IA moderadora (los comandos de la IA principal), Guardián de la llamada, acta, organización, eventos, sorteos y respaldo, con las voces básicas.',
     oQuePro: (vende) => '**Pro** (R$ 59,90/mes por servidor): todo lo del Plus y voz natural por Muse (**3 h de habla al mes** por servidor; después, voz básica hasta que cambie el mes).' + (vende ? '' : ' Muy pronto.'),
-    podeTestar: 'Puedes probar el Plus **7 días gratis**, una vez por servidor.',
+    podeTestar: 'Puedes probar el Plus **7 días gratis**: pulsa **Pedir prueba gratis**, y el equipo de MuseCall la activa.',
     testeUsado: 'La prueba de 7 días de este servidor ya se usó.',
     assinar: 'La suscripción por Mercado Pago (Pix o tarjeta) llega pronto.',
     assinarJa: 'Para suscribirte, usa /musecall-plano y elige el plan. Pix o tarjeta, y se enciende solo cuando entra el pago. Son 30 días cada vez, sin cobro automático: aviso antes de que venza.',
@@ -193,11 +183,10 @@ export const TEXTOS_PLANO = {
     pagoTresDias: (n, data) => `⏳ El ${n} de este servidor vence el ${data}. Para renovar: /musecall-plano. Los 30 días nuevos se suman al final.`,
     pagoAcabou: (n, sobrou) => `⌛ El ${n} venció y el servidor ${sobrou ? 'sigue en el **Plus**' : 'volvió al Gratis'}. Para encenderlo de nuevo: /musecall-plano.`,
     vozAcabou: (horas) => `🔈 Se acabaron las ${horas} h de voz natural de este mes. Los Muses siguen con la voz básica hasta que cambie el mes.`,
-    btTeste: 'Empezar la prueba de 7 días del Plus',
-    soDonoTeste: 'Solo el dueño del servidor empieza la prueba.',
-    principalGratis: '💎 Este servidor está en el plan Gratis: la IA principal conversa y lee, pero los comandos de moderación y el Guardián son del Plus. Prueba el Plus 7 días gratis con /musecall-plano.',
-    testeEntrada: '🎁 Este servidor puede probar el **Plus 7 días gratis**: todos los comandos de la IA principal, el Guardián, el acta y el respaldo. El plazo solo empieza cuando pulses el botón, una vez por servidor. Sin la prueba, queda en el Gratis: bot en la llamada, voces, transcripción y cola. El botón también está en /musecall-plano.',
-    testeComecou: (data) => `✅ Empezó la prueba del Plus: vale hasta ${data}. La IA principal ya usa los comandos de moderación, y el Guardián se puede encender con /musecall-guardiao.`,
+    btTeste: 'Pedir prueba gratis',
+    principalGratis: '💎 Este servidor está en el plan Gratis: la IA principal conversa y lee, pero los comandos de moderación y el Guardián son del Plus. Para pedir 7 días gratis del Plus: /musecall-plano.',
+    testeEntrada: '🎁 Este servidor puede probar el **Plus 7 días gratis**: todos los comandos de la IA principal, el Guardián, el acta y el respaldo. Pulsa el botón para pedirla: el equipo de MuseCall la activa y te aviso aquí. Sin la prueba, queda en el Gratis: bot en la llamada, voces, transcripción y cola. El botón también está en /musecall-plano.',
+    testeComecou: (data) => `✅ Prueba del Plus activada: vale hasta ${data}. La IA principal ya usa los comandos de moderación, y el Guardián se puede encender con /musecall-guardiao.`,
     avisoUmDia: (data) => `⏳ La prueba del Plus de este servidor termina mañana (${data}). Después, la IA moderadora, el Guardián y el acta paran; lo demás sigue en el Gratis.`,
     avisoAcabou: '⌛ Terminó la prueba del Plus y el servidor volvió al Gratis: bot en la llamada, voces, transcripción y cola siguen. La IA moderadora, el Guardián y el acta pararon. Para tener acceso completo a los comandos, hay que suscribirse al Plus (R$ 29,90/mes por servidor).',
   },

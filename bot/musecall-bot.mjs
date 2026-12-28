@@ -47,7 +47,7 @@ import { TEXTOS_TICKET, criarTickets } from './tickets.mjs';
 import { TEXTOS_CANAL_PRINCIPAL, criarCanalPrincipal } from './canal-principal.mjs';
 import { criarIdioma } from './idioma-servidor.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
-import { NOMES, PRECOS, TEXTOS_PLANO, avisoDoPago, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, semTeste, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
+import { NOMES, PRECOS, TEXTOS_PLANO, avisoDoPago, avisoDoTeste, dataDoPlano, lerParceiros, planoDe, semTeste, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -1395,12 +1395,12 @@ function abrirPainel(i, lang, antes = '') {
   return i.reply({ content: (antes ? antes + '\n\n' : '') + tc(lang).painel, components: [new ActionRowBuilder().addComponents(botao)], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
-// O plano do servidor, com o botão do teste de 7 dias quando ele ainda não foi usado.
+// O plano do servidor, com o botão de pedir o teste (se ainda não teve) e os de assinar.
 function respostaPlano(guild, lang) {
   const pl = planoDo(guild.id), t = tp(lang), vende = vendendo();
   const bt = (id, nome) => new ButtonBuilder().setCustomId(id).setLabel(nome).setStyle(ButtonStyle.Success);
   const bts = [];
-  if (pl.tipo === 'gratis' && !pl.testeUsado) bts.push(bt('mp:teste', t.btTeste));
+  if (pl.tipo === 'gratis' && !pl.testeUsado) bts.push(bt('tk:abrir', t.btTeste)); // o pedido vira ticket
   for (const n of ['plus', 'pro']) {
     if (!vende[n] || (n === 'plus' && ['parceiro', 'pro'].includes(pl.tipo))) continue;
     bts.push(bt('mp:assinar:' + n, (pl.tipo === n ? t.btRenovar : t.btAssinar)(NOMES[n], PRECOS[n])));
@@ -1437,25 +1437,13 @@ function avisarDono(gid, montar) {
     .catch((e) => log('aviso do plano falhou', e.message));
 }
 
-// Botão "Começar teste de 7 dias": só o dono do servidor, uma vez por servidor.
-async function aoBotaoPlano(i) {
-  const lang = idiomaDe(i.locale);
-  const t = tp(lang);
-  if (i.user.id !== i.guild.ownerId) return i.reply({ content: t.soDonoTeste, flags: MessageFlags.Ephemeral });
-  const s = (servidores[i.guild.id] ||= {});
-  if (planoDo(i.guild.id).tipo !== 'gratis' || !comecarTeste(s)) return i.update(respostaPlano(i.guild, lang));
-  salvarServidores();
-  log('teste do Plus começou | servidor', i.guild.id);
-  return i.update({ content: t.testeComecou(dataDoPlano(lang, fusoDo(i.guild), s.plano.teste.fim)), components: [] });
-}
-
-// Servidor novo entra no Grátis. O dono recebe o botão do teste de 7 dias: só
-// começa a contar quando ele clica (uma vez por servidor).
+// Servidor novo entra no Grátis. O dono recebe o botão de pedir o teste de 7
+// dias: abre um ticket, e quem libera é o dono do MuseCall, no painel.
 function oferecerTeste(guild, canal) {
   const pl = planoDo(guild.id);
   if (pl.tipo !== 'gratis' || pl.testeUsado) return;
   const t = tp(idiomaDoServidor(guild));
-  const botao = new ButtonBuilder().setCustomId('mp:teste').setLabel(t.btTeste).setStyle(ButtonStyle.Success);
+  const botao = new ButtonBuilder().setCustomId('tk:abrir').setLabel(t.btTeste).setStyle(ButtonStyle.Success);
   canal?.send({ content: `<@${guild.ownerId}> ${t.testeEntrada}`, components: [new ActionRowBuilder().addComponents(botao)], allowedMentions: { users: [guild.ownerId] } })
     .catch((e) => log('convite do teste falhou', e.message));
 }
@@ -1555,7 +1543,7 @@ const pagamento = criarPagamento({
   servidores, salvarServidores, temServidor: (gid) => client.guilds.cache.has(gid), log,
   aoMudar: (gid, oQue, nivel, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(NOMES[nivel], data(ate)) : t.pagoDevolvido(NOMES[nivel]))),
 });
-const painel = criarPainel({ suporte, tickets, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log });
+const painel = criarPainel({ suporte, tickets, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log, aoLiberarTeste: (gid, ate) => avisarDono(gid, (t, data) => t.testeComecou(data(ate))) });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 
@@ -1711,7 +1699,6 @@ client.on(Events.InteractionCreate, async (i) => {
   if (i.isButton() && i.customId.startsWith('mc:')) return cmds.aoBotao(i).catch((e) => log('botão falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mp:assinar:')) return aoBotaoAssinar(i).catch((e) => log('botão de assinar falhou', e.message));
-  if (i.isButton() && i.customId === 'mp:teste') return aoBotaoPlano(i).catch((e) => log('botão do plano falhou', e.message));
   if ((i.isButton() || i.isModalSubmit()) && i.customId.startsWith('tk:')) return tickets.aoInteragir(i).catch((e) => log('ticket falhou', e.message));
   if ((i.isButton() || i.isStringSelectMenu() || i.isModalSubmit()) && i.customId.startsWith('pr:')) return canalPrincipal.aoInteragir(i);
   if (i.isButton() && i.customId.startsWith('sup:')) return aoBotaoSuporte(i).catch((e) => log('botão do suporte falhou', e.message));

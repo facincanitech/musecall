@@ -273,7 +273,7 @@ export const TEXTOS_GUARDIAO = {
     expulsou: 'expulsou do servidor',
     soDonoBotao: 'Só o dono do servidor decide isso.',
     soDonoTira: 'Quem pôs o Guardião nesta call foi o dono do servidor: só ele (ou quem gerencia o servidor) tira.',
-    paradoFull: '💎 Parado: o Guardião é do plano Plus, e este servidor está no Grátis. Teste o Plus 7 dias grátis com /musecall-plano.',
+    paradoFull: '💎 Parado: o Guardião é do plano Plus, e este servidor está no Grátis. Pra pedir 7 dias grátis do Plus: /musecall-plano.',
   },
   en: {
     cat: { ameaca: 'threat', crime: 'crime', crimeSexual: 'sex crime', menor: 'involves a minor', difamacao: 'defamation', dados: 'personal data', armas: 'weapons', odio: 'hate', autolesao: 'self-harm', sexual: 'sexual content' },
@@ -335,7 +335,7 @@ export const TEXTOS_GUARDIAO = {
     expulsou: 'kicked from the server',
     soDonoBotao: 'Only the server owner decides this.',
     soDonoTira: 'The server owner put the Guardian in this call: only they (or whoever manages the server) can remove it.',
-    paradoFull: '💎 Paused: the Guardian is part of the Plus plan, and this server is on Free. Try Plus free for 7 days with /musecall-plano.',
+    paradoFull: '💎 Paused: the Guardian is part of the Plus plan, and this server is on Free. To ask for 7 free days of Plus: /musecall-plano.',
   },
   es: {
     cat: { ameaca: 'amenaza', crime: 'delito', crimeSexual: 'delito sexual', menor: 'involucra a un menor', difamacao: 'difamación', dados: 'datos personales', armas: 'armas', odio: 'odio/prejuicio', autolesao: 'autolesión', sexual: 'contenido sexual' },
@@ -397,7 +397,7 @@ export const TEXTOS_GUARDIAO = {
     expulsou: 'expulsado del servidor',
     soDonoBotao: 'Solo el dueño del servidor decide esto.',
     soDonoTira: 'Quien puso al Guardián en esta llamada fue el dueño del servidor: solo él (o quien administra el servidor) lo saca.',
-    paradoFull: '💎 En pausa: el Guardián es del plan Plus, y este servidor está en el Gratis. Prueba el Plus 7 días gratis con /musecall-plano.',
+    paradoFull: '💎 En pausa: el Guardián es del plan Plus, y este servidor está en el Gratis. Para pedir 7 días gratis del Plus: /musecall-plano.',
   },
 };
 
