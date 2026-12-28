@@ -47,7 +47,7 @@ import { TEXTOS_TICKET, criarTickets } from './tickets.mjs';
 import { TEXTOS_CANAL_PRINCIPAL, criarCanalPrincipal } from './canal-principal.mjs';
 import { criarIdioma } from './idioma-servidor.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
-import { NOMES, PRECOS, TEXTOS_PLANO, avisoDoPago, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
+import { NOMES, PRECOS, TEXTOS_PLANO, avisoDoPago, avisoDoTeste, comecarTeste, dataDoPlano, lerParceiros, planoDe, semTeste, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -110,6 +110,8 @@ const salvarServidores = () => armazemServ.salvar(servidores);
 // Servidor parceiro tem o Plus sem pagar (PARCEIROS no .env, ids separados por vírgula).
 const PARCEIROS = lerParceiros(process.env.PARCEIROS);
 log('servidores parceiros (Plus):', PARCEIROS.size);
+// Quem não ganha os 7 dias grátis, nem instalando de novo (SEM_TESTE no .env, ids).
+for (const gid of lerParceiros(process.env.SEM_TESTE)) semTeste(servidores[gid] ||= {});
 const planoDo = (gid) => planoDe(servidores[gid], gid, PARCEIROS);
 const full = (gid) => temComandos(planoDo(gid)); // o que é do Plus pra cima
 const vozNatural = (gid) => temVozNatural(planoDo(gid)) && vozNaturalPronta();
@@ -1447,16 +1449,15 @@ async function aoBotaoPlano(i) {
   return i.update({ content: t.testeComecou(dataDoPlano(lang, fusoDo(i.guild), s.plano.teste.fim)), components: [] });
 }
 
-// Servidor novo já entra com os 7 dias do Plus valendo (uma vez por servidor, e
-// parceiro não precisa). Avisa o dono do prazo e do que pede assinatura depois.
-function testeDeEntrada(guild, canal) {
-  if (planoDo(guild.id).tipo !== 'gratis' || !comecarTeste(servidores[guild.id] ||= {})) return;
-  salvarServidores();
-  log('teste do Plus começou na entrada | servidor', guild.id);
-  const lang = idiomaDoServidor(guild);
-  const fim = dataDoPlano(lang, fusoDo(guild), servidores[guild.id].plano.teste.fim);
-  canal?.send({ content: `<@${guild.ownerId}> ${tp(lang).testeEntrada(fim)}`, allowedMentions: { users: [guild.ownerId] } })
-    .catch((e) => log('aviso do teste falhou', e.message));
+// Servidor novo entra no Grátis. O dono recebe o botão do teste de 7 dias: só
+// começa a contar quando ele clica (uma vez por servidor).
+function oferecerTeste(guild, canal) {
+  const pl = planoDo(guild.id);
+  if (pl.tipo !== 'gratis' || pl.testeUsado) return;
+  const t = tp(idiomaDoServidor(guild));
+  const botao = new ButtonBuilder().setCustomId('mp:teste').setLabel(t.btTeste).setStyle(ButtonStyle.Success);
+  canal?.send({ content: `<@${guild.ownerId}> ${t.testeEntrada}`, components: [new ActionRowBuilder().addComponents(botao)], allowedMentions: { users: [guild.ownerId] } })
+    .catch((e) => log('convite do teste falhou', e.message));
 }
 
 // Avisa o dono no #muse-comandos: falta 1 dia pro teste acabar, e quando acaba.
@@ -1606,8 +1607,6 @@ client.once(Events.ClientReady, async (c) => {
   cmds.vigiarLembretes();
   guardiao.comecar();
   museguard.ligar();
-  // Quem entrou com o bot fora do ar também ganha o teste.
-  for (const g of c.guilds.cache.values()) testeDeEntrada(g, g.channels.cache.get(servidores[g.id]?.canais?.comandos));
   avisarPlanos().catch(() => {});
   setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
   if (process.env.MERCADOPAGO_ACCESS_TOKEN) {
@@ -1654,7 +1653,7 @@ canaisDoServidor(g).catch((e) => { log('canais do servidor falharam', e.message)
       await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', e.message));
       await canalPrincipal.criarCanal(g).catch((e) => log('canal da IA principal falhou', e.message));
       await avisarSuporteLigado(g, comandos).catch((e) => log('aviso do suporte falhou', e.message));
-      testeDeEntrada(g, comandos); // sem canal (falta permissão), o teste vale do mesmo jeito
+      oferecerTeste(g, comandos);
     });
 });
 

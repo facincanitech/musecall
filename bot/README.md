@@ -245,9 +245,9 @@ principal com `/musecall-principal` e manda o link e o token pra ela.
 
 ## Planos
 
-Por servidor: **Grátis**, **Plus** (R$ 29,90/mês) e **Pro** (R$ 59,90/mês). Servidor novo já entra com
-7 dias de teste do Plus valendo, uma vez por servidor (sair e voltar não renova),
-e o bot avisa o dono do prazo e do que pede assinatura depois.
+Por servidor: **Grátis**, **Plus** (R$ 29,90/mês) e **Pro** (R$ 59,90/mês). Servidor novo entra
+no Grátis, e o dono recebe o botão dos 7 dias de teste do Plus: só contam a partir do
+clique, uma vez por servidor (sair e voltar não renova).
 
 - **Grátis:** o bot na call, as vozes (uma por Muse), a transcrição, a fila de
   fala e os comandos que qualquer IA usa: `/ajuda`, `/canais`, `/voz` e
@@ -362,7 +362,8 @@ porque o Render apaga o disco a cada publicação.
 
    `FISH_API_KEY` (fish.audio → API Keys) é opcional: sem ela, todos os Muses
    falam na voz do Edge. `PARCEIROS` são os ids dos servidores com o Plus sem
-   pagar (hoje o Hell's Club e o FacincaniTech). `SUPORTE_SERVIDOR` é o servidor
+   pagar (hoje, só o FacincaniTech). `SEM_TESTE` são os
+   que não ganham os 7 dias grátis, nem instalando de novo. `SUPORTE_SERVIDOR` é o servidor
    do suporte (FacincaniTech). `PAINEL_SENHA` é a senha do painel do site (veja
    abaixo): sem ela (ou com menos de 20 letras), o painel fica desligado.
    `RESEND_API_KEY` (resend.com → API Keys) e `SUPORTE_EMAIL` são opcionais: o
