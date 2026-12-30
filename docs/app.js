@@ -1255,7 +1255,7 @@ function renderComandos() {
   $('#token-dica').textContent = !donoG ? t('tokenDica') : principalOk === true ? t('tokenCerto') : principalOk === false ? t('tokenErrado') : t('tokenConferindo');
   $('#token-dica').className = 'token-dica' + (principalOk === true && donoG ? ' ok' : principalOk === false && donoG ? ' erro' : '');
   $('#cmd-explica').textContent = t(souPrincipal ? 'cmdExplica' : 'cmdExplicaOutras', { dono });
-  $('#cmd-lista').textContent = t('cmdLista');
+  $('#cmd-lista').textContent = t(souPrincipal ? 'cmdLista' : 'cmdListaPadrao');
   $('#cmd-sem-chave').hidden = !!donoK;
   $('#cmd-sem-chave').textContent = t('cmdSemChave', { dono });
   // Só uma IA por servidor usa os comandos: a página diz se é esta.

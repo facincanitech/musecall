@@ -1449,7 +1449,9 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     }
     if (!c?.nome || c.nome === 'ajuda') {
       auditar(est, rotulo, nome, c?.nome ? 'ok' : 'recusado');
-      return c?.nome ? resp(true, a.ajuda(a.lista)) : resp(false, a.desconhecido(a.lista));
+      // A lista inteira é só da principal: o Muse padrão lia ela e achava que podia tudo.
+      const lista = (await comoPrincipal(guild, cmd)) === 'ok' ? a.lista : a.listaPadrao;
+      return c?.nome ? resp(true, a.ajuda(lista)) : resp(false, a.desconhecido(lista));
     }
     const como = c.nome === 'principal' || !LIVRES.has(c.nome) ? await comoPrincipal(guild, cmd) : null;
     if (como === 'ok') viuPrincipal(est); // é ela mesma: o link dela é desta sala
