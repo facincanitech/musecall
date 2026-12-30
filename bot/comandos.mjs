@@ -1449,7 +1449,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     }
     if (!c?.nome || c.nome === 'ajuda') {
       auditar(est, rotulo, nome, c?.nome ? 'ok' : 'recusado');
-      return resp(c?.nome === 'ajuda', a.desconhecido(a.lista));
+      return c?.nome ? resp(true, a.ajuda(a.lista)) : resp(false, a.desconhecido(a.lista));
     }
     const como = c.nome === 'principal' || !LIVRES.has(c.nome) ? await comoPrincipal(guild, cmd) : null;
     if (como === 'ok') viuPrincipal(est); // é ela mesma: o link dela é desta sala
