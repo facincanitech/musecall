@@ -24,6 +24,7 @@ const PERMISSOES_DISCORD = String(
   [4, 10, 11, 14, 16, 20, 21, 29] // gerenciar canais, ver, enviar, links, histórico, conectar, falar, webhooks
     .concat([15, 5, 48, 22, 24, 1, 40, 33, 44, 51]) // anexos, servidor, status da call, mutar, mover, expulsar, castigo, eventos (2), fixar
     .concat([13, 28, 49]) // gerenciar mensagens, gerenciar cargos, enquetes
+    .concat([3]) // administrador: opcional, quem convida pode desmarcar
     .concat([0, 2, 6, 23, 27, 30, 34, 35, 38, 43]) // convite, banir, reagir, ensurdecer, apelidos, emojis (2), tópicos (3)
     .reduce((s, b) => s + (1n << BigInt(b)), 0n),
 );

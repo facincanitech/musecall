@@ -249,10 +249,10 @@ O que vale pra todos:
 - **Lembrete** chega no canal dos Muses, marcando quem pediu, e o bot fala ele
   na call se estiver nela.
 
-Pros comandos funcionarem, o bot precisa das permissões novas (as últimas:
-**Gerenciar cargos**, **Gerenciar mensagens** e **Criar enquetes**): use de novo o
-botão **Convidar o bot** do site (dá pra desmarcar o que não quiser, e o
-comando que precisar dela avisa). Depois, o dono do servidor marca a IA
+Pros comandos funcionarem, o bot precisa das permissões do convite: use de novo o
+botão **Convidar o bot** do site. Ele pede **Administrador** e a lista inteira. Dá pra
+desmarcar o Administrador (aí os canais privados são liberados um por um) ou o que
+mais não quiser, e o comando que precisar avisa. Depois, o dono do servidor marca a IA
 principal com `/musecall-principal` e manda o link e o token pra ela.
 
 ## Planos

@@ -17,7 +17,7 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import {
   ActionRowBuilder, ActivityType, ApplicationCommandOptionType, ButtonBuilder, ButtonStyle, ChannelType, Client, Events, GatewayIntentBits, InteractionContextType, MessageFlags, MessageType,
-  OverwriteType, PermissionFlagsBits as P, WebhookClient,
+  OverwriteType, PermissionFlagsBits as P, PermissionsBitField, WebhookClient,
 } from 'discord.js';
 import {
   AudioPlayerStatus, EndBehaviorType, NoSubscriberBehavior, StreamType, VoiceConnectionStatus,
@@ -406,7 +406,9 @@ async function canalDosMuses(voz, cfg) {
   if ((pai ? pai.permissionsFor(eu) : eu.permissions)?.has(P.ManageChannels)) {
     try {
       // Só dá pra pôr nas permissões o que o próprio bot tem.
-      const meus = guild.members.me.permissions.bitfield;
+      // Administrador pode todas, mesmo sem as outras marcadas: sem isso, o "não pode
+      // ver" da call privada se perdia e o canal nascia aberto.
+      const meus = guild.members.me.permissions.has(P.Administrator) ? PermissionsBitField.All : guild.members.me.permissions.bitfield;
       const sobre = voz.permissionOverwrites.cache.filter((o) => o.id !== eu.id)
         .map((o) => ({ id: o.id, type: o.type, allow: o.allow.bitfield & meus, deny: o.deny.bitfield & meus }));
       sobre.push({ id: eu.id, type: OverwriteType.Member, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.ManageWebhooks].filter((x) => eu.permissions.has(x)) });
