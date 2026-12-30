@@ -1177,6 +1177,12 @@ async function prepararCall(i, t, casa = null) {
   return { voz, cfg, est, avisos };
 }
 
+function principalSoNoPlus(i) {
+  const lang = idiomaDe(i.locale);
+  const r = respostaPlano(i.guild, lang);
+  return i.reply({ ...r, content: `${tp(lang).principalGratis}\n\n${r.content}`.slice(0, 2000), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+}
+
 // Marca a IA principal (/musecall-principal e o botão do #muse-painel) e
 // entrega o link e o token. Marcar de novo troca o token, mas a sala dela fica.
 async function marcarIa(i, nome) {
@@ -1188,6 +1194,8 @@ async function marcarIa(i, nome) {
     canalPrincipal.atualizar(i.guild).catch(() => {});
     return responder(i, t.principalTirada);
   }
+  // No Grátis não tem IA principal: explica e mostra os planos.
+  if (!full(i.guild.id)) return principalSoNoPlus(i);
   // Com outros Muses na sala desta call, ela entra na deles, sem derrubar ninguém.
   const aqui = pontes.get(callDo(i)?.id);
   const ocupada = aqui?.conexao && !aqui.soGuarda && aqui.ponte.muses().length > 0;
@@ -1200,8 +1208,6 @@ async function marcarIa(i, nome) {
   canalPrincipal.atualizar(i.guild).catch(() => {});
   // Todo mundo vê qual IA tem a flag (o link só o dono vê).
   est.texto.send({ content: tx(est.lang).avisoPrincipal(ia, quemDe(i)), allowedMentions: { parse: [] } }).catch(() => {});
-  // No Grátis a principal só conversa: o dono fica sabendo na hora.
-  if (!full(i.guild.id)) await i.followUp({ content: tp(idiomaDe(i.locale)).principalGratis, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
 // O link do Muse de quem pediu (resposta já adiada).
@@ -1557,7 +1563,7 @@ const cmds = criarComandos({ vozNatural,
 
 // O #muse-painel: os botões da IA principal.
 const canalPrincipal = criarCanalPrincipal({
-  client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, botaoTicket: (lang) => tickets.botaoAbrir(lang), marcar: marcarIa, log,
+  client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, botaoTicket: (lang) => tickets.botaoAbrir(lang), marcar: marcarIa, log, semPrincipal: (i) => (full(i.guild.id) ? null : principalSoNoPlus(i)),
   idiomaServ: idiomaDoServidor, mudarIdioma: idioma.mudar, rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
   preparar: (i, casa) => prepararCall(i, tx(idiomaDe(i.locale)), casa),
   nomeDe: quemDe, mostrarPadrao: mandarLinkPadrao,

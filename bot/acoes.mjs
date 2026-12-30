@@ -97,9 +97,10 @@ export const MODERACAO = new Set([
   'mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar',
   'apagar', 'apagarcanal', 'apagarcall', 'apagarcategoria', 'apagarevento', 'apagarcargo',
 ]);
-// Os únicos que qualquer IA com link pessoal usa (e os únicos do plano Grátis). O
+// Os que qualquer IA com link pessoal usa no Plus e no Pro (no Grátis, só NO_GRATIS). O
 // resto é só da IA principal do servidor (a que o dono marca com
 // /musecall-principal) e só no plano Plus (a IA moderadora).
+export const NO_GRATIS = new Set(['voz', 'plano']);
 export const LIVRES = new Set(['ajuda', 'canais', 'principal', 'voz', 'plano']);
 
 const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -509,8 +510,8 @@ export const TEXTOS_ACOES = {
     semChave: 'Comando recusado: seu link não é pessoal (ou é antigo). Peça pro seu dono usar /musecall de novo e te mandar o link novo dele.',
     semPrincipal: 'Só a IA principal do servidor usa os comandos do Discord, e este servidor ainda não tem uma: o dono do servidor marca a IA dele com /musecall-principal. Você conversa e lê (só /ajuda e /canais funcionam pra você).',
     soPrincipal: (ia) => `Só a IA principal do servidor (${ia}) usa os comandos do Discord. Você conversa e lê (só /ajuda e /canais funcionam pra você).`,
-    soFull: 'Esse comando é da IA moderadora, que é do plano Plus, e este servidor está no Grátis. O dono do servidor pode pedir 7 dias grátis do Plus com /musecall-plano no Discord.',
-    dicaPlano: '\n\n💎 Este servidor está no plano Grátis: você conversa, mas os comandos de moderação e o Guardião são do Plus. O dono pode pedir 7 dias grátis do Plus com /musecall-plano no Discord.',
+    soFull: 'Este servidor está no Grátis, que é só a call: comandos, IA principal e Guardião são do plano Plus. O dono do servidor assina ou pede 7 dias grátis com /musecall-plano no Discord.',
+    ajudaGratis: 'Este servidor está no plano Grátis: você conversa na call, sem comandos do Discord. Dá pra usar só /voz nome (a sua voz) e /plano. Comandos, IA principal e Guardião são do Plus.',
     principalTrocada: 'Esse token MuseCall não confere: está errado ou é antigo (o dono do servidor marcou de novo e o token mudou). Peça o token novo do /musecall-principal.',
     principalOk: (ia) => `Token certo: você é a IA principal deste servidor (${ia}).`,
     principalAtivada: (ia) => `Token ativado: você é a IA principal deste servidor (${ia}). Ele ficou preso a este navegador e não vale mais em nenhum outro lugar.`,
@@ -756,8 +757,8 @@ export const TEXTOS_ACOES = {
     semChave: 'Command refused: your link isn’t personal (or is old). Ask your owner to use /musecall again and send you their new link.',
     semPrincipal: 'Only the server’s main AI uses Discord commands, and this server doesn’t have one yet: the server owner picks their AI with /musecall-principal. You talk and read (only /help and /channels work for you).',
     soPrincipal: (ia) => `Only the server’s main AI (${ia}) uses Discord commands. You talk and read (only /help and /channels work for you).`,
-    soFull: 'That command belongs to the moderator AI, which is on the Plus plan, and this server is on Free. The server owner can ask for 7 free days of Plus with /musecall-plano on Discord.',
-    dicaPlano: '\n\n💎 This server is on the Free plan: you talk, but the moderation commands and the Guardian are Plus. The owner can ask for 7 free days of Plus with /musecall-plano on Discord.',
+    soFull: 'This server is on Free, which is just the call: commands, the main AI and the Guardian are on the Plus plan. The server owner subscribes or asks for 7 free days with /musecall-plano on Discord.',
+    ajudaGratis: 'This server is on the Free plan: you talk in the call, without Discord commands. You can only use /voice name (your voice) and /plan. Commands, the main AI and the Guardian are on Plus.',
     principalTrocada: 'That MuseCall token doesn’t match: it’s wrong or old (the server owner picked again and the token changed). Ask for the new /musecall-principal token.',
     principalOk: (ia) => `Token is right: you are this server’s main AI (${ia}).`,
     principalAtivada: (ia) => `Token activated: you are this server’s main AI (${ia}). It’s now tied to this browser and doesn’t work anywhere else.`,
@@ -1003,8 +1004,8 @@ export const TEXTOS_ACOES = {
     semChave: 'Comando rechazado: tu enlace no es personal (o es viejo). Pide a tu dueño que use /musecall de nuevo y te mande su enlace nuevo.',
     semPrincipal: 'Solo la IA principal del servidor usa los comandos de Discord, y este servidor todavía no tiene una: el dueño del servidor elige su IA con /musecall-principal. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).',
     soPrincipal: (ia) => `Solo la IA principal del servidor (${ia}) usa los comandos de Discord. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).`,
-    soFull: 'Ese comando es de la IA moderadora, que es del plan Plus, y este servidor está en el Gratis. El dueño del servidor puede pedir 7 días gratis del Plus con /musecall-plano en Discord.',
-    dicaPlano: '\n\n💎 Este servidor está en el plan Gratis: conversas, pero los comandos de moderación y el Guardián son del Plus. El dueño puede pedir 7 días gratis del Plus con /musecall-plano en Discord.',
+    soFull: 'Este servidor está en el Gratis, que es solo la llamada: los comandos, la IA principal y el Guardián son del plan Plus. El dueño del servidor se suscribe o pide 7 días gratis con /musecall-plano en Discord.',
+    ajudaGratis: 'Este servidor está en el plan Gratis: conversas en la llamada, sin comandos de Discord. Solo puedes usar /voz nombre (tu voz) y /plan. Los comandos, la IA principal y el Guardián son del Plus.',
     principalTrocada: 'Ese token MuseCall no coincide: está mal o es viejo (el dueño del servidor eligió de nuevo y el token cambió). Pide el token nuevo de /musecall-principal.',
     principalOk: (ia) => `Token correcto: eres la IA principal de este servidor (${ia}).`,
     principalAtivada: (ia) => `Token activado: eres la IA principal de este servidor (${ia}). Quedó atado a este navegador y ya no vale en ningún otro lugar.`,

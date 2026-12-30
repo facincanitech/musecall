@@ -86,7 +86,7 @@ export const tPrincipal = (lang) => TEXTOS_CANAL_PRINCIPAL[lang] || TEXTOS_CANAL
 // marcar(i, nome): o mesmo do /musecall-principal. mostrarLink(i, cfg, voz): link e
 // token na resposta já adiada. mostrarPadrao(i, est, voz, avisos): o link do Muse da
 // pessoa. nomeDe(i): o nome dela, como vai no link.
-export function criarCanalPrincipal({ client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, mostrarPadrao, nomeDe, esperaMuse = 4000, botaoTicket, rodar, vozes, idiomaServ = (g) => idiomaDe(g.preferredLocale), mudarIdioma, estadoGuardiao, log = () => {} }) {
+export function criarCanalPrincipal({ client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, mostrarPadrao, nomeDe, esperaMuse = 4000, semPrincipal = () => null, botaoTicket, rodar, vozes, idiomaServ = (g) => idiomaDe(g.preferredLocale), mudarIdioma, estadoGuardiao, log = () => {} }) {
   const privado = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   const semMarca = (s) => String(s || '').replace(/[*_`~|\\<>@]/g, '');
 
@@ -307,6 +307,7 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const t = tPrincipal(idiomaDe(i.locale));
     const dono = i.user.id === i.guild.ownerId;
     const [, acao, escolha] = i.customId.split(':');
+    if (['chamar', 'trocar'].includes(acao)) { const no = semPrincipal(i); if (no) return no; }
     if (acao === 'chamar' || acao === 'padrao') return chamar(i, t, dono, acao === 'chamar');
     if (acao === 'link' && (dono || escolha === 'padrao')) return chamar(i, t, dono, escolha === 'principal', true);
     if (acao === 'minhavoz') {

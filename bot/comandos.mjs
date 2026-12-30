@@ -18,7 +18,7 @@ import {
 } from 'discord.js';
 import { assinarAtivacao, assinarComando, chavePessoal, conferirAparelho, novoId } from '../docs/sala.js';
 import {
-  DESLIGAR, LIGAR, LIVRES, MODERACAO, NINGUEM, PEDE_CONFIRMACAO, SEM_DONO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
+  DESLIGAR, LIGAR, LIVRES, MODERACAO, NINGUEM, NO_GRATIS, PEDE_CONFIRMACAO, SEM_DONO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
   escolherEvento, escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
   lerAlvo, lerApagar, lerCor, lerLento, quebrarRegras, ta,
 } from './acoes.mjs';
@@ -77,7 +77,9 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
 
   const principalDe = (guild) => {
     const pr = servidores[guild.id]?.principal;
-    return pr && pr.uid === guild.ownerId ? pr : null; // o servidor mudou de dono: a flag morre
+    // O servidor mudou de dono: a flag morre. No Grátis não tem principal: a marca
+    // fica guardada e volta a valer se ele assinar.
+    return pr && pr.uid === guild.ownerId && full(guild.id) ? pr : null;
   };
 
   const igual = (a, b) => {
@@ -1437,6 +1439,13 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       log(`comando /${nome} | ${rotulo} | call ${est.voz.id} | calma`); // só no diário: não enche o histórico
       return resp(false, a.calma);
     }
+    // Grátis é só a call: a IA escolhe a própria voz e vê o plano, mais nada. O
+    // /principal a página manda sozinha ao abrir: não enche o histórico.
+    if (!full(guild.id) && !NO_GRATIS.has(c?.nome)) {
+      if (c?.nome === 'principal') return resp(false, a.soFull);
+      if (c?.nome === 'ajuda') return resp(true, a.ajudaGratis);
+      return recusar(a.soFull);
+    }
     if (!c?.nome || c.nome === 'ajuda') {
       auditar(est, rotulo, nome, c?.nome ? 'ok' : 'recusado');
       return resp(c?.nome === 'ajuda', a.desconhecido(a.lista));
@@ -1450,7 +1459,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     if (c.nome === 'principal') {
       // Configuração inicial ainda não feita: a resposta chama a IA pra fazer
       // com o dono (é a primeira call dela como principal).
-      const dica = !full(guild.id) ? a.dicaPlano : nivelTxt(guild.id, est.lang) + (servidores[guild.id]?.configPronta ? '' : tc(est.lang).dica);
+      const dica = nivelTxt(guild.id, est.lang) + (servidores[guild.id]?.configPronta ? '' : tc(est.lang).dica);
       if (como === 'ativar' && await ativarPrincipal(guild, cmd)) return resp(true, a.principalAtivada(principalDe(guild).ia) + dica);
       if (como === 'ok') return resp(true, a.principalOk(principalDe(guild).ia) + dica); // a página confere a cada vez que abre: não enche o histórico
       if (como === 'usado' && await navegadorNovoOk(guild, cmd)) return pedirNavegadorNovo({ est, a, guild, dono, rotulo, cmd, de, nome: 'principal' }, dica);
@@ -1460,8 +1469,6 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       return resp(false, porQue());
     }
     if (!LIVRES.has(c.nome) && como !== 'ok') return recusar(porQue());
-    // A IA moderadora (tudo fora os livres) é do plano Plus.
-    if (!LIVRES.has(c.nome) && !full(guild.id)) return recusar(a.soFull);
     const ctx = {
       est, a, guild, dono, rotulo, cmd, de, nome: c.nome, args: c.args, lang: est.lang,
       motivo: `MuseCall: ${rotulo}, a pedido de ${dono.displayName}`.slice(0, 400),
