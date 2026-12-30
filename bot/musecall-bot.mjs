@@ -1177,7 +1177,7 @@ async function prepararCall(i, t, casa = null) {
   return { voz, cfg, est, avisos };
 }
 
-// Marca a IA principal (/musecall-principal e o botão do #muse-principal) e
+// Marca a IA principal (/musecall-principal e o botão do #muse-painel) e
 // entrega o link e o token. Marcar de novo troca o token, mas a sala dela fica.
 async function marcarIa(i, nome) {
   const t = tx(idiomaDe(i.locale));
@@ -1234,7 +1234,7 @@ async function mandarInstrucao(i, texto, avisos) {
   if (avisos) await i.followUp({ content: avisos.trim(), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
-// Botão do #muse-principal: faz o mesmo que o comando, com as mesmas respostas.
+// Botão do #muse-painel: faz o mesmo que o comando, com as mesmas respostas.
 function rodarBotao(i, nome, opcoes = {}) {
   i.commandName = nome;
   i.options = { getString: (k) => opcoes[k] ?? null, getBoolean: (k) => opcoes[k] ?? null };
@@ -1392,7 +1392,7 @@ async function aoBotaoSuporte(i) {
 // Botão com o link pessoal do painel. Só depois de conferir que é o dono, e só ele vê.
 function abrirPainel(i, lang, antes = '') {
   const botao = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(tc(lang).btPainel).setURL(painelDono.link(i.guild.id, i.user.id, lang));
-  return i.reply({ content: (antes ? antes + '\n\n' : '') + tc(lang).painel, components: [new ActionRowBuilder().addComponents(botao)], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+  return i.reply({ content: (antes ? antes + '\n\n' : '') + tc(lang).painel, components: [new ActionRowBuilder().addComponents(botao, canalPrincipal.botaoMais(lang))], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
 // O plano do servidor, com o botão de pedir o teste (se ainda não teve) e os de assinar.
@@ -1555,9 +1555,9 @@ const cmds = criarComandos({ vozNatural,
   conta: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
 });
 
-// O #muse-principal: os botões da IA principal.
+// O #muse-painel: os botões da IA principal.
 const canalPrincipal = criarCanalPrincipal({
-  client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, sairDaCall, marcar: marcarIa, log,
+  client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, botaoTicket: (lang) => tickets.botaoAbrir(lang), marcar: marcarIa, log,
   idiomaServ: idiomaDoServidor, mudarIdioma: idioma.mudar, rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
   preparar: (i, casa) => prepararCall(i, tx(idiomaDe(i.locale)), casa),
   nomeDe: quemDe, mostrarPadrao: mandarLinkPadrao,

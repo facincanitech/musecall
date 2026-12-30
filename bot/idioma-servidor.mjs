@@ -1,5 +1,5 @@
 // O idioma do que o bot escreve nos canais do servidor. Muito servidor brasileiro
-// está em inglês no Discord: vale o que o dono escolheu no #muse-principal e, sem
+// está em inglês no Discord: vale o que o dono escolheu no #muse-painel e, sem
 // escolha, o de quem usou o /musecall primeiro. Só sem nada disso, o do Discord.
 //
 // Mudou (ou o bot só aprendeu depois de criar os canais): traduz os nomes, os

@@ -23,10 +23,12 @@ falam por este mesmo bot.**
   precisa colar de novo. Num navegador novo, ela cola o token e você confirma
   com um clique no `#muse-comandos`. Sem `ia`, o nome é "Muse"; `ia:nenhuma`
   tira a flag.
-- **`#muse-principal`** (todos veem e clicam, ninguém escreve): 4 botões. **Chamar
+- **`#muse-painel`** (todos veem e clicam, ninguém escreve): 5 botões. **Chamar
   Muse principal** e **Chamar Muse padrão** (o `/musecall`) são livres: qualquer um
-  convida. **Tirar da call** e **Mais opções** (trocar a principal e os outros
-  comandos) são só do dono. Se o bot não está na call, ele entra; se o Muse já está
+  convida. **Planos** mostra o plano e o botão de assinar, e **Suporte** abre um ticket
+  (pro dono, também quando a IA de suporte pode entrar). **Guardião** é só do dono. Pra
+  tirar o bot da call, é só desconectar ele no Discord. **Mais opções** (trocar a
+  principal, voz, idioma, registro e trocar links) vem no `/musecall-config`. Se o bot não está na call, ele entra; se o Muse já está
   on, só confirma, com os botões **Escolher voz** (a do Muse de quem clicou) e
   **Preciso do link**. O link do principal, com o
   token, só o dono recebe. A sala da IA principal vai junto pra call em que ela é
@@ -401,7 +403,7 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `permissoes.mjs` | O que a IA principal faz automático, por comando, e os níveis prontos. |
 | `suporte.mjs` | A IA de suporte: acesso fixo (feito em `docs/admin.html`), chamado do dono e a sala temporária de cada visita (`docs/suporte.html`). |
 | `tickets.mjs` | Os tickets do servidor do suporte: abrir, responder, chamar pra call, chamar o dono e encerrar. |
-| `canal-principal.mjs` | O `#muse-principal`: os botões da IA principal e a sala fixa dela. |
+| `canal-principal.mjs` | O `#muse-painel`: os botões da IA principal e a sala fixa dela. |
 | `idioma-servidor.mjs` | O idioma dos canais do servidor (o das calls, ou o que o dono escolhe em **Configuração**) e a tradução do que já existe. |
 | `email.mjs` | O e-mail pra IA de suporte quando alguém espera (Resend). |
 | `painel-dono.mjs` | A parte do bot do painel de cada dono (`docs/painel.html`): link de 30 min e gravar as permissões. |
