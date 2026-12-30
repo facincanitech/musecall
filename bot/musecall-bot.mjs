@@ -1610,6 +1610,15 @@ client.once(Events.ClientReady, async (c) => {
   guardiao.comecar();
   museguard.ligar();
   avisarPlanos().catch(() => {});
+  // Mudou de plano (pagou, venceu, liberei no painel): os botões do #muse-painel mudam junto.
+  const planoVisto = new Map();
+  setInterval(() => {
+    for (const g of client.guilds.cache.values()) {
+      const agora = full(g.id), antes = planoVisto.get(g.id);
+      planoVisto.set(g.id, agora);
+      if (antes !== undefined && antes !== agora) canalPrincipal.atualizar(g).catch((e) => log('painel no plano novo falhou', e.message));
+    }
+  }, 20 * 1000);
   setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
   if (process.env.MERCADOPAGO_ACCESS_TOKEN) {
     const ver = () => pagamento.verTodos().catch((e) => log('conferir pagamentos falhou', e.message));

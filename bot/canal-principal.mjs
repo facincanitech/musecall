@@ -18,6 +18,7 @@ import { tSup } from './suporte.mjs';
 export const TEXTOS_CANAL_PRINCIPAL = {
   pt: {
     canal: 'muse-painel', topico: 'Botões do MuseCall: chamar os Muses, Guardião, suporte e planos.',
+    painelGratis: '## 🎙️ MuseCall\n**Entre numa call e chame:**\n🎙️ **Chamar Muse padrão**: traz o seu Muse pra conversar.\n\n🛟 **Suporte**: abre um ticket com a equipe do MuseCall.\n💎 **Planos**: o Muse principal, com os comandos e o Guardião, é do Plus.\n\n-# Pra tirar o MuseCall da call: clique nele com o botão direito e em Desconectar.',
     painel: (ia) => `## 🎙️ MuseCall\n**Entre numa call e chame:**\n👑 **Chamar Muse principal**: ${ia ? 'traz **' + ia + '**.' : 'traz a IA que cuida do servidor. O dono escolhe o nome.'}\n🎙️ **Chamar Muse padrão**: traz o seu próprio Muse${ia ? ', que não é ' + ia : ''}.\n\n**Do servidor:**\n🛡️ **Guardião**: liga ou desliga a moderação da call (só o dono).\n🛟 **Suporte**: abre um ticket com a equipe do MuseCall.\n💎 **Planos**: o plano deste servidor e como assinar.\n\n-# Pra tirar o MuseCall da call: clique nele com o botão direito e em Desconectar.`,
     mais: '**⚙️ Mais opções**',
     resto: '👑 **Trocar principal**: muda qual IA é a principal, ou gera um token novo.\n🎨 **Voz**: a voz do Muse.\n🔧 **Configuração**: painel, idioma, autonomia e sons.\n📜 **Registro**: o que as IAs fizeram.\n♻️ **Trocar links**: só se algum link vazou.',
@@ -39,6 +40,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   },
   en: {
     canal: 'muse-panel', topico: 'MuseCall buttons: bring the Muses, Guardian, support and plans.',
+    painelGratis: '## 🎙️ MuseCall\n**Join a call and bring:**\n🎙️ **Bring regular Muse**: brings your Muse to talk.\n\n🛟 **Support**: opens a ticket with the MuseCall team.\n💎 **Plans**: the main Muse, with the commands and the Guardian, is on Plus.\n\n-# To take MuseCall out of the call: right-click it and choose Disconnect.',
     painel: (ia) => `## 🎙️ MuseCall\n**Join a call and bring:**\n👑 **Bring main Muse**: ${ia ? 'brings **' + ia + '**.' : 'brings the AI that looks after the server. The owner picks the name.'}\n🎙️ **Bring regular Muse**: brings your own Muse${ia ? ', other than ' + ia : ''}.\n\n**For the server:**\n🛡️ **Guardian**: turns call moderation on or off (owner only).\n🛟 **Support**: opens a ticket with the MuseCall team.\n💎 **Plans**: this server’s plan and how to subscribe.\n\n-# To take MuseCall out of the call: right-click it and choose Disconnect.`,
     mais: '**⚙️ More options**',
     resto: '👑 **Change main**: picks another main AI, or makes a new token.\n🎨 **Voice**: the Muse’s voice.\n🔧 **Settings**: panel, language, autonomy and sounds.\n📜 **Log**: what the AIs did.\n♻️ **Replace links**: only if a link leaked.',
@@ -60,6 +62,7 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   },
   es: {
     canal: 'muse-panel', topico: 'Botones de MuseCall: traer a los Muses, Guardián, soporte y planes.',
+    painelGratis: '## 🎙️ MuseCall\n**Entra en una llamada y trae:**\n🎙️ **Traer Muse normal**: trae a tu Muse para conversar.\n\n🛟 **Soporte**: abre un ticket con el equipo de MuseCall.\n💎 **Planes**: el Muse principal, con los comandos y el Guardián, es del Plus.\n\n-# Para sacar a MuseCall de la llamada: haz clic derecho en él y pulsa Desconectar.',
     painel: (ia) => `## 🎙️ MuseCall\n**Entra en una llamada y trae:**\n👑 **Traer Muse principal**: ${ia ? 'trae a **' + ia + '**.' : 'trae la IA que cuida el servidor. El dueño elige el nombre.'}\n🎙️ **Traer Muse normal**: trae a tu propio Muse${ia ? ', que no es ' + ia : ''}.\n\n**Del servidor:**\n🛡️ **Guardián**: enciende o apaga la moderación de la llamada (solo el dueño).\n🛟 **Soporte**: abre un ticket con el equipo de MuseCall.\n💎 **Planes**: el plan de este servidor y cómo suscribirse.\n\n-# Para sacar a MuseCall de la llamada: haz clic derecho en él y pulsa Desconectar.`,
     mais: '**⚙️ Más opciones**',
     resto: '👑 **Cambiar principal**: cambia cuál es la IA principal, o genera un token nuevo.\n🎨 **Voz**: la voz del Muse.\n🔧 **Configuración**: panel, idioma, autonomía y sonidos.\n📜 **Registro**: lo que hicieron las IAs.\n♻️ **Cambiar enlaces**: solo si se filtró un enlace.',
@@ -107,6 +110,13 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
   function mensagem(guild) {
     const t = tPrincipal(idiomaServ(guild));
     const pr = principalDe(guild);
+    // No Grátis só tem o Muse padrão: nem mostra o principal e o Guardião.
+    if (!full(guild.id)) {
+      return {
+        content: t.painelGratis, allowedMentions: { parse: [] },
+        components: [new ActionRowBuilder().addComponents(bt('padrao', t.btPadrao, '🎙️', ButtonStyle.Success), bt('suporte', t.btSuporte, '🛟'), bt('plano', t.btPlanos, '💎'))],
+      };
+    }
     return {
       // Com o nome de fábrica, o texto geral: "um Muse que não é Muse" não diz nada.
       content: t.painel(pr && normNome(pr.ia) !== 'muse' ? semMarca(pr.ia) : ''), allowedMentions: { parse: [] },
@@ -307,7 +317,7 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const t = tPrincipal(idiomaDe(i.locale));
     const dono = i.user.id === i.guild.ownerId;
     const [, acao, escolha] = i.customId.split(':');
-    if (['chamar', 'trocar'].includes(acao)) { const no = semPrincipal(i); if (no) return no; }
+    if (['chamar', 'marcar'].includes(acao)) { const no = semPrincipal(i); if (no) return no; }
     if (acao === 'chamar' || acao === 'padrao') return chamar(i, t, dono, acao === 'chamar');
     if (acao === 'link' && (dono || escolha === 'padrao')) return chamar(i, t, dono, escolha === 'principal', true);
     if (acao === 'minhavoz') {
