@@ -86,7 +86,7 @@ export const tPrincipal = (lang) => TEXTOS_CANAL_PRINCIPAL[lang] || TEXTOS_CANAL
 // marcar(i, nome): o mesmo do /musecall-principal. mostrarLink(i, cfg, voz): link e
 // token na resposta já adiada. mostrarPadrao(i, est, voz, avisos): o link do Muse da
 // pessoa. nomeDe(i): o nome dela, como vai no link.
-export function criarCanalPrincipal({ client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, mostrarPadrao, nomeDe, esperaMuse = 4000, semPrincipal = () => null, botaoTicket, rodar, vozes, idiomaServ = (g) => idiomaDe(g.preferredLocale), mudarIdioma, estadoGuardiao, log = () => {} }) {
+export function criarCanalPrincipal({ client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, mostrarPadrao, nomeDe, esperaMuse = 4000, semPrincipal = () => null, full = () => true, botaoTicket, rodar, vozes, idiomaServ = (g) => idiomaDe(g.preferredLocale), mudarIdioma, estadoGuardiao, log = () => {} }) {
   const privado = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   const semMarca = (s) => String(s || '').replace(/[*_`~|\\<>@]/g, '');
 
@@ -290,7 +290,7 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
         content: t.ajustes, flags: MessageFlags.Ephemeral,
         components: [
           menu('config:idioma', t.escolhaIdioma, Object.entries(IDIOMAS).map(([value, name]) => ({ name, value }))),
-          menu('config:autonomia', t.escolhaAut, AUTONOMIAS.map((v) => ({ name: tc(lang).escolha[v], value: v }))),
+          ...(full(i.guild.id) ? [menu('config:autonomia', t.escolhaAut, AUTONOMIAS.map((v) => ({ name: tc(lang).escolha[v], value: v })))] : []),
           menu('config:sons', t.escolhaSons, ['ligar', 'desligar'].map((v) => ({ name: tAvisos(lang).escolha[v], value: v }))),
         ],
       });

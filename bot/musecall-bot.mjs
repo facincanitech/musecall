@@ -1290,9 +1290,14 @@ async function aoComando(i) {
     const lang = idiomaDe(i.locale);
     if (i.user.id !== i.guild.ownerId) return responder(i, tc(lang).soDono);
     const v = i.options.getString('autonomia');
-    if (AUTONOMIAS.includes(v)) cmds.mudarAutonomia(i.guild.id, v);
     const sons = i.options.getString('sons');
     if (sons) { (servidores[i.guild.id] ||= {}).sons = sons === 'ligar'; salvarServidores(); }
+    // No Grátis só os sons são dele: o resto é da IA principal.
+    if (!full(i.guild.id)) {
+      const r = respostaPlano(i.guild, lang);
+      return i.reply({ ...r, content: (sons ? tAvisos(lang).mudou[sons] + '\n\n' : '') + r.content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    }
+    if (AUTONOMIAS.includes(v)) cmds.mudarAutonomia(i.guild.id, v);
     return abrirPainel(i, lang, (v ? tc(lang).mudou[v] + '\n\n' : '') + (sons ? tAvisos(lang).mudou[sons] + '\n\n' : '') + cmds.resumoConfig(i.guild, lang));
   }
 
@@ -1439,7 +1444,10 @@ function avisarDono(gid, montar) {
   if (!guild) return;
   const lang = idiomaDoServidor(guild);
   const canal = guild.channels.cache.get(servidores[gid]?.canais?.comandos);
-  canal?.send({ content: `<@${guild.ownerId}> ${montar(tp(lang), (h) => dataDoPlano(lang, fusoDo(guild), h))}`, allowedMentions: { users: [guild.ownerId] } })
+  const texto = montar(tp(lang), (h) => dataDoPlano(lang, fusoDo(guild), h));
+  const noPrivado = () => client.users.send(guild.ownerId, { content: `**${guild.name}**: ${texto}`, allowedMentions: { parse: [] } });
+  // Sem o #muse-comandos (apagaram), vai no privado do dono: quem pagou precisa saber.
+  Promise.resolve(canal ? canal.send({ content: `<@${guild.ownerId}> ${texto}`, allowedMentions: { users: [guild.ownerId] } }).catch(noPrivado) : noPrivado())
     .catch((e) => log('aviso do plano falhou', e.message));
 }
 
@@ -1563,7 +1571,7 @@ const cmds = criarComandos({ vozNatural,
 
 // O #muse-painel: os botões da IA principal.
 const canalPrincipal = criarCanalPrincipal({
-  client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, botaoTicket: (lang) => tickets.botaoAbrir(lang), marcar: marcarIa, log, semPrincipal: (i) => (full(i.guild.id) ? null : principalSoNoPlus(i)),
+  client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, botaoTicket: (lang) => tickets.botaoAbrir(lang), marcar: marcarIa, log, full, semPrincipal: (i) => (full(i.guild.id) ? null : principalSoNoPlus(i)),
   idiomaServ: idiomaDoServidor, mudarIdioma: idioma.mudar, rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
   preparar: (i, casa) => prepararCall(i, tx(idiomaDe(i.locale)), casa),
   nomeDe: quemDe, mostrarPadrao: mandarLinkPadrao,

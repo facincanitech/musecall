@@ -1377,11 +1377,12 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   // Lembretes vencidos: avisa no canal dos Muses (marcando o dono) e fala na call.
   async function verLembretes() {
     const agora = Date.now();
-    for (const s of Object.values(servidores)) {
+    for (const [gid, s] of Object.entries(servidores)) {
       const vencidos = (s.lembretes || []).filter((l) => l.quando <= agora);
       if (!vencidos.length) continue;
       s.lembretes = s.lembretes.filter((l) => l.quando > agora);
       salvarServidores();
+      if (!full(gid)) continue; // lembrete é do Plus
       for (const l of vencidos) {
         const a = ta(l.lang);
         const canal = client.channels.cache.get(l.canal) || await client.channels.fetch(l.canal).catch(() => null);
@@ -1402,7 +1403,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   // servidor, e vem ligada por padrão).
   async function aoEntrouNoServidor(m) {
     const bv = servidores[m.guildId]?.boasVindas;
-    if (!bv) return;
+    if (!bv || !full(m.guildId)) return; // é do Plus: no Grátis fica guardado, parado
     const canal = m.guild.channels.cache.get(bv.canal);
     if (!canal) return;
     const a = ta(bv.lang);

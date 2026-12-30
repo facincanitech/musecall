@@ -1,6 +1,6 @@
 // Planos do MuseCall, por servidor: Grátis, Plus (R$ 29,90/mês) e Pro (R$ 59,90/mês).
-// Grátis: o bot na call, as vozes básicas, a transcrição, a fila e o que qualquer IA
-//   usa (/ajuda, /canais, /voz, /plano).
+// Grátis: o bot na call, as vozes básicas, a transcrição, a fila e a escolha da
+//   voz (/voz, /plano). Sem comandos, IA principal nem Guardião.
 // Plus: a IA moderadora (os outros comandos da IA principal: organização, eventos,
 //   sorteios, backup…), o Guardião e a ata. Vozes básicas.
 // Pro: tudo do Plus e as vozes naturais, com limite por mês (cota.mjs).

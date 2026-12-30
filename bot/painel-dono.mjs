@@ -55,6 +55,7 @@ export function criarPainelDono({ client, servidores, salvarServidores, full = (
     if (!c || c.ate < Date.now() || !guild || guild.ownerId !== c.uid) { chaves.delete(chave); return responder(res, 401, { erro: 'link' }); }
     if (req.method === 'GET') return responder(res, 200, estado(c, guild));
     if (req.method !== 'POST') return responder(res, 405, { erro: 'metodo' });
+    if (!full(c.gid)) return responder(res, 403, { erro: 'plano' }); // no Grátis não tem IA principal
     let corpo;
     try { corpo = await lerCorpo(req); } catch { return responder(res, 400, { erro: 'pedido' }); }
     if (!gravarPermissoes((servidores[c.gid] ||= {}), corpo?.permissoes)) return responder(res, 400, { erro: 'pedido' });
