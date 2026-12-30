@@ -7,6 +7,7 @@
 // - Devolvido ou contestado: os 30 dias saem.
 // - Só vende com a credencial de verdade (a de teste aceita cartão de mentira).
 // No diário, nunca quem pagou: só o número do pagamento e o servidor.
+import { randomUUID } from 'node:crypto';
 import { NOMES, PRECOS, UM_DIA, somarDias, tirarDias } from './planos.mjs';
 
 export const DIAS = 30;
@@ -47,6 +48,20 @@ export function criarPagamento({ token, urlBot, servidores, salvarServidores, te
     }, `${gid}-${nivel}-${Date.now()}`);
     if (!/^https:\/\/([\w-]+\.)*mercadopago\.com(\.br)?\//.test(j.init_point || '')) throw new Error('Mercado Pago: sem link');
     return j.init_point;
+  }
+
+  // Pix direto, com o QR code pra mostrar no site. Vale 30 min.
+  async function criarPix(gid, nivel, email) {
+    if (!PRECOS[nivel]) throw new Error('plano desconhecido');
+    const j = await pedir('/v1/payments', {
+      transaction_amount: PRECOS[nivel], description: `MuseCall ${NOMES[nivel]}, ${DIAS} dias`, payment_method_id: 'pix', payer: { email },
+      external_reference: `musecall:${gid}:${nivel}`, metadata: { preco: PRECOS[nivel] },
+      notification_url: urlBot + '/pagamento/aviso?source_news=webhooks',
+      date_of_expiration: new Date(Date.now() + 30 * 60 * 1000).toISOString().replace('Z', '+00:00'),
+    }, randomUUID());
+    const d = j.point_of_interaction?.transaction_data;
+    if (!d?.qr_code || !d.qr_code_base64) throw new Error('Mercado Pago: sem QR code');
+    return { codigo: d.qr_code, qr: d.qr_code_base64, vence: Date.now() + 30 * 60 * 1000 };
   }
 
   // p: o pagamento como a API devolve. Cada um vale uma vez só.
@@ -116,5 +131,5 @@ export function criarPagamento({ token, urlBot, servidores, salvarServidores, te
     return true;
   }
 
-  return { conferir, criarLink, aplicar, verTodos, atender, real: () => real };
+  return { conferir, criarLink, criarPix, aplicar, verTodos, atender, real: () => real };
 }

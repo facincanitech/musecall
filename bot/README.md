@@ -108,12 +108,15 @@ call vazia por 1 minuto, o bot sai sozinho. Se o pessoal mudou de call, ele vai
 junto (ou se alguém arrastar o bot), com os mesmos links: só pra call aberta a
 todos do servidor ou de volta pra de origem, e avisa quem está nela.
 
-**MuseGuard (opcional):** um segundo bot, só pra Sentinela e a Ronda do
-Guardião. Um bot do Discord só fica numa call por servidor: com o MuseGuard, o
-MuseCall continua com os Muses e ele vigia as outras calls. Ele só ouve e fala;
-quem muta, tira e registra é o MuseCall. Roda no mesmo processo, com
-`GUARDIAO_TOKEN` no `.env` (não precisa de nenhum Intent privilegiado). O
-convite aparece no `/musecall-guardiao`. Sem ele, o MuseCall ronda sozinho.
+**Dois bots, um programa.** O MuseCall Free (`DISCORD_TOKEN`) só entra na call e
+fala, sem comando nenhum. O MuseCall Plus (`GUARDIAO_TOKEN`; era o MuseGuard) tem
+o Muse principal, os comandos e o Guardião, e fica bloqueado até o servidor ter o
+plano liberado (pago, teste ou parceiro). Também valem os nomes
+`MUSECALL_FREE_TOKEN` e `MUSECALL_PLUS_TOKEN`. Com os dois no mesmo servidor, eles
+usam os mesmos canais (`dupla.mjs`). O Plus precisa dos três Intents privilegiados.
+A assinatura é em `docs/assinar.html`: pra o Discord devolver a pessoa pra ela,
+cadastre esse endereço no app do Plus (OAuth2 → Redirects). Sem o token do Plus,
+um bot só faz tudo.
 
 **Uma voz de cada vez:** o bot lê as respostas dos Muses uma por vez, na ordem
 em que chegaram (resposta que esperou mais de 30 s cai). A página de cada Muse
@@ -424,6 +427,9 @@ conta como visita: por isso o bot visita a própria página (`/saude`) a cada
 | `armazem.mjs` | Onde ficam os canais ligados: Supabase Storage (com as chaves no `.env`) ou só o `canais.json`. |
 | `publicar.mjs` | Põe o bot no ar no Render, ou atualiza. |
 | `.env` | Token do Discord e chaves do Supabase, do Render, do Cloudflare e da Fish. **Nunca vai pro git.** |
+| `dupla.mjs` | O que o MuseCall Free e o Plus dividem. |
+| `assinar.mjs` | A assinatura pelo site: Pix com QR code e link do cartão. |
+| `canais-plus.json` | O mesmo que o `canais.json`, do MuseCall Plus. **Nunca vai pro git.** |
 | `canais.json` | Os canais ligados, o código da sala e a chave dos links pessoais de cada um (com o Supabase, é só cópia de reserva). **Nunca vai pro git**: quem tem esse código lê a conversa. |
 | `servidores.json` | O que cada servidor configurou: plano (teste, Plus, Pro), IA principal (com a chave dela), Guardião, a voz que cada pessoa escolheu pro Muse dela, os canais do MuseCall, boas-vindas, regras, canal de registro, fuso, lembretes, canais trancados (como eram antes) e o histórico dos comandos. Também fica no Supabase. **Nunca vai pro git.** |
 | `musecall-bot.log` | Diário, pra investigar problemas. Grava quem entra e sai (das IAs, o nome e o dono) e cada comando de IA (quem, qual, como acabou). Não grava token, link, chave, o que se fala nem o texto dos comandos. |

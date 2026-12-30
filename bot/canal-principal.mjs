@@ -18,6 +18,9 @@ import { tSup } from './suporte.mjs';
 export const TEXTOS_CANAL_PRINCIPAL = {
   pt: {
     canal: 'muse-painel', topico: 'Botões do MuseCall: chamar os Muses, Guardião, suporte e planos.',
+    painelFree: '## 🎙️ MuseCall Free\n**Entre numa call e chame:**\n🎙️ **Chamar Muse padrão**: traz o seu Muse pra conversar. Qualquer pessoa pode.\n\n🛟 **Suporte**: abre um ticket com a equipe do MuseCall.\n💎 **MuseCall Plus**: o bot com o Muse principal, os comandos e o Guardião.\n\n-# Pra tirar o bot da call: clique nele com o botão direito e em Desconectar.',
+    painelAssinar: '## 👑 MuseCall Plus\nEste bot é do plano **Plus** e ainda está desligado neste servidor.\n\nCom ele, o dono chama o **Muse principal**: comandos do Discord, autonomia, Guardião da call, ata, eventos e backup.\n\n**Pra ligar:** clique em **Assinar o Plus** e pague por Pix ou cartão. Ele liga sozinho.',
+    btAssinar: 'Assinar o Plus', soDonoChama: 'O Muse principal é só do dono do servidor. Pra trazer o seu Muse, use 🎙️ **Chamar Muse padrão**, do MuseCall Free.',
     painelGratis: '## 🎙️ MuseCall\n**Entre numa call e chame:**\n🎙️ **Chamar Muse padrão**: traz o seu Muse pra conversar.\n\n🛟 **Suporte**: abre um ticket com a equipe do MuseCall.\n💎 **Planos**: o Muse principal, com os comandos e o Guardião, é do Plus.\n\n-# Pra tirar o MuseCall da call: clique nele com o botão direito e em Desconectar.',
     painel: (ia) => `## 🎙️ MuseCall\n**Entre numa call e chame:**\n👑 **Chamar Muse principal**: ${ia ? 'traz **' + ia + '**.' : 'traz a IA que cuida do servidor. O dono escolhe o nome.'}\n🎙️ **Chamar Muse padrão**: traz o seu próprio Muse${ia ? ', que não é ' + ia : ''}.\n\n**Do servidor:**\n🛡️ **Guardião**: liga ou desliga a moderação da call (só o dono).\n🛟 **Suporte**: abre um ticket com a equipe do MuseCall.\n💎 **Planos**: o plano deste servidor e como assinar.\n\n-# Pra tirar o MuseCall da call: clique nele com o botão direito e em Desconectar.`,
     mais: '**⚙️ Mais opções**',
@@ -40,6 +43,9 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   },
   en: {
     canal: 'muse-panel', topico: 'MuseCall buttons: bring the Muses, Guardian, support and plans.',
+    painelFree: '## 🎙️ MuseCall Free\n**Join a call and bring:**\n🎙️ **Bring regular Muse**: brings your Muse to talk. Anyone can.\n\n🛟 **Support**: opens a ticket with the MuseCall team.\n💎 **MuseCall Plus**: the bot with the main Muse, the commands and the Guardian.\n\n-# To take the bot out of the call: right-click it and choose Disconnect.',
+    painelAssinar: '## 👑 MuseCall Plus\nThis bot is part of the **Plus** plan and is still off on this server.\n\nWith it, the owner brings the **main Muse**: Discord commands, autonomy, call Guardian, minutes, events and backup.\n\n**To turn it on:** click **Subscribe to Plus** and pay by Pix or card. It turns on by itself.',
+    btAssinar: 'Subscribe to Plus', soDonoChama: 'The main Muse is only for the server owner. To bring your own Muse, use 🎙️ **Bring regular Muse**, from MuseCall Free.',
     painelGratis: '## 🎙️ MuseCall\n**Join a call and bring:**\n🎙️ **Bring regular Muse**: brings your Muse to talk.\n\n🛟 **Support**: opens a ticket with the MuseCall team.\n💎 **Plans**: the main Muse, with the commands and the Guardian, is on Plus.\n\n-# To take MuseCall out of the call: right-click it and choose Disconnect.',
     painel: (ia) => `## 🎙️ MuseCall\n**Join a call and bring:**\n👑 **Bring main Muse**: ${ia ? 'brings **' + ia + '**.' : 'brings the AI that looks after the server. The owner picks the name.'}\n🎙️ **Bring regular Muse**: brings your own Muse${ia ? ', other than ' + ia : ''}.\n\n**For the server:**\n🛡️ **Guardian**: turns call moderation on or off (owner only).\n🛟 **Support**: opens a ticket with the MuseCall team.\n💎 **Plans**: this server’s plan and how to subscribe.\n\n-# To take MuseCall out of the call: right-click it and choose Disconnect.`,
     mais: '**⚙️ More options**',
@@ -62,6 +68,9 @@ export const TEXTOS_CANAL_PRINCIPAL = {
   },
   es: {
     canal: 'muse-panel', topico: 'Botones de MuseCall: traer a los Muses, Guardián, soporte y planes.',
+    painelFree: '## 🎙️ MuseCall Free\n**Entra en una llamada y trae:**\n🎙️ **Traer Muse normal**: trae a tu Muse para conversar. Cualquiera puede.\n\n🛟 **Soporte**: abre un ticket con el equipo de MuseCall.\n💎 **MuseCall Plus**: el bot con el Muse principal, los comandos y el Guardián.\n\n-# Para sacar el bot de la llamada: haz clic derecho en él y pulsa Desconectar.',
+    painelAssinar: '## 👑 MuseCall Plus\nEste bot es del plan **Plus** y todavía está apagado en este servidor.\n\nCon él, el dueño trae al **Muse principal**: comandos de Discord, autonomía, Guardián de la llamada, acta, eventos y respaldo.\n\n**Para encenderlo:** pulsa **Suscribirse al Plus** y paga por Pix o tarjeta. Se enciende solo.',
+    btAssinar: 'Suscribirse al Plus', soDonoChama: 'El Muse principal es solo del dueño del servidor. Para traer a tu Muse, usa 🎙️ **Traer Muse normal**, de MuseCall Free.',
     painelGratis: '## 🎙️ MuseCall\n**Entra en una llamada y trae:**\n🎙️ **Traer Muse normal**: trae a tu Muse para conversar.\n\n🛟 **Soporte**: abre un ticket con el equipo de MuseCall.\n💎 **Planes**: el Muse principal, con los comandos y el Guardián, es del Plus.\n\n-# Para sacar a MuseCall de la llamada: haz clic derecho en él y pulsa Desconectar.',
     painel: (ia) => `## 🎙️ MuseCall\n**Entra en una llamada y trae:**\n👑 **Traer Muse principal**: ${ia ? 'trae a **' + ia + '**.' : 'trae la IA que cuida el servidor. El dueño elige el nombre.'}\n🎙️ **Traer Muse normal**: trae a tu propio Muse${ia ? ', que no es ' + ia : ''}.\n\n**Del servidor:**\n🛡️ **Guardián**: enciende o apaga la moderación de la llamada (solo el dueño).\n🛟 **Soporte**: abre un ticket con el equipo de MuseCall.\n💎 **Planes**: el plan de este servidor y cómo suscribirse.\n\n-# Para sacar a MuseCall de la llamada: haz clic derecho en él y pulsa Desconectar.`,
     mais: '**⚙️ Más opciones**',
@@ -89,7 +98,9 @@ export const tPrincipal = (lang) => TEXTOS_CANAL_PRINCIPAL[lang] || TEXTOS_CANAL
 // marcar(i, nome): o mesmo do /musecall-principal. mostrarLink(i, cfg, voz): link e
 // token na resposta já adiada. mostrarPadrao(i, est, voz, avisos): o link do Muse da
 // pessoa. nomeDe(i): o nome dela, como vai no link.
-export function criarCanalPrincipal({ client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, mostrarPadrao, nomeDe, esperaMuse = 4000, semPrincipal = () => null, full = () => true, botaoTicket, rodar, vozes, idiomaServ = (g) => idiomaDe(g.preferredLocale), mudarIdioma, estadoGuardiao, log = () => {} }) {
+// corpo: 'free', 'plus' ou 'unico' (um bot só). Os dois bots usam o mesmo canal, cada
+// um com o seu cartão. outroAqui(gid): o outro bot também está no servidor.
+export function criarCanalPrincipal({ corpo = 'unico', outroAqui = () => false, linkAssinar = () => '', client, servidores, salvarServidores, canais, pontes, principalDe, preparar, marcar, mostrarLink, mostrarPadrao, nomeDe, esperaMuse = 4000, semPrincipal = () => null, full = () => true, botaoTicket, rodar, vozes, idiomaServ = (g) => idiomaDe(g.preferredLocale), mudarIdioma, estadoGuardiao, log = () => {} }) {
   const privado = (i, content) => i.reply({ content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   const semMarca = (s) => String(s || '').replace(/[*_`~|\\<>@]/g, '');
 
@@ -107,8 +118,13 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     salvarServidores();
   }
 
+  const MSG = corpo === 'plus' ? 'principalMsgPlus' : 'principalMsg'; // o cartão deste bot
+  const link = (nome, url) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(nome).setURL(url);
   function mensagem(guild) {
     const t = tPrincipal(idiomaServ(guild));
+    const linha = (...b) => [new ActionRowBuilder().addComponents(b)];
+    if (corpo === 'free') return { content: t.painelFree, allowedMentions: { parse: [] }, components: linha(bt('padrao', t.btPadrao, '🎙️', ButtonStyle.Success), bt('suporte', t.btSuporte, '🛟'), link('MuseCall Plus', linkAssinar(guild.id))) };
+    if (corpo === 'plus' && !full(guild.id)) return { content: t.painelAssinar, allowedMentions: { parse: [] }, components: linha(link(t.btAssinar, linkAssinar(guild.id)), bt('plano', t.btPlanos, '💎'), bt('suporte', t.btSuporte, '🛟')) };
     const pr = principalDe(guild);
     // No Grátis só tem o Muse padrão: nem mostra o principal e o Guardião.
     if (!full(guild.id)) {
@@ -117,11 +133,12 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
         components: [new ActionRowBuilder().addComponents(bt('padrao', t.btPadrao, '🎙️', ButtonStyle.Success), bt('suporte', t.btSuporte, '🛟'), bt('plano', t.btPlanos, '💎'))],
       };
     }
+    const semPadrao = corpo === 'plus' && outroAqui(guild.id); // o Muse padrão é com o Free
     return {
       // Com o nome de fábrica, o texto geral: "um Muse que não é Muse" não diz nada.
-      content: t.painel(pr && normNome(pr.ia) !== 'muse' ? semMarca(pr.ia) : ''), allowedMentions: { parse: [] },
+      content: t.painel(pr && normNome(pr.ia) !== 'muse' ? semMarca(pr.ia) : '').split('\n').filter((l) => !semPadrao || !l.startsWith('🎙️')).join('\n').replace('🎙️ MuseCall', corpo === 'plus' ? '👑 MuseCall Plus' : '🎙️ MuseCall'), allowedMentions: { parse: [] },
       components: [
-        [bt('chamar', t.btChamar, '👑', ButtonStyle.Success), bt('padrao', t.btPadrao, '🎙️', ButtonStyle.Primary)],
+        [bt('chamar', t.btChamar, '👑', ButtonStyle.Success), ...(semPadrao ? [] : [bt('padrao', t.btPadrao, '🎙️', ButtonStyle.Primary)])],
         [bt('guardiao', t.btGuardiao, '🛡️'), bt('suporte', t.btSuporte, '🛟'), bt('plano', t.btPlanos, '💎')],
       ].map((l) => new ActionRowBuilder().addComponents(l)),
     };
@@ -174,13 +191,20 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const c = servidores[guild.id]?.canais;
     const cat = c?.categoria && guild.channels.cache.get(c.categoria);
     const eu = guild.members.me;
+    // O outro bot já fez o canal: só põe o cartão deste nele.
+    const pronto = corpo !== 'unico' && c?.principal && !c[MSG] && (guild.channels.cache.get(c.principal) || await guild.channels.fetch(c.principal).catch(() => null));
+    if (pronto) {
+      c[MSG] = (await pronto.send(mensagem(guild))).id;
+      salvarServidores();
+      return pronto;
+    }
     if (!cat || c.principal || !eu?.permissions.has(P.ManageChannels)) return null;
     const t = tPrincipal(idiomaServ(guild));
     const canal = await guild.channels.create({
       name: t.canal, type: ChannelType.GuildText, parent: cat.id, topic: t.topico, reason: 'MuseCall: botões da IA principal',
       permissionOverwrites: permissoes(guild),
     });
-    try { c.principalMsg = (await canal.send(mensagem(guild))).id; }
+    try { c[MSG] = (await canal.send(mensagem(guild))).id; }
     catch (e) { await canal.delete('Sem os botões').catch(() => {}); throw e; }
     c.principal = canal.id;
     c.principalAberto = true;
@@ -199,8 +223,8 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
       const t = tPrincipal(idiomaServ(guild));
       await canal.edit({ name: canal.name.replace(/muse-(principal|main)/, t.canal), topic: t.topico, reason: 'MuseCall: painel' }).catch((e) => log('renomear o painel falhou', e.message));
     }
-    if (!c.principalMsg) return;
-    await canal.messages.edit(c.principalMsg, mensagem(guild)).catch((e) => log('painel da IA principal falhou', e.message));
+    if (!c[MSG]) return;
+    await canal.messages.edit(c[MSG], mensagem(guild)).catch((e) => log('painel da IA principal falhou', e.message));
   }
 
   // O Muse está on nesta sala? O bot acabou de entrar: as páginas abertas levam um
@@ -318,6 +342,7 @@ export function criarCanalPrincipal({ client, servidores, salvarServidores, cana
     const dono = i.user.id === i.guild.ownerId;
     const [, acao, escolha] = i.customId.split(':');
     if (['chamar', 'marcar'].includes(acao)) { const no = semPrincipal(i); if (no) return no; }
+    if (acao === 'chamar' && corpo === 'plus' && !dono) return privado(i, t.soDonoChama); // o principal é só do dono
     if (acao === 'chamar' || acao === 'padrao') return chamar(i, t, dono, acao === 'chamar');
     if (acao === 'link' && (dono || escolha === 'padrao')) return chamar(i, t, dono, escolha === 'principal', true);
     if (acao === 'minhavoz') {

@@ -13,7 +13,7 @@ const ERROS_MAX = 5;
 const ESPERA = 15 * 60 * 1000;
 const hash = (s) => createHash('sha256').update(String(s)).digest();
 
-export function criarPainel({ suporte = null, tickets = null, senha, client, servidores, salvarServidores, planoDo, vozPronta = () => false, pontes = new Map(), log = () => {}, aoLiberarTeste = () => {}, origensExtra = [] }) {
+export function criarPainel({ botsEm = () => [], suporte = null, tickets = null, senha, client, servidores, salvarServidores, planoDo, vozPronta = () => false, pontes = new Map(), log = () => {}, aoLiberarTeste = () => {}, origensExtra = [] }) {
   if (!senha || String(senha).length < 20) return null; // senha curta: painel desligado
   const alvo = hash(senha);
   const origens = new Set([...ORIGENS, ...origensExtra]);
@@ -54,7 +54,7 @@ export function criarPainel({ suporte = null, tickets = null, senha, client, ser
       const pl = planoDo(g.id);
       const call = [...pontes.values()].find((e) => e.voz.guild.id === g.id && e.conexao);
       return {
-        id: g.id, nome: g.name, icone: g.iconURL?.({ size: 64 }) || null, membros: g.memberCount || 0, entrou: g.joinedTimestamp || null,
+        id: g.id, bots: botsEm(g.id), nome: g.name, icone: g.iconURL?.({ size: 64 }) || null, membros: g.memberCount || 0, entrou: g.joinedTimestamp || null,
         plano: pl.tipo, ate: pl.ate || null, testeUsado: !!s.plano?.teste,
         principal: !!s.principal && pl.tipo !== 'gratis', guardiao: !!s.guardiao?.ligado && pl.tipo !== 'gratis', naCall: !!call, voz: { natural: Math.round(usoDoMes(s).natural / 60), basica: Math.round(usoDoMes(s).basica / 60) }, muses: call ? call.ponte.muses().length : 0,
       };

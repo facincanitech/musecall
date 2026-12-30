@@ -114,9 +114,10 @@ const linhas = (s, max) => String(s || '').replace(/[\u0000-\u0009\u000b-\u001f\
 const semMarca = (s) => limpa(s, 40).replace(/[*_`~|\\<>@:]/g, '') || '?';
 const MARCA = /^(🛟|💬) \*\*([^*]+):\*\* ([\s\S]+)$/u; // o que o bot posta em nome da IA e da pessoa
 
-export function criarTickets({ client, servidores, salvarServidores, servidorDoSuporte, suporte, podeNaCall, idiomaServ = (g) => idiomaDe(g.preferredLocale), email = null, log = () => {} }) {
+// gaveta: onde ficam os tickets deste bot (o Free e o Plus têm cada um a sua).
+export function criarTickets({ gaveta = 'tickets', client, servidores, salvarServidores, servidorDoSuporte, suporte, podeNaCall, idiomaServ = (g) => idiomaDe(g.preferredLocale), email = null, log = () => {} }) {
   const casa = () => client.guilds.cache.get(servidorDoSuporte);
-  const todos = () => ((servidores[servidorDoSuporte] ||= {}).tickets ||= {});
+  const todos = () => ((servidores[servidorDoSuporte] ||= {})[gaveta] ||= {});
   const aberto = (id) => { const t = servidorDoSuporte && todos()[id]; return t && !t.fechado ? t : null; };
   // O ticket de um canal, seja o daqui ou o do outro servidor.
   function achar(canal) {

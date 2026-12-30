@@ -27,6 +27,8 @@ import { assinarMsg, chavePessoal, novoSegredo } from '../docs/sala.js';
 import { corrigirMuse, corrigirNomes } from '../docs/voz.js';
 import { Ponte, idiomaDe, limpa, rotuloMuse } from './ponte.mjs';
 import { abrirArmazem } from './armazem.mjs';
+import { criarAssinar } from './assinar.mjs';
+import { botsEm, clienteJunto, comum, corpos, emFila, guildDe, pontesJuntas, ticketsJuntos } from './dupla.mjs';
 import { NINGUEM, normNome, ta } from './acoes.mjs';
 import { criarComandos } from './comandos.mjs';
 import { criarMuseGuard } from './museguard.mjs';
@@ -50,20 +52,28 @@ import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
 import { NOMES, PRECOS, TEXTOS_PLANO, convitePlus, avisoDoPago, avisoDoTeste, dataDoPlano, ehParceiro, lerParceiros, planoDe, semTeste, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
-const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
+// Este arquivo é carregado duas vezes, uma por bot: como 'free' e, por ele, como
+// 'plus'. Sem o token do Plus, um bot só faz tudo (CORPO 'unico').
+try { process.loadEnvFile(path.join(PASTA, '.env')); } catch {}
+// O Guardião é uma função do Plus: o antigo bot MuseGuard virou o MuseCall Plus, com a mesma chave.
+const TOKEN_PLUS = (process.env.MUSECALL_PLUS_TOKEN || process.env.GUARDIAO_TOKEN || '').trim();
+const CORPO = new URL(import.meta.url).searchParams.get('corpo') || (TOKEN_PLUS ? 'free' : 'unico');
+const EH_PLUS = CORPO === 'plus', EH_FREE = CORPO === 'free';
+const NOME_CANAIS = EH_PLUS ? 'canais-plus.json' : 'canais.json';
+const ARQ_CANAIS = path.join(PASTA, NOME_CANAIS); // segredos das salas: nunca vai pro git
+const outroCorpo = () => (EH_PLUS ? corpos.free : EH_FREE ? corpos.plus : null) || null;
 const ARQ_LOG = path.join(PASTA, 'musecall-bot.log');
 const SITE = 'https://facincanitech.github.io/musecall/sala.html';
 const VAZIA_SAI = 60 * 1000; // call sem ninguém por 1 min: o bot sai
 
 // Diário pra investigar o que não dá pra reproduzir. Nunca grava token, link nem o que se fala.
 function log(...partes) {
-  const linha = new Date().toISOString() + ' ' + partes.join(' ');
+  const linha = new Date().toISOString() + ' ' + (EH_PLUS ? '[Plus] ' : '') + partes.join(' ');
   console.log(linha);
   try { fs.appendFileSync(ARQ_LOG, linha + '\n'); } catch {}
 }
 
-try { process.loadEnvFile(path.join(PASTA, '.env')); } catch {}
-const TOKEN = (process.env.DISCORD_TOKEN || '').trim();
+const TOKEN = EH_PLUS ? TOKEN_PLUS : (process.env.MUSECALL_FREE_TOKEN || process.env.DISCORD_TOKEN || '').trim();
 if (!TOKEN) {
   console.log('Falta o token do bot.\nCrie o arquivo bot\\.env com uma linha assim:\n  DISCORD_TOKEN=cole_o_token_aqui\n(o token fica no Discord Developer Portal, aba Bot, botão Reset Token)');
   process.exit(1);
@@ -72,7 +82,7 @@ if (!TOKEN) {
 // O mesmo bot ligado em dois lugares responde tudo em dobro. No PC, se o do
 // Render estiver no ar, nem liga.
 const NUVEM = (process.env.BOT_NA_NUVEM || '').trim().replace(/\/+$/, '');
-if (NUVEM && !process.env.RENDER) {
+if (NUVEM && !process.env.RENDER && !EH_PLUS) {
   const r = await fetch(NUVEM + '/saude', { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null);
   if (r?.pronto) {
     console.log(`O MuseCall Bot já está no ar no Render (${NUVEM}).\nNão ligue ele no PC junto: as respostas sairiam em dobro.`);
@@ -82,7 +92,7 @@ if (NUVEM && !process.env.RENDER) {
   }
 }
 
-const armazem = abrirArmazem({ arqLocal: ARQ_CANAIS, log });
+const armazem = abrirArmazem({ arqLocal: ARQ_CANAIS, objeto: NOME_CANAIS, log });
 // id da call -> { segredo, guild, lang, texto (canal dos Muses), webhook: { id, token, canal }, naCall }
 let canais;
 try {
@@ -96,10 +106,11 @@ const salvar = () => armazem.salvar(canais);
 
 // Config de cada servidor (boas-vindas, regras, registro, fuso, lembretes): outro
 // arquivo no mesmo lugar. Id do servidor -> { boasVindas, regras, registro, fuso, lembretes }.
-const armazemServ = abrirArmazem({ arqLocal: path.join(PASTA, 'servidores.json'), objeto: 'servidores.json', log });
+// Um só pros dois bots: por isso eles usam os mesmos canais.
+const armazemServ = comum.armazem ||= abrirArmazem({ arqLocal: path.join(PASTA, 'servidores.json'), objeto: 'servidores.json', log });
 let servidores;
 try {
-  servidores = await armazemServ.carregar();
+  servidores = comum.servidores ||= await armazemServ.carregar();
 } catch (e) {
   log('não deu pra ler os servidores:', e.message);
   process.exit(1);
@@ -113,11 +124,12 @@ log('servidores parceiros (Plus):', PARCEIROS.size);
 // Quem não ganha os 7 dias grátis, nem instalando de novo (SEM_TESTE no .env, ids).
 for (const gid of lerParceiros(process.env.SEM_TESTE)) semTeste(servidores[gid] ||= {});
 const planoDo = (gid) => planoDe(servidores[gid], gid, PARCEIROS);
-const full = (gid) => temComandos(planoDo(gid)); // o que é do Plus pra cima
+// O que é do Plus. O bot Free nunca tem, nem em servidor que assina: comando é só com o bot Plus.
+const full = (gid) => !EH_FREE && temComandos(planoDo(gid));
 const vozNatural = (gid) => temVozNatural(planoDo(gid)) && vozNaturalPronta();
 const fusoDo = (guild) => idioma.fuso(guild);
 
-const ouvido = criarOuvido({ servicos: ouvidosDoAmbiente(), log });
+const ouvido = comum.ouvido === undefined ? comum.ouvido = criarOuvido({ servicos: ouvidosDoAmbiente(), log }) : comum.ouvido; // a cota é uma só
 log(ouvido ? 'ouvido, na ordem: ' + ouvido.nomes().join(', ') : 'sem chave de transcrição: o bot fala na call, mas não ouve');
 
 const pontes = new Map(); // id da call -> estado (ver abrir())
@@ -335,21 +347,48 @@ const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCa
 // as respostas das IAs), #muse-comandos (pedidos de Confirmar, Guardião e backups)
 // e #muse-log (o registro do que as IAs pedem, feito ou recusado). Privados: só o dono do servidor, quem ele liberar e o bot.
 // Um de cada vez por servidor: convite e /musecall juntos não criam canal em dobro.
-const criandoCanais = new Map();
-function canaisDoServidor(guild) {
-  if (!criandoCanais.has(guild.id)) criandoCanais.set(guild.id, criarCanaisDoServidor(guild).finally(() => criandoCanais.delete(guild.id)));
-  return criandoCanais.get(guild.id);
+// E entre os dois bots também: quem chega depois acha os canais do outro.
+const canaisDoServidor = (guild) => emFila(guild.id, async () => {
+  await outroCorpo()?.darAcesso(guild.id);
+  const r = await criarCanaisDoServidor(guild);
+  await darAcesso(guild.id);
+  return r;
+});
+
+// Canal feito com o outro bot junto: um abre pro outro antes e depois.
+const comOutro = (guild, fazer) => emFila(guild.id, async () => {
+  await outroCorpo()?.darAcesso(guild.id);
+  const r = await fazer();
+  await darAcesso(guild.id);
+  return r;
+});
+
+// Os canais do MuseCall são privados: este bot deixa o outro ver e escrever neles.
+const USA_CANAL = { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, ManageWebhooks: true, AttachFiles: true, EmbedLinks: true, AddReactions: true };
+async function darAcesso(gid) {
+  const guild = client.guilds.cache.get(gid), outro = outroCorpo()?.client;
+  if (!guild || !outro?.user || !outro.guilds.cache.has(gid) || !guild.members.me?.permissions.has(P.ManageRoles)) return;
+  const c = servidores[gid]?.canais || {};
+  for (const nome of ['categoria', 'transcricao', 'comandos', 'log', 'suporte', 'principal']) {
+    const canal = c[nome] && guild.channels.cache.get(c[nome]);
+    if (!canal || canal.permissionOverwrites.cache.get(outro.user.id)?.allow.has([P.ViewChannel, P.SendMessages, P.ManageWebhooks])) continue;
+    await canal.permissionOverwrites.edit(outro.user.id, USA_CANAL, { type: OverwriteType.Member, reason: 'MuseCall: os dois bots usam os mesmos canais' })
+      .catch((e) => log('dar acesso ao outro bot falhou', nome, e.message));
+  }
 }
 
 async function criarCanaisDoServidor(guild) {
   const s = (servidores[guild.id] ||= {});
   const c = (s.canais ||= {});
-  const existe = async (id) => (id ? guild.channels.cache.get(id) || await guild.channels.fetch(id).catch(() => null) : null);
+  // Existe, mas este bot não vê: não cria outro igual.
+  let fechado = false;
+  const existe = async (id) => (id ? guild.channels.cache.get(id) || await guild.channels.fetch(id).catch((e) => { fechado ||= e.code === 50001; return null; }) : null);
   let transcricao = await existe(c.transcricao);
   let comandos = await existe(c.comandos);
   // Servidor de antes do #muse-log ganha ele na próxima call.
   let registro = await existe(c.log);
-  if (transcricao && comandos && registro) return { transcricao, comandos, registro };
+  if (fechado) log('os canais do MuseCall existem, mas este bot não tem acesso', guild.id);
+  if (fechado || (transcricao && comandos && registro)) return { transcricao, comandos, registro };
   const eu = guild.members.me || await guild.members.fetchMe();
   if (!eu.permissions.has(P.ManageChannels)) return { transcricao, comandos, registro };
   const t = tx(idiomaDoServidor(guild));
@@ -359,6 +398,8 @@ async function criarCanaisDoServidor(guild) {
     { id: guild.roles.everyone.id, type: OverwriteType.Role, deny: [P.ViewChannel] },
     { id: eu.id, type: OverwriteType.Member, allow: [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.ManageWebhooks, P.AttachFiles, P.EmbedLinks, P.ManageMessages, P.AddReactions].filter((x) => eu.permissions.has(x)) },
   ];
+  const outro = outroCorpo()?.client;
+  if (outro?.user && outro.guilds.cache.has(guild.id)) privado.push({ id: outro.user.id, type: OverwriteType.Member, allow: Object.keys(USA_CANAL).map((k) => P[k]).filter((x) => eu.permissions.has(x)) });
   try {
     let cat = await existe(c.categoria);
     if (!cat) {
@@ -552,6 +593,7 @@ async function abrir(voz, cfg) {
   });
   // Falas do dono do servidor vão assinadas com a chave da IA principal (👑 na página dela).
   est.ponte.chaveChefe = () => cmds.principalDe(voz.guild)?.token;
+  est.corpo = EH_PLUS ? 'plus' : 'free';
   pontes.set(voz.id, est);
   log('sala aberta pra call', voz.id, voz.guild.name);
   return est;
@@ -570,7 +612,7 @@ async function fechar(id) {
   est.ouvindo.clear();
   est.fila = [];
   est.player?.stop(true);
-  getVoiceConnection(est.voz.guild.id)?.destroy();
+  getVoiceConnection(est.voz.guild.id, GRUPO)?.destroy();
   est.conexao = null;
   await est.ponte.fechar();
   est.webhook?.destroy();
@@ -589,6 +631,7 @@ function aoMuse(est, item) {
   if (est.ultimaFala) log('Muse respondeu |', rotulo, '|', ((Date.now() - est.ultimaFala.hora) / 1000).toFixed(1), 's depois da última fala (' + est.ultimaFala.de + ')');
   escrever(est, rotulo, item.texto, imagemMuse(rotulo));
   cmds.anotar(est, rotulo, item.texto);
+  outroCorpo()?.receberMuse(est.voz.id, item);
   const proprio = item.quem && item.quem.toLowerCase() !== 'muse' ? item.quem : '';
   const fala = textoPraVoz(item.texto);
   donoDoMuse(est, item).then((u) => {
@@ -654,18 +697,22 @@ const humanosNa = (voz) => voz.guild.voiceStates.cache
   .filter((vs) => vs.channelId === voz.id && vs.id !== client.user.id && !vs.member?.user.bot).size;
 
 // O MuseGuard (segundo bot) tem as calls dele à parte: id da call -> est.
-const museguard = criarMuseGuard({ token: (process.env.GUARDIAO_TOKEN || '').trim(), log });
+// Com o MuseCall Plus, ele não existe mais: o token dele é o do Plus, que faz o Guardião.
+const museguard = criarMuseGuard({ token: '', log });
+const GRUPO = 'musecall-' + CORPO; // cada bot com a própria conexão de voz
+// O outro bot, se estiver nesta mesma call.
+const naMesmaCall = (est) => { const o = outroCorpo()?.pontes.get(est.voz.id); return o?.conexao ? o : null; };
 const guardas = new Map();
 const viva = (est) => (est.museguard ? guardas : pontes).get(est.voz.id) === est;
 const largar = (est, motivo) => (est.museguard ? sairGuarda(est, motivo) : sairDaCall(est.voz.id, motivo));
 // Nem o MuseCall nem o MuseGuard se ouvem, e nenhum conta como gente da call.
-const souEu = (uid) => uid === client.user.id || uid === museguard.euId();
+const souEu = (uid) => uid === client.user.id || uid === museguard.euId() || uid === outroCorpo()?.client.user?.id;
 
 async function entrarNaCall(est) {
   const voz = est.voz;
   const con = joinVoiceChannel({
     channelId: voz.id, guildId: voz.guild.id,
-    ...(est.museguard ? { adapterCreator: museguard.adaptador(voz.guild.id), group: 'museguard' } : { adapterCreator: voz.guild.voiceAdapterCreator }),
+    ...(est.museguard ? { adapterCreator: museguard.adaptador(voz.guild.id), group: 'museguard' } : { adapterCreator: voz.guild.voiceAdapterCreator, group: GRUPO }),
     selfDeaf: false, selfMute: false, debug: true,
   });
   // Diário do aperto de mão da criptografia (DAVE): só as linhas de texto da
@@ -732,7 +779,7 @@ async function levarSala(est, voz) {
   if (origem === voz.id) delete est.cfg.em; else est.cfg.em = voz.id;
   salvar();
   try {
-    getVoiceConnection(voz.guild.id)?.destroy();
+    getVoiceConnection(voz.guild.id, GRUPO)?.destroy();
     await entrarNaCall(est);
   } catch (e) {
     est.mudando = false;
@@ -803,6 +850,7 @@ setInterval(guardarUso, 60000);
 
 async function tocarProxima(est) {
   if (est.tocando || est.mudando || !est.conexao || !est.player) return;
+  if (naMesmaCall(est)?.tocando) return; // o outro bot está falando: quando acabar, ele passa a vez
   while (est.fila.length && Date.now() - est.fila[0].hora > FALA_VELHA) { est.fila.shift(); log('fala velha descartada', est.voz.id); }
   if (!est.fila.length) return mostrarVez(est, null);
   est.tocando = true;
@@ -835,6 +883,8 @@ async function tocarProxima(est) {
     avisarSemVoz(est, quem);
   }
   est.tocando = est.soando = false;
+  const outro = naMesmaCall(est);
+  if (outro) outroCorpo().tocarProxima(outro); // um de cada vez
   tocarProxima(est);
 }
 
@@ -843,6 +893,7 @@ async function tocarProxima(est) {
 // MuseCall fica de fora, senão ele transcreveria a voz dos Muses.
 function ouvir(est, uid) {
   if (!ouvido || !est.conexao || est.ouvindo.has(uid) || souEu(uid)) return;
+  if (EH_FREE && naMesmaCall(est)) return; // o Plus está aqui: ele transcreve pros dois
   const fluxo = est.conexao.receiver.subscribe(uid, { end: { behavior: EndBehaviorType.AfterSilence, duration: 700 } });
   est.ouvindo.set(uid, fluxo);
   let pacotes = [], hora = Date.now();
@@ -878,6 +929,7 @@ async function transcrever(est, uid, pacotes, hora) {
     texto = corrigirNomes(corrigirMuse(texto, est.lang), muses);
     // Só tempos, nunca o que foi dito.
     log('ouvi', (pacotes.length * 0.02).toFixed(1), 's de fala |', ouvido.motor(), 'em', Date.now() - t0, 'ms |', texto ? 'virou texto' : 'vazio (silêncio/barulho)', '| hoje:', ouvido.minutosHoje(), 'min');
+    if (texto && EH_PLUS && viva(est)) outroCorpo()?.receberFala(est.voz.id, { nome, texto, hora, dono: uid === guild.ownerId, escrito: !est.soGuarda, foto: membro?.displayAvatarURL({ extension: 'png', size: 128 }) });
     if (texto && viva(est)) guardiao.ouvir(est, membro, texto).catch((e) => log('guardião falhou', e.message));
     // Visita do Guardião: o texto só serve pra ele (não vai pra sala nem pro canal).
     if (texto && pontes.get(est.voz.id) === est && !est.soGuarda) {
@@ -895,6 +947,20 @@ async function transcrever(est, uid, pacotes, hora) {
     const prox = esperaTranscrever.shift();
     if (prox) transcrever(...prox);
   }
+}
+
+// O Plus ouviu uma pessoa numa call em que este bot também está: vai pros Muses daqui.
+function receberFala(id, { nome, texto, hora, dono, escrito, foto }) {
+  const est = pontes.get(id);
+  if (!est?.conexao || est.soGuarda) return;
+  const fala = est.ponte.falaDiscord(nome, texto, hora, dono);
+  est.ultimaFala = { hora: Date.now(), de: 'voz' };
+  if (!escrito) ligarLinha(est, fala, escrever(est, nome + ' 🎙', texto, foto));
+}
+// Um Muse do outro bot respondeu na mesma call: os daqui leem.
+function receberMuse(id, item) {
+  const est = pontes.get(id);
+  if (est?.conexao && !est.soGuarda) est.ponte.repetir({ id: item.id, tipo: 'muse', quem: item.quem, dono: item.dono, texto: item.texto, hora: item.hora });
 }
 
 // Quem está na call (nomes), pra página do Muse mostrar perto da caixa de resposta.
@@ -925,6 +991,8 @@ const cfgDa = (id) => canais[origemDe(canais, id)];
 
 // Garante a sala aberta e o bot dentro da call.
 async function ligar(voz, cfg, avisar) {
+  // Toda entrada em call passa aqui: sem plano liberado, o Plus não entra em nenhuma.
+  if (EH_PLUS && !full(voz.guild.id)) throw new Error('bloqueado: o servidor não tem o Plus');
   const est = pontes.get(voz.id) || await abrir(voz, cfg);
   // O Guardião estava só vigiando e chamaram o bot com /musecall: vira call do MuseCall.
   const virou = avisar && est.soGuarda && est.conexao;
@@ -943,9 +1011,15 @@ async function ligar(voz, cfg, avisar) {
 
 // A IA de suporte vai entrar numa call: garante o bot nela, como no /musecall.
 async function ligarPraSuporte(voz) {
+  // Vai o bot que já está na call; senão o Free, senão o Plus.
+  const dentro = pontesJuntas.get(voz.id);
+  const qual = (dentro?.conexao && dentro.corpo) || (corpos.free?.client.guilds.cache.has(voz.guild.id) ? 'free' : 'plus');
+  return corpos[qual].entrarSuporte(corpos[qual].client.channels.cache.get(voz.id));
+}
+async function entrarSuporte(voz) {
   const guild = voz.guild;
   if (!podeNaCall(voz)) throw new Error('permissao');
-  const atual = getVoiceConnection(guild.id);
+  const atual = getVoiceConnection(guild.id, GRUPO);
   if (atual && atual.joinConfig.channelId !== voz.id) {
     const outra = guild.channels.cache.get(atual.joinConfig.channelId);
     if (outra && humanosNa(outra) > 0 && !pontes.get(outra.id)?.soGuarda) throw new Error('ocupado');
@@ -984,7 +1058,7 @@ async function visitarGuarda(voz) {
     cfg.guardaAviso = Date.now();
     salvar();
     const t = tg(est.lang);
-    falar(est, t.entrouVoz, null, vozDoGuardiao(est));
+    if (!EH_PLUS) falar(est, t.entrouVoz, null, vozDoGuardiao(est)); // o Plus entra calado: só observa
     voz.send({ content: t.entrouTexto, allowedMentions: { parse: [] } }).catch(() => {});
   }
   atualizarStatus();
@@ -1142,12 +1216,13 @@ function callDo(i) {
 // casa: a call de onde veio o link da IA principal. A sala dela vem pra esta call
 // e o link não muda.
 async function prepararCall(i, t, casa = null) {
+  if (EH_PLUS && !full(i.guild.id)) { await i.reply({ ...respostaPlano(i.guild, idiomaDe(i.locale)), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }); return null; }
   const voz = callDo(i);
   if (!voz) { await responder(i, t.foraDaCall); return null; }
   const eu = i.guild.members.me || await i.guild.members.fetchMe();
   if (!voz.permissionsFor(eu)?.has([P.ViewChannel, P.Connect, P.Speak])) { await responder(i, t.semPermissaoCall(voz.name)); return null; }
   // Bot só fica numa call por servidor.
-  const atual = getVoiceConnection(i.guild.id);
+  const atual = getVoiceConnection(i.guild.id, GRUPO);
   if (atual && atual.joinConfig.channelId !== voz.id) {
     const outra = i.guild.channels.cache.get(atual.joinConfig.channelId);
     if (outra && humanosNa(outra) > 0 && !pontes.get(outra.id)?.soGuarda) { await responder(i, t.outraCall(outra.name)); return null; }
@@ -1182,6 +1257,7 @@ async function prepararCall(i, t, casa = null) {
 function principalSoNoPlus(i) {
   const lang = idiomaDe(i.locale);
   const r = respostaPlano(i.guild, lang);
+  if (EH_FREE) return i.reply({ ...r, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
   return i.reply({ ...r, content: `${tp(lang).principalGratis}\n\n${r.content}`.slice(0, 2000), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
@@ -1380,7 +1456,7 @@ async function chamarSuporte(i) {
   avisarSuporte(i.guild, `chamou o suporte na call 🔊 ${limpa(voz.name, 80)}, por 1 hora`);
 }
 function avisarSuporte(guild, oQue) {
-  const casa = client.guilds.cache.get(SUPORTE_SERVIDOR);
+  const casa = acharGuild(SUPORTE_SERVIDOR);
   if (!casa || casa.id === guild.id) return;
   const canal = casa.channels.cache.get(servidores[casa.id]?.canais?.comandos);
   canal?.send({ content: `🛟 <@${casa.ownerId}> **${limpa(guild.name, 80)}** ${oQue}. A IA de suporte já pode entrar pela página dela.`, allowedMentions: { users: [casa.ownerId] } })
@@ -1413,18 +1489,24 @@ const faltaAdm = (guild) => full(guild.id) && !guild.members.me?.permissions.has
 const pedirAdm = (gid, t) => { const g = client.guilds.cache.get(gid); return g && faltaAdm(g) ? `\n\n${t.darAdm}\n${convitePlus(client.user.id, gid)}` : ''; };
 
 // O plano do servidor, com o botão de pedir o teste (se ainda não teve) e os de assinar.
+const SITE_PLANOS = 'https://facincanitech.github.io/musecall/#planos';
+const linkAssinar = (gid) => 'https://facincanitech.github.io/musecall/assinar.html?guild_id=' + gid;
+const botaoLink = (nome, url) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(nome).setURL(url);
 function respostaPlano(guild, lang) {
+  // O Free não tem plano: o que ele não faz é do outro bot.
+  if (EH_FREE) return { content: tp(lang).vaiPlus, components: [new ActionRowBuilder().addComponents(botaoLink(tp(lang).btPlus, SITE_PLANOS))] };
   const pl = planoDo(guild.id), t = tp(lang), vende = vendendo();
   const bt = (id, nome) => new ButtonBuilder().setCustomId(id).setLabel(nome).setStyle(ButtonStyle.Success);
   const bts = [];
   if (pl.tipo === 'gratis' && !pl.testeUsado) bts.push(bt('tk:abrir', t.btTeste)); // o pedido vira ticket
   for (const n of ['plus', 'pro']) {
     if (!vende[n] || (n === 'plus' && ['parceiro', 'pro'].includes(pl.tipo))) continue;
-    bts.push(bt('mp:assinar:' + n, (pl.tipo === n ? t.btRenovar : t.btAssinar)(NOMES[n], PRECOS[n])));
+    const nome = (pl.tipo === n ? t.btRenovar : t.btAssinar)(NOMES[n], PRECOS[n]);
+    bts.push(EH_PLUS && n === 'plus' ? botaoLink(nome, linkAssinar(guild.id)) : bt('mp:assinar:' + n, nome)); // no site: Pix na hora ou cartão
   }
   if (faltaAdm(guild)) bts.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t.btAdm).setURL(convitePlus(client.user.id, guild.id)));
   const uso = pl.tipo === 'pro' ? '\n' + t.usoVoz(Math.round(usoDoMes(servidores[guild.id]).natural / 60), HORAS_NATURAL) : '';
-  return { content: textoPlano(pl, lang, fusoDo(guild), Date.now(), vende) + uso, components: bts.length ? [new ActionRowBuilder().addComponents(bts)] : [] };
+  return { content: EH_PLUS && pl.tipo === 'gratis' ? t.bloqueado : textoPlano(pl, lang, fusoDo(guild), Date.now(), vende) + uso, components: bts.length ? [new ActionRowBuilder().addComponents(bts)] : [] };
 }
 
 // Só vende com a credencial de verdade, e o Pro só com a voz natural pronta pra entregar.
@@ -1469,6 +1551,12 @@ function oferecerTeste(guild, canal) {
     .catch((e) => log('convite do teste falhou', e.message));
 }
 
+// Convidaram o Plus e o servidor ainda não assina: o caminho pra ligar ele.
+function pedirAssinatura(guild, canal) {
+  if (full(guild.id)) return;
+  canal?.send({ ...respostaPlano(guild, idiomaDoServidor(guild)), allowedMentions: { parse: [] } }).catch((e) => log('convite pra assinar falhou', e.message));
+}
+
 // Avisa o dono no #muse-comandos: falta 1 dia pro teste acabar, e quando acaba.
 async function avisarPlanos() {
   for (const guild of client.guilds.cache.values()) {
@@ -1499,7 +1587,7 @@ async function avisarPlanos() {
 
 function textoStatus() {
   const n = [...pontes.values()].reduce((s, est) => s + est.ponte.muses().length, 0);
-  if (!n) return '/musecall · chame seu Muse pra call';
+  if (!n) return EH_PLUS ? '👑 Muse principal, comandos e Guardião' : '/musecall · chame seu Muse pra call';
   return `🎙 ${n} Muse${n > 1 ? 's' : ''} na call · /musecall`;
 }
 
@@ -1536,13 +1624,14 @@ const guardiao = criarGuardiao({
 });
 
 // Painel do dono do MuseCall (docs/admin.html): servidores e plano, com a senha do .env.
+const acharGuild = (gid) => guildDe(gid) || client.guilds.cache.get(gid) || null; // por qualquer um dos dois bots
 const SUPORTE_SERVIDOR = /^\d{5,25}$/.test((process.env.SUPORTE_SERVIDOR || '').trim()) ? process.env.SUPORTE_SERVIDOR.trim() : '';
 const suporte = criarSuporte({
-  client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, pontes, log, humanosNa,
-  entrar: ligarPraSuporte, podeEntrar: podeNaCall, aberta: callAberta, responder: (est, item) => aoMuse(est, { ...item, suporte: true }),
+  client: clienteJunto, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, pontes: pontesJuntas, log, humanosNa,
+  entrar: ligarPraSuporte, podeEntrar: podeNaCall, aberta: callAberta, responder: (est, item) => corpos[est.corpo].aoMuse(est, { ...item, suporte: true }),
   abrirSala: async (nome, cb) => { const segredo = novoSegredo(); return { segredo, ponte: await Ponte.abrir(segredo, nome, cb) }; },
   avisarDono: async (voz, motivo) => {
-    const casa = client.guilds.cache.get(SUPORTE_SERVIDOR);
+    const casa = acharGuild(SUPORTE_SERVIDOR);
     const canal = casa?.channels.cache.get(servidores[casa.id]?.canais?.comandos);
     if (!canal) return false;
     await canal.send({ content: `🙋 <@${casa.ownerId}>, a IA de suporte precisa de você na call 🔊 https://discord.com/channels/${voz.guild.id}/${voz.id} (**${limpa(voz.guild.name, 80)}**): ${motivo}`, allowedMentions: { users: [casa.ownerId] } });
@@ -1556,15 +1645,27 @@ const suporte = criarSuporte({
     falar(est, texto);
   },
 });
-const tickets = criarTickets({ client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, suporte, podeNaCall, log, idiomaServ: idiomaDoServidor, email: criarEmail({ chave: (process.env.RESEND_API_KEY || '').trim(), para: process.env.SUPORTE_EMAIL, log }) });
-suporte.ligarTickets(tickets);
+const tickets = criarTickets({ gaveta: EH_PLUS ? 'ticketsPlus' : 'tickets', client, servidores, salvarServidores, servidorDoSuporte: SUPORTE_SERVIDOR, suporte, podeNaCall, log, idiomaServ: idiomaDoServidor, email: criarEmail({ chave: (process.env.RESEND_API_KEY || '').trim(), para: process.env.SUPORTE_EMAIL, log }) });
+const ticketsDeTodos = ticketsJuntos(() => (corpos.plus ? [corpos.free, corpos.plus].map((c) => c.tickets) : [tickets]));
+suporte.ligarTickets(ticketsDeTodos);
 setInterval(() => { suporte.varrer(); if (client.isReady()) tickets.varrer().catch((e) => log('tickets falharam', e.message)); }, 20 * 1000).unref();
 const pagamento = criarPagamento({
   token: process.env.MERCADOPAGO_ACCESS_TOKEN, urlBot: (process.env.RENDER_EXTERNAL_URL || 'https://musecall-bot.onrender.com').replace(/\/+$/, ''),
-  servidores, salvarServidores, temServidor: (gid) => client.guilds.cache.has(gid), log,
+  servidores, salvarServidores, temServidor: (gid) => !!acharGuild(gid), log,
   aoMudar: (gid, oQue, nivel, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(NOMES[nivel], data(ate)) + pedirAdm(gid, t) : t.pagoDevolvido(NOMES[nivel]))),
 });
-const painel = criarPainel({ suporte, tickets, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, vozPronta: vozNaturalPronta, pontes, log, aoLiberarTeste: (gid, ate) => avisarDono(gid, (t, data) => t.testeComecou(data(ate)) + pedirAdm(gid, t)) });
+const painel = criarPainel({ suporte, tickets: ticketsDeTodos, senha: process.env.PAINEL_SENHA, client: EH_PLUS ? clienteJunto : client, servidores, salvarServidores, planoDo, vozPronta: vozNaturalPronta, pontes: pontesJuntas, botsEm, log, aoLiberarTeste: (gid, ate) => avisarDono(gid, (t, data) => t.testeComecou(data(ate)) + pedirAdm(gid, t)) });
+// O site precisa saber se o Discord devolve a pessoa pra ele (o endereço tem que estar no Developer Portal).
+const VOLTA = 'https://facincanitech.github.io/musecall/assinar.html';
+let voltaVista = { hora: 0, ok: false };
+async function voltaPronta() {
+  if (Date.now() - voltaVista.hora > (voltaVista.ok ? 3600 : 60) * 1000) {
+    voltaVista.hora = Date.now();
+    voltaVista.ok = ((await client.rest.get('/applications/@me')).redirect_uris || []).includes(VOLTA);
+  }
+  return voltaVista.ok;
+}
+const assinar = criarAssinar({ client, planoDo, pagamento, preco: PRECOS.plus, idiomaServ: idiomaDoServidor, app: () => client.user?.id || '', voltaPronta, log });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 
@@ -1578,6 +1679,7 @@ const cmds = criarComandos({ vozNatural,
 
 // O #muse-painel: os botões da IA principal.
 const canalPrincipal = criarCanalPrincipal({
+  corpo: CORPO, outroAqui: (gid) => !!outroCorpo()?.client.guilds.cache.has(gid), linkAssinar: (gid) => (EH_FREE ? SITE_PLANOS : linkAssinar(gid)),
   client, servidores, salvarServidores, canais, pontes, principalDe: cmds.principalDe, botaoTicket: (lang) => tickets.botaoAbrir(lang), marcar: marcarIa, log, full, semPrincipal: (i) => (full(i.guild.id) ? null : principalSoNoPlus(i)),
   idiomaServ: idiomaDoServidor, mudarIdioma: idioma.mudar, rodar: rodarBotao, vozes: (i) => listaDeVozes(i, ''), estadoGuardiao: (i) => guardiao.configurarDono(i.guild.id, { ligado: null }, idiomaDe(i.locale)),
   preparar: (i, casa) => prepararCall(i, tx(idiomaDe(i.locale)), casa),
@@ -1590,7 +1692,7 @@ const canalPrincipal = criarCanalPrincipal({
 async function registrarTicket(c) {
   const casa = c.guilds.cache.get(SUPORTE_SERVIDOR);
   const s = casa && (servidores[casa.id] ||= {});
-  if (!casa || s.cmdTicket === 1) return;
+  if (EH_PLUS || !casa || s.cmdTicket === 1) return;
   await casa.commands.set([{ name: 'musecall-ticket', description: 'Posta aqui o botão de abrir ticket do MuseCall (só o dono do servidor)', defaultMemberPermissions: P.ManageGuild }]);
   s.cmdTicket = 1;
   salvarServidores();
@@ -1600,43 +1702,50 @@ async function registrarTicket(c) {
 // no Discord, e quem está com o app aberto recebe "Este comando está desatualizado".
 async function registrarComandos(c) {
   await registrarTicket(c).catch((e) => log('registrar /musecall-ticket falhou', e.message));
-  const lista = comandos();
+  // O Free só tem os da call; os do servidor são do Plus.
+  const DO_FREE = ['musecall', 'musecall-sair', 'musecall-novo-link', 'musecall-voz', 'musecall-suporte'];
+  const lista = comandos().filter((x) => !EH_FREE || DO_FREE.includes(x.name));
+  const marcaDe = EH_PLUS ? 'comandosPlus' : 'comandos';
   const marca = createHash('sha256').update(JSON.stringify(lista, (_, v) => (typeof v === 'bigint' ? String(v) : v))).digest('hex');
   const geral = (servidores.geral ||= {}); // não é um servidor: coisas do bot inteiro
-  if (geral.comandos === marca) return log('comandos: sem mudança');
+  if (geral[marcaDe] === marca) return log('comandos: sem mudança');
   await c.application.commands.set(lista);
-  geral.comandos = marca;
+  geral[marcaDe] = marca;
   salvarServidores();
   log('comandos registrados:', lista.length);
 }
 
 client.once(Events.ClientReady, async (c) => {
   log('conectado como', c.user.tag, 'em', c.guilds.cache.size, 'servidor(es)');
-  autoteste(log);
-  cmds.vigiarLembretes();
-  guardiao.comecar();
-  museguard.ligar();
-  avisarPlanos().catch(() => {});
+  if (!EH_PLUS) autoteste(log);
+  if (!EH_FREE) { cmds.vigiarLembretes(); guardiao.comecar(); avisarPlanos().catch(() => {}); }
+  // Os dois no ar: cada um abre os canais que fez pro outro.
+  if (outroCorpo()?.client.isReady()) for (const x of [corpos.plus, corpos.free]) for (const g of x.client.guilds.cache.values()) await x.darAcesso(g.id);
   // Mudou de plano (pagou, venceu, liberei no painel): os botões do #muse-painel mudam junto.
   const planoVisto = new Map();
   setInterval(() => {
     for (const g of client.guilds.cache.values()) {
       const agora = full(g.id), antes = planoVisto.get(g.id);
       planoVisto.set(g.id, agora);
-      if (antes !== undefined && antes !== agora) canalPrincipal.atualizar(g).catch((e) => log('painel no plano novo falhou', e.message));
+      if (antes === undefined || antes === agora) continue;
+      canalPrincipal.atualizar(g).catch((e) => log('painel no plano novo falhou', e.message));
+      if (!EH_PLUS) continue;
+      // Ligou: recebe o dono. Venceu: o Plus sai da call (o Free continua podendo entrar).
+      if (agora) canaisDoServidor(g).then(({ comandos }) => receberDono(g, comandos)).catch((e) => log('recepção do dono falhou', e.message));
+      else for (const est of [...pontes.values()]) if (est.voz.guild.id === g.id) sairDaCall(est.voz.id, 'o Plus acabou').catch(() => {});
     }
   }, 20 * 1000);
-  setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
-  if (process.env.MERCADOPAGO_ACCESS_TOKEN) {
+  if (!EH_FREE) setInterval(() => avisarPlanos().catch((e) => log('avisos do plano falharam', e.message)), 10 * 60 * 1000);
+  if (process.env.MERCADOPAGO_ACCESS_TOKEN && !EH_FREE) {
     const ver = () => pagamento.verTodos().catch((e) => log('conferir pagamentos falhou', e.message));
     ver();
     setInterval(ver, 10 * 60 * 1000);
   }
   await registrarComandos(c).catch((e) => log('registrar comandos falhou', e.message));
   // Servidor de antes do canal do suporte ganha ele agora.
-  for (const g of c.guilds.cache.values()) await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', g.id, e.message));
-  for (const g of c.guilds.cache.values()) await canalPrincipal.criarCanal(g).then(() => canalPrincipal.abrirCanal(g)).then(() => canalPrincipal.atualizar(g)).catch((e) => log('canal da IA principal falhou', g.id, e.message));
-  for (const g of c.guilds.cache.values()) idioma.arrumar(g);
+  for (const g of c.guilds.cache.values()) await comOutro(g, () => tickets.criarCanal(g)).catch((e) => log('canal do suporte falhou', g.id, e.message));
+  for (const g of c.guilds.cache.values()) await comOutro(g, () => canalPrincipal.criarCanal(g)).then(() => canalPrincipal.abrirCanal(g)).then(() => canalPrincipal.atualizar(g)).catch((e) => log('canal da IA principal falhou', g.id, e.message));
+  for (const g of c.guilds.cache.values()) if (!EH_FREE || !outroCorpo()?.client.guilds.cache.has(g.id)) idioma.arrumar(g); // um só traduz
   for (const [id, cfg] of Object.entries(canais)) {
     const canal = await c.channels.fetch(id).catch(() => null);
     // Canal de texto da versão antiga (antes da call de voz), ou apagado: limpa.
@@ -1665,13 +1774,16 @@ client.once(Events.ClientReady, async (c) => {
 // principal (botões). Uma vez por servidor.
 client.on(Events.GuildCreate, (g) => {
   log('entrei no servidor', g.id);
-canaisDoServidor(g).catch((e) => { log('canais do servidor falharam', e.message); return {}; })
+  canaisDoServidor(g).catch((e) => { log('canais do servidor falharam', e.message); return {}; })
     .then(async ({ comandos }) => {
-      await receberDono(g, comandos).catch((e) => log('recepção do dono falhou', e.message));
-      await tickets.criarCanal(g).catch((e) => log('canal do suporte falhou', e.message));
-      await canalPrincipal.criarCanal(g).catch((e) => log('canal da IA principal falhou', e.message));
+      // O outro bot já estava aqui: o cartão dele no #muse-painel muda.
+      outroCorpo()?.atualizarPainel(g.id);
+      if (full(g.id)) await receberDono(g, comandos).catch((e) => log('recepção do dono falhou', e.message));
+      await comOutro(g, () => tickets.criarCanal(g)).catch((e) => log('canal do suporte falhou', e.message));
+      await comOutro(g, () => canalPrincipal.criarCanal(g)).catch((e) => log('canal da IA principal falhou', e.message));
       await avisarSuporteLigado(g, comandos).catch((e) => log('aviso do suporte falhou', e.message));
-      oferecerTeste(g, comandos);
+      if (EH_PLUS) pedirAssinatura(g, comandos);
+      else if (!EH_FREE) oferecerTeste(g, comandos);
     });
 });
 
@@ -1725,7 +1837,18 @@ async function aoBotaoConfig(i) {
   return i.followUp({ content: t.mudou[v], flags: MessageFlags.Ephemeral }).catch(() => {});
 }
 
+// O MuseCall Plus só trabalha em servidor com o plano liberado (pago, teste ou
+// parceiro). Sem ele, só o plano, a assinatura e o suporte respondem: comando e
+// botão novo já nascem bloqueados.
+const COM_BLOQUEIO = ['musecall-plano', 'musecall-suporte', 'musecall-ticket'];
+const bloqueado = (i) => EH_PLUS && !!i.guild && !full(i.guild.id)
+  && !(i.customId ? /^(mp:|tk:|sup:|pr:(plano|suporte)(:|$))/.test(i.customId) : COM_BLOQUEIO.includes(i.commandName));
+
 client.on(Events.InteractionCreate, async (i) => {
+  if (bloqueado(i)) {
+    if (i.isAutocomplete()) return i.respond([]).catch(() => {});
+    return i.reply({ ...respostaPlano(i.guild, idiomaDe(i.locale)), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch((e) => log('aviso de bloqueado falhou', e.message));
+  }
   if (i.isButton() && i.customId.startsWith('mc:')) return cmds.aoBotao(i).catch((e) => log('botão falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mg:')) return guardiao.aoBotao(i).catch((e) => log('botão do guardião falhou', e.message));
   if (i.isButton() && i.customId.startsWith('mp:assinar:')) return aoBotaoAssinar(i).catch((e) => log('botão de assinar falhou', e.message));
@@ -1785,31 +1908,41 @@ client.on(Events.VoiceStateUpdate, (antes, depois) => {
 });
 
 client.on(Events.Error, (e) => log('erro do Discord', e.message));
+client.on(Events.GuildDelete, (g) => { if (g.available !== false) { log('saí do servidor', g.id); outroCorpo()?.atualizarPainel(g.id); } });
+
+// O que o outro bot usa deste.
+const atualizarPainel = (gid) => { const g = client.guilds.cache.get(gid); if (g) canalPrincipal.atualizar(g).catch((e) => log('painel falhou', e.message)); };
+const eu = corpos[EH_PLUS ? 'plus' : 'free'] = {
+  client, pontes, tickets, suporte, pagamento, painel, painelDono, darAcesso, receberFala, receberMuse, tocarProxima, atualizarPainel, aoMuse, entrarSuporte, assinar,
+  fechar: async () => { await Promise.allSettled([...pontes.keys()].map(fechar)); guardarUso(); await armazem.esperar(); client.destroy(); },
+};
 
 // ---------- Render ----------
 // O Render grátis só aceita serviço web: o bot abre uma porta que responde se
 // está conectado (o Render confere e o PC também, pra não ligar em dobro).
 // E o grátis dorme com 15 min sem visita (a conexão com o Discord não conta),
 // então o bot visita a própria página a cada 10 min.
-if (process.env.PORT) {
+if (process.env.PORT && !EH_PLUS) {
   http.createServer(async (req, res) => {
     try {
-      if (await pagamento.atender(req, res)) return;
-      if (await painelDono.atender(req, res)) return;
+      const dono = corpos.plus || eu; // plano, pagamento e painéis são do Plus
+      if (await dono.pagamento.atender(req, res)) return;
+      if (await dono.assinar(req, res)) return;
+      if (await dono.painelDono.atender(req, res)) return;
       if (await suporte.atender(req, res)) return;
-      if (painel && await painel(req, res)) return;
+      if (dono.painel && await dono.painel(req, res)) return;
     } catch (e) {
       log('painel falhou', e.message);
       if (!res.headersSent) { res.writeHead(500); res.end(); }
       return;
     }
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-    res.end(JSON.stringify({ ok: true, pronto: client.isReady() }));
+    res.end(JSON.stringify({ ok: true, pronto: client.isReady(), ...(corpos.plus ? { plus: corpos.plus.client.isReady() } : {}) }));
   // No PC só local (senão o firewall do Windows pergunta); no Render, aberta.
   }).listen(Number(process.env.PORT), process.env.RENDER ? '0.0.0.0' : '127.0.0.1', () => log('porta', process.env.PORT, 'aberta'));
 }
 const PROPRIA = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
-if (PROPRIA) {
+if (PROPRIA && !EH_PLUS) {
   setInterval(() => {
     fetch(PROPRIA + '/saude', { signal: AbortSignal.timeout(20000) }).catch((e) => log('visita a si mesmo falhou', e.message));
   }, 10 * 60 * 1000);
@@ -1821,6 +1954,7 @@ async function sair() {
   if (saindo) return;
   saindo = true;
   log('saindo');
+  await corpos.plus?.fechar().catch(() => {});
   await Promise.allSettled([...[...guardas.values()].map((e) => sairGuarda(e, 'reiniciando')), ...[...pontes.keys()].map(fechar)]);
   guardarUso();
   await Promise.all([armazem.esperar(), armazemServ.esperar()]);
@@ -1828,10 +1962,15 @@ async function sair() {
   client.destroy();
   process.exit(0);
 }
-process.on('SIGINT', sair);
-process.on('SIGTERM', sair);
+if (!EH_PLUS) {
+  process.on('SIGINT', sair);
+  process.on('SIGTERM', sair);
+}
+// O Plus nasce daqui. Se ele não ligar, o Free segue sozinho.
+if (EH_FREE) await import('./musecall-bot.mjs?corpo=plus').catch((e) => { delete corpos.plus; log('o MuseCall Plus não ligou:', e.message); });
 
 client.login(TOKEN).catch((e) => {
+  if (EH_PLUS) return log('o MuseCall Plus não conectou:', /disallowed intents/i.test(e.message) ? 'falta ligar os Intents no Developer Portal' : /token/i.test(e.message) ? 'token inválido' : e.message);
   if (/disallowed intents/i.test(e.message)) {
     console.log('O Discord recusou: falta ligar "Message Content Intent" no Developer Portal (aba Bot) e salvar.');
   } else if (/token/i.test(e.message)) {

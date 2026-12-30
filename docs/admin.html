@@ -173,6 +173,7 @@
           <div class="nome">${esc(s.nome)}<span class="selo ${esc(s.plano)}">${NOME_PLANO[s.plano] || esc(s.plano)}</span></div>
           <div class="info">
             <span>${s.membros} membros</span>
+            ${s.bots?.length ? `<span>${s.bots.map((b) => ({ free: 'MuseCall Free', plus: 'MuseCall Plus' })[b]).join(' + ')}</span>` : ''}
             ${s.ate ? `<span>até ${data(s.ate)}</span>` : ''}
             ${s.plano === 'gratis' ? `<span>${s.testeUsado ? 'já usou o teste' : 'teste livre'}</span>` : ''}
             <span>${s.principal ? 'IA principal ✓' : 'sem IA principal'}</span>

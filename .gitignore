@@ -2,5 +2,6 @@
 bot/.env
 bot/canais.json
 bot/servidores.json
+bot/canais-plus.json
 bot/*.log
 bot/node_modules/

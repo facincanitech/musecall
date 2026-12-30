@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="referrer" content="no-referrer" />
+<link rel="icon" href="data:," />
+<title>Assinar o MuseCall Plus</title>
+<style>
+  :root{--bg:#070812;--panel:#12132a;--line:rgba(148,155,255,.2);--ink:#f2f3ff;--muted:#a7aad0;--blurple:#5865f2;--mint:#57f287;--red:#ff8f8f}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:radial-gradient(700px 420px at 50% -80px,#23296f,transparent 70%),var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",sans-serif;padding:28px 16px 48px}
+  main{max-width:540px;margin:0 auto}
+  .volta{color:var(--muted);text-decoration:none;font-size:.92rem}
+  h1{font-size:1.75rem;line-height:1.15;margin:14px 0 6px}
+  .preco{color:var(--muted);margin:0 0 20px}
+  .preco b{color:var(--ink)}
+  .passo{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:14px}
+  .passo.off{opacity:.45}
+  h2{font-size:1.08rem;margin:0 0 8px;display:flex;gap:10px;align-items:center}
+  h2 i{font-style:normal;flex:none;width:28px;height:28px;border-radius:50%;background:var(--blurple);display:grid;place-items:center;font-size:.9rem}
+  .feito h2 i{background:var(--mint);color:#06270f}
+  p{margin:0 0 12px;color:var(--muted)} p:last-child{margin:0}
+  .srv{display:flex;align-items:center;gap:12px;font-weight:700;overflow-wrap:anywhere}
+  .srv img{width:44px;height:44px;border-radius:12px}
+  .bt{display:block;width:100%;min-height:48px;padding:12px 18px;border:0;border-radius:12px;background:var(--blurple);color:#fff;font:700 1rem system-ui,"Segoe UI",sans-serif;text-align:center;text-decoration:none;cursor:pointer;margin-top:10px}
+  .bt.sec{background:transparent;border:1px solid var(--line)}
+  .bt:disabled{opacity:.55;cursor:default}
+  :focus-visible{outline:3px solid #aab0ff;outline-offset:2px}
+  label{display:block;font-weight:600;margin-bottom:6px}
+  input{width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:#0b0c1d;color:var(--ink);font:1rem system-ui,"Segoe UI",sans-serif}
+  .nota{font-size:.88rem;margin-top:8px}
+  #qr{display:block;width:min(240px,100%);margin:4px auto 14px;background:#fff;padding:10px;border-radius:14px}
+  #codigo{font:.8rem ui-monospace,monospace;color:var(--muted)}
+  #erro{color:var(--red);margin-top:12px;min-height:1.5em}
+  .ok{border-color:var(--mint)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <a class="volta" href="./#planos" data-t="volta"></a>
+  <h1 data-t="titulo"></h1>
+  <p class="preco" data-t="preco"></p>
+
+  <section class="passo" id="p1">
+    <h2><i>1</i><span data-t="p1"></span></h2>
+    <div id="semBot"><p data-t="p1txt"></p><a class="bt" id="convidar" href="#" data-t="convidar"></a><p class="nota" id="aguardo" data-t="depoisDeAdd" hidden></p></div>
+    <div class="srv" id="srv" hidden><img id="icone" alt="" hidden /><span id="nome"></span></div>
+  </section>
+
+  <section class="passo off" id="p2">
+    <h2><i>2</i><span data-t="p2"></span></h2>
+    <p id="antes" data-t="antes"></p>
+    <div id="pagar" hidden>
+      <form id="form" novalidate>
+        <label for="email" data-t="email"></label>
+        <input id="email" type="email" autocomplete="email" maxlength="160" required />
+        <p class="nota" data-t="emailNota"></p>
+        <button class="bt" id="btPix" data-t="btPix"></button>
+      </form>
+      <button class="bt sec" id="btCartao" type="button" data-t="btCartao"></button>
+    </div>
+    <div id="pix" hidden>
+      <img id="qr" alt="QR code do Pix" />
+      <label for="codigo" data-t="copiaCola"></label>
+      <input id="codigo" readonly />
+      <button class="bt" id="copiar" type="button" data-t="copiar"></button>
+      <p class="nota" id="esperando" role="status" data-t="esperando"></p>
+      <button class="bt sec" id="outro" type="button" data-t="outro"></button>
+    </div>
+    <p id="erro" role="alert"></p>
+  </section>
+
+  <section class="passo ok feito" id="p3" hidden>
+    <h2><i>✓</i><span data-t="p3"></span></h2>
+    <p id="ate"></p>
+    <p data-t="p3txt"></p>
+    <a class="bt" id="abrir" href="#" data-t="abrir"></a>
+  </section>
+</main>
+<script>
+(function () {
+  const TX = {
+    pt: {
+      volta: '← Voltar pro site', titulo: 'Assinar o MuseCall Plus', preco: '<b>R$ 29,90</b> por 30 dias, por servidor. Sem cobrança automática.',
+      p1: 'Adicione o bot ao servidor', p1txt: 'O MuseCall Plus entra como administrador. Ele fica bloqueado até o pagamento cair.', convidar: 'Adicionar o MuseCall Plus',
+      depoisDeAdd: 'Depois de adicionar, clique em “Assinar o Plus” no canal #muse-painel do seu servidor pra continuar daqui.',
+      p2: 'Pague', antes: 'Primeiro adicione o bot no passo 1.', email: 'Seu e-mail', emailNota: 'O Mercado Pago pede o e-mail pra gerar o Pix. O MuseCall não guarda.',
+      btPix: 'Gerar QR code do Pix', btCartao: 'Pagar com cartão no Mercado Pago', copiaCola: 'Pix copia e cola', copiar: 'Copiar código', copiado: 'Copiado!',
+      esperando: 'Esperando o pagamento… pode deixar esta página aberta: ela avisa quando cair. O código vale 30 minutos.', outro: 'Pagar de outro jeito',
+      p3: 'MuseCall Plus liberado!', ate: (d) => 'Vale até ' + d + '.', p3txt: 'No Discord, entre numa call e clique em 👑 Chamar Muse principal no #muse-painel.', abrir: 'Abrir o Discord',
+      parceiro: 'Este servidor já tem o Plus.', renovar: (d) => 'Este servidor já tem o Plus até ' + d + '. Pagando agora, os 30 dias novos somam no fim.', procurando: 'Procurando o bot no servidor…',
+      erros: { email: 'Confira o e-mail.', semBot: 'O MuseCall Plus ainda não está nesse servidor. Adicione no passo 1.', jaTem: 'Este servidor já tem o Plus.', semVenda: 'O pagamento está fora do ar agora. Tente mais tarde.', calma: 'Muitas tentativas. Espere um minuto.', mercadopago: 'O Mercado Pago não respondeu. Tente de novo ou pague com cartão.', rede: 'Sem resposta agora. Tente de novo em um minuto.' },
+    },
+    en: {
+      volta: '← Back to the site', titulo: 'Get MuseCall Plus', preco: '<b>R$ 29.90</b> for 30 days, per server. No automatic charge.',
+      p1: 'Add the bot to your server', p1txt: 'MuseCall Plus joins as administrator. It stays locked until the payment lands.', convidar: 'Add MuseCall Plus',
+      depoisDeAdd: 'After adding it, press “Subscribe to Plus” in your server’s #muse-panel channel to continue from here.',
+      p2: 'Pay', antes: 'Add the bot in step 1 first.', email: 'Your email', emailNota: 'Mercado Pago needs an email to create the Pix. MuseCall doesn’t store it.',
+      btPix: 'Create Pix QR code', btCartao: 'Pay by card on Mercado Pago', copiaCola: 'Pix copy and paste code', copiar: 'Copy code', copiado: 'Copied!',
+      esperando: 'Waiting for the payment… keep this page open: it tells you when it lands. The code is valid for 30 minutes.', outro: 'Pay another way',
+      p3: 'MuseCall Plus is on!', ate: (d) => 'Valid until ' + d + '.', p3txt: 'On Discord, join a call and press 👑 Bring main Muse in #muse-panel.', abrir: 'Open Discord',
+      parceiro: 'This server already has Plus.', renovar: (d) => 'This server already has Plus until ' + d + '. Pay now and the new 30 days are added at the end.', procurando: 'Looking for the bot on the server…',
+      erros: { email: 'Check the email.', semBot: 'MuseCall Plus isn’t on that server yet. Add it in step 1.', jaTem: 'This server already has Plus.', semVenda: 'Payments are down right now. Try later.', calma: 'Too many tries. Wait a minute.', mercadopago: 'Mercado Pago didn’t respond. Try again or pay by card.', rede: 'No response right now. Try again in a minute.' },
+    },
+    es: {
+      volta: '← Volver al sitio', titulo: 'Suscribirse a MuseCall Plus', preco: '<b>R$ 29,90</b> por 30 días, por servidor. Sin cobro automático.',
+      p1: 'Agrega el bot al servidor', p1txt: 'MuseCall Plus entra como administrador. Queda bloqueado hasta que llegue el pago.', convidar: 'Agregar MuseCall Plus',
+      depoisDeAdd: 'Después de agregarlo, pulsa “Suscribirse al Plus” en el canal #muse-panel de tu servidor para seguir desde aquí.',
+      p2: 'Paga', antes: 'Primero agrega el bot en el paso 1.', email: 'Tu correo', emailNota: 'Mercado Pago pide el correo para generar el Pix. MuseCall no lo guarda.',
+      btPix: 'Generar QR del Pix', btCartao: 'Pagar con tarjeta en Mercado Pago', copiaCola: 'Código Pix para copiar', copiar: 'Copiar código', copiado: '¡Copiado!',
+      esperando: 'Esperando el pago… deja esta página abierta: avisa cuando llegue. El código vale 30 minutos.', outro: 'Pagar de otra forma',
+      p3: '¡MuseCall Plus activado!', ate: (d) => 'Vale hasta ' + d + '.', p3txt: 'En Discord, entra en una llamada y pulsa 👑 Traer Muse principal en #muse-panel.', abrir: 'Abrir Discord',
+      parceiro: 'Este servidor ya tiene el Plus.', renovar: (d) => 'Este servidor ya tiene el Plus hasta ' + d + '. Si pagas ahora, los 30 días nuevos se suman al final.', procurando: 'Buscando el bot en el servidor…',
+      erros: { email: 'Revisa el correo.', semBot: 'MuseCall Plus todavía no está en ese servidor. Agrégalo en el paso 1.', jaTem: 'Este servidor ya tiene el Plus.', semVenda: 'El pago no está disponible ahora. Intenta más tarde.', calma: 'Demasiados intentos. Espera un minuto.', mercadopago: 'Mercado Pago no respondió. Intenta de nuevo o paga con tarjeta.', rede: 'Sin respuesta ahora. Intenta de nuevo en un minuto.' },
+    },
+  };
+  const q = new URLSearchParams(location.search);
+  const lang = (navigator.language || 'pt').slice(0, 2).toLowerCase();
+  const L = TX[lang] ? lang : 'en', t = TX[L];
+  document.documentElement.lang = { pt: 'pt-BR', en: 'en', es: 'es' }[L];
+  document.title = t.titulo;
+  for (const e of document.querySelectorAll('[data-t]')) { if (e.dataset.t === 'preco') e.innerHTML = t.preco; else e.textContent = t[e.dataset.t]; }
+  const $ = (id) => document.getElementById(id);
+  // ?bot=http://localhost:porta: só pra testar na própria máquina.
+  const teste = q.get('bot') || '';
+  const BOT = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(teste) ? teste : 'https://musecall-bot.onrender.com';
+  const APP = '1585838563176489072', ADM = '3124049587858559', AQUI = 'https://facincanitech.github.io/musecall/assinar.html';
+  const gid = /^\d{5,25}$/.test(q.get('guild_id') || '') ? q.get('guild_id') : '';
+  // O Discord devolve um código que não usamos: sai do endereço.
+  if (q.has('code')) history.replaceState(null, '', location.pathname + (gid ? '?guild_id=' + gid : ''));
+
+  const data = (h) => new Date(h).toLocaleDateString(document.documentElement.lang);
+  const erro = (c) => { $('erro').textContent = c ? t.erros[c] || t.erros.rede : ''; };
+  async function pedir(caminho, corpo) {
+    let r, j;
+    try {
+      r = await fetch(BOT + caminho, corpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) } : {});
+      j = await r.json();
+    } catch { throw 'rede'; }
+    if (!r.ok) throw j.erro || 'rede';
+    return j;
+  }
+
+  const convite = (volta) => 'https://discord.com/oauth2/authorize?client_id=' + APP + '&scope=bot%20applications.commands&permissions=' + ADM +
+    (volta ? '&response_type=code&redirect_uri=' + encodeURIComponent(AQUI) : '') + (gid ? '&guild_id=' + gid : '');
+  function semVolta() { $('convidar').target = '_blank'; $('convidar').rel = 'noopener'; $('aguardo').hidden = !!gid; }
+  $('convidar').href = convite(false);
+  semVolta();
+  pedir('/assinar/inicio').then((j) => {
+    if (!j.volta) return;
+    $('convidar').href = convite(true); $('convidar').removeAttribute('target'); $('aguardo').hidden = true;
+  }).catch(() => {});
+
+  let ateAntes = null, pagando = false, vezes = 0;
+  function mostrar(s) {
+    if (!s.bot) { if (vezes < 8) { $('aguardo').hidden = false; $('aguardo').textContent = t.procurando; } else { $('aguardo').hidden = true; } return; }
+    $('semBot').hidden = true; $('srv').hidden = false; $('p1').classList.add('feito'); $('p2').classList.remove('off');
+    $('nome').textContent = s.nome;
+    if (s.icone && $('icone').hidden) { $('icone').src = s.icone; $('icone').hidden = false; }
+    const pago = s.plano === 'plus' || s.plano === 'pro';
+    // Liberou agora: o fim do plano andou desde que a página abriu.
+    if (pago && ateAntes !== null && s.ate > ateAntes) {
+      $('p2').hidden = true; $('p3').hidden = false; $('ate').textContent = t.ate(data(s.ate)); $('abrir').href = 'https://discord.com/channels/' + gid;
+      pagando = false; clearInterval(relogio); $('p3').scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (ateAntes === null) ateAntes = pago ? s.ate : 0;
+    $('antes').hidden = !pago && s.plano !== 'parceiro' && s.vende;
+    $('antes').textContent = s.plano === 'parceiro' ? t.parceiro : pago ? t.renovar(data(s.ate)) : t.erros.semVenda;
+    if (!pagando) $('pagar').hidden = s.plano === 'parceiro' || !s.vende;
+  }
+  const ver = () => { vezes++; return pedir('/assinar/estado?s=' + gid).then((s) => { mostrar(s); if (ateAntes === null) return; if (!pagando && $('erro').textContent === t.erros.rede) erro(''); }).catch(() => { if (ateAntes === null) erro('rede'); }); };
+  let relogio = 0;
+  if (gid) { ver(); relogio = setInterval(ver, 4000); }
+
+  $('form').addEventListener('submit', async (ev) => {
+    ev.preventDefault(); erro('');
+    if (!$('email').value.trim() || !$('email').checkValidity()) { erro('email'); $('email').focus(); return; }
+    $('btPix').disabled = true;
+    try {
+      const p = await pedir('/assinar/pix', { servidor: gid, email: $('email').value });
+      $('qr').src = 'data:image/png;base64,' + p.qr; $('codigo').value = p.codigo;
+      pagando = true; $('pagar').hidden = true; $('pix').hidden = false;
+    } catch (e) { erro(e); }
+    $('btPix').disabled = false;
+  });
+  $('btCartao').addEventListener('click', async () => {
+    erro(''); $('btCartao').disabled = true;
+    try {
+      const { url } = await pedir('/assinar/cartao', { servidor: gid });
+      if (/^https:\/\/([\w-]+\.)*mercadopago\.com(\.br)?\//.test(url)) location.href = url;
+    } catch (e) { erro(e); }
+    $('btCartao').disabled = false;
+  });
+  $('outro').addEventListener('click', () => { pagando = false; $('pix').hidden = true; $('pagar').hidden = false; });
+  $('copiar').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('codigo').value); } catch { $('codigo').select(); document.execCommand('copy'); }
+    $('copiar').textContent = t.copiado; setTimeout(() => { $('copiar').textContent = t.copiar; }, 2000);
+  });
+})();
+</script>
+</body>
+</html>

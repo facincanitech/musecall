@@ -1444,7 +1444,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     // /principal a página manda sozinha ao abrir: não enche o histórico.
     if (!full(guild.id)) {
       if (c?.nome === 'principal') return resp(false, a.soFull);
-      return recusar(a.soFull);
+      return resp(false, a.soFull); // sem encher o #muse-comandos
     }
     if (!c?.nome || c.nome === 'ajuda') {
       auditar(est, rotulo, nome, c?.nome ? 'ok' : 'recusado');
