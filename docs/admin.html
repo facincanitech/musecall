@@ -95,7 +95,6 @@
       <ul>
         <li><strong>Grátis:</strong> só a call, na voz padrão. Sem comandos, sem Muse principal e sem Guardião.</li>
         <li><strong>Plus:</strong> voz padrão, e o Muse principal vira o gerente: comandos, Guardião, ata, eventos e backup.</li>
-        <li><strong>Pro:</strong> tudo do Plus com a voz natural, 3 h por mês.<span id="sem-voz"> A voz natural ainda não está ligada: por enquanto, ele fala na padrão.</span></li>
         <li><strong>Teste:</strong> o Plus por 7 dias. <strong>Parceiro:</strong> o Plus sem pagar e sem prazo.</li>
       </ul>
     </section>
@@ -122,8 +121,8 @@
     pro: 'Tudo do Plus, com a voz natural (3 h por mês).',
     parceiro: 'Voz padrão e o Muse principal como gerente, sem prazo.',
   };
-  const ESCOLHAS = [['gratis', 'Grátis'], ['teste', 'Teste 7 dias'], ['plus', 'Plus'], ['pro', 'Pro'], ['parceiro', 'Parceiro']];
-  // Plus e Pro atuais continuam clicáveis: somam dias.
+  const ESCOLHAS = [['gratis', 'Grátis'], ['teste', 'Teste 7 dias'], ['plus', 'Plus'], ['parceiro', 'Parceiro']];
+  // O Plus atual continua clicável: soma dias. (O Pro fica guardado: não tem botão.)
   const botoes = (s) => ESCOLHAS.map(([id, nome]) => {
     const atual = s.plano === id, soma = atual && (id === 'plus' || id === 'pro');
     return `<button class="${atual ? 'atual' : 'leve'}" data-acao="${id}" ${atual && !soma ? 'disabled' : ''}>${atual ? '✓ ' : ''}${nome}${soma ? ' (somar dias)' : ''}</button>`;
@@ -150,10 +149,9 @@
   async function carregar() {
     avisar('Carregando…', true);
     try {
-      const { servidores, suporte, vozPronta } = await chamar('/painel/servidores');
+      const { servidores, suporte } = await chamar('/painel/servidores');
       $('#entrada').hidden = true;
       $('#painel').hidden = false;
-      $('#sem-voz').hidden = !!vozPronta;
       mostrar(servidores);
       mostrarSuporte(suporte);
       avisar('');
@@ -167,7 +165,7 @@
 
   function mostrar(lista) {
     const full = lista.filter((s) => s.plano !== 'gratis').length;
-    $('#resumo').textContent = `${lista.length} servidor${lista.length === 1 ? '' : 'es'} com o bot · ${full} no Plus ou Pro`;
+    $('#resumo').textContent = `${lista.length} servidor${lista.length === 1 ? '' : 'es'} com o bot · ${full} no Plus`;
     $('#lista').innerHTML = lista.map((s) => `
       <article class="serv" data-id="${esc(s.id)}" data-plano="${esc(s.plano)}">
         <div class="icone">${s.icone ? `<img src="${esc(s.icone)}" alt="" />` : esc(s.nome.slice(0, 1).toUpperCase())}</div>
@@ -187,7 +185,7 @@
           <p class="tem">${TEM[s.plano] || ''}</p>
           <div class="acoes">
             ${botoes(s)}
-            <label class="dias">Plus e Pro por <input type="number" min="1" max="3660" value="30" /> dias</label>
+            <label class="dias">Plus por <input type="number" min="1" max="3660" value="30" /> dias</label>
           </div>
         </div>
       </article>`).join('') || '<p class="resumo">O bot ainda não está em nenhum servidor.</p>';

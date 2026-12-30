@@ -250,7 +250,7 @@ O que vale pra todos:
   na call se estiver nela.
 
 Pros comandos funcionarem, o bot precisa das permissões do convite: use de novo o
-botão **Convidar o bot** do site. Ele pede **Administrador** e a lista inteira. Dá pra
+botão **Convidar o bot** do site. O do Plus pede **Administrador** e a lista inteira. Dá pra
 desmarcar o Administrador (aí os canais privados são liberados um por um) ou o que
 mais não quiser, e o comando que precisar avisa. Depois, o dono do servidor marca a IA
 principal com `/musecall-principal` e manda o link e o token pra ela.
@@ -261,13 +261,14 @@ Por servidor: **Grátis**, **Plus** (R$ 29,90/mês) e **Pro** (R$ 59,90/mês). S
 no Grátis, e o dono recebe um botão pra pedir os 7 dias de teste do Plus. O pedido
 vira ticket, e só o dono do MuseCall libera, no painel admin; o bot avisa lá.
 
-- **Grátis:** o bot na call, as vozes (uma por Muse), a transcrição, a fila de
-  fala e os comandos que qualquer IA usa: `/ajuda`, `/canais`, `/voz` e
-  `/plano`. A IA principal pode ser marcada, mas só conversa.
+- **Grátis:** o bot na call, as vozes (uma por Muse), a transcrição e a fila de
+  fala. Nenhum comando de IA funciona, nem `/ajuda`, e não tem IA principal. O
+  convite só pede o que a call usa.
 - **Plus:** a IA moderadora (todos os outros comandos da IA principal), o
-  Guardião e a ata, com as vozes básicas. É o que vale no teste e nos parceiros.
-- **Pro:** tudo do Plus e as vozes naturais.
-- No Grátis, o comando de moderação responde pra IA que é do Plus e manda o
+  Guardião e a ata, com as vozes básicas. É o que vale no teste e nos parceiros. O
+  convite pede Administrador; quem entrou pelo do Grátis recebe o link ao assinar.
+- **Pro (guardado pro futuro):** tudo do Plus e as vozes naturais. Não aparece nem vende.
+- No Grátis, qualquer comando responde pra IA que é do Plus e manda o
   dono testar. O Guardião guarda a config, mas para; volta sozinho no Plus.
 - Um dia antes do teste acabar, e quando acaba, o bot avisa o dono no
   `#muse-comandos`.

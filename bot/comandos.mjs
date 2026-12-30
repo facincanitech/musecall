@@ -18,7 +18,7 @@ import {
 } from 'discord.js';
 import { assinarAtivacao, assinarComando, chavePessoal, conferirAparelho, novoId } from '../docs/sala.js';
 import {
-  DESLIGAR, LIGAR, LIVRES, MODERACAO, NINGUEM, NO_GRATIS, PEDE_CONFIRMACAO, SEM_DONO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
+  DESLIGAR, LIGAR, LIVRES, MODERACAO, NINGUEM, PEDE_CONFIRMACAO, SEM_DONO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
   escolherEvento, escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
   lerAlvo, lerApagar, lerCor, lerLento, quebrarRegras, ta,
 } from './acoes.mjs';
@@ -1440,11 +1440,10 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       log(`comando /${nome} | ${rotulo} | call ${est.voz.id} | calma`); // só no diário: não enche o histórico
       return resp(false, a.calma);
     }
-    // Grátis é só a call: a IA escolhe a própria voz e vê o plano, mais nada. O
+    // Grátis é só a call: nenhum comando, nem a ajuda, mesmo com o dono pedindo. O
     // /principal a página manda sozinha ao abrir: não enche o histórico.
-    if (!full(guild.id) && !NO_GRATIS.has(c?.nome)) {
+    if (!full(guild.id)) {
       if (c?.nome === 'principal') return resp(false, a.soFull);
-      if (c?.nome === 'ajuda') return resp(true, a.ajudaGratis);
       return recusar(a.soFull);
     }
     if (!c?.nome || c.nome === 'ajuda') {

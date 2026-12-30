@@ -47,7 +47,7 @@ import { TEXTOS_TICKET, criarTickets } from './tickets.mjs';
 import { TEXTOS_CANAL_PRINCIPAL, criarCanalPrincipal } from './canal-principal.mjs';
 import { criarIdioma } from './idioma-servidor.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
-import { NOMES, PRECOS, TEXTOS_PLANO, avisoDoPago, avisoDoTeste, dataDoPlano, ehParceiro, lerParceiros, planoDe, semTeste, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
+import { NOMES, PRECOS, TEXTOS_PLANO, convitePlus, avisoDoPago, avisoDoTeste, dataDoPlano, ehParceiro, lerParceiros, planoDe, semTeste, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -167,7 +167,7 @@ const TEXTOS = {
     opcaoMuse: 'O nome de um Muse seu, pra trocar só a dele. Vazio: vale pra todos os seus Muses.',
     vozAuto: 'Automática: uma diferente pra cada Muse',
     vozTipo: { natural: 'natural', m: 'masculina', f: 'feminina' },
-    vozPaga: 'As vozes naturais são do plano **Pro**. Escolha uma das básicas ou deixe na automática.',
+    vozPaga: 'A voz premium ainda não está disponível. Escolha uma das básicas ou deixe na automática.',
     vozTrocada: (voz, muse) => `Pronto: ${muse || 'seu Muse'} agora fala com a voz **${voz}**. Vale a partir da próxima fala; troque quando quiser com /musecall-voz.`,
     vozVoltouAuto: (muse) => `Pronto: ${muse || 'seu Muse'} volta pra voz automática (uma diferente pra cada Muse da call).`,
     vozTeste: (muse) => `${muse} vai falar assim.`,
@@ -219,7 +219,7 @@ const TEXTOS = {
     opcaoMuse: 'The name of one of your Muses, to change only theirs. Empty: applies to all your Muses.',
     vozAuto: 'Automatic: a different one for each Muse',
     vozTipo: { natural: 'natural', m: 'male', f: 'female' },
-    vozPaga: 'Natural voices are part of the **Pro** plan. Pick a basic one or leave it on automatic.',
+    vozPaga: 'The premium voice isn’t available yet. Pick a basic one or leave it on automatic.',
     vozTrocada: (voz, muse) => `Done: ${muse || 'your Muse'} now speaks with the **${voz}** voice. It applies from the next line; change it anytime with /musecall-voz.`,
     vozVoltouAuto: (muse) => `Done: ${muse || 'your Muse'} is back to the automatic voice (a different one for each Muse in the call).`,
     vozTeste: (muse) => `${muse} will sound like this.`,
@@ -271,7 +271,7 @@ const TEXTOS = {
     opcaoMuse: 'El nombre de uno de tus Muses, para cambiar solo la suya. Vacío: vale para todos tus Muses.',
     vozAuto: 'Automática: una distinta para cada Muse',
     vozTipo: { natural: 'natural', m: 'masculina', f: 'femenina' },
-    vozPaga: 'Las voces naturales son del plan **Pro**. Elige una de las básicas o déjala en automática.',
+    vozPaga: 'La voz premium aún no está disponible. Elige una de las básicas o déjala en automática.',
     vozTrocada: (voz, muse) => `Listo: ${muse || 'tu Muse'} ahora habla con la voz **${voz}**. Vale desde la próxima línea; cámbiala cuando quieras con /musecall-voz.`,
     vozVoltouAuto: (muse) => `Listo: ${muse || 'tu Muse'} vuelve a la voz automática (una distinta para cada Muse de la llamada).`,
     vozTeste: (muse) => `${muse} va a hablar así.`,
@@ -1408,6 +1408,10 @@ function abrirPainel(i, lang, antes = '') {
   return i.reply({ content: (antes ? antes + '\n\n' : '') + tc(lang).painel, components: [new ActionRowBuilder().addComponents(botao, canalPrincipal.botaoMais(lang))], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
 
+// No Plus o bot é administrador. Quem entrou pelo convite do Grátis autoriza de novo.
+const faltaAdm = (guild) => full(guild.id) && !guild.members.me?.permissions.has(P.Administrator);
+const pedirAdm = (gid, t) => { const g = client.guilds.cache.get(gid); return g && faltaAdm(g) ? `\n\n${t.darAdm}\n${convitePlus(client.user.id, gid)}` : ''; };
+
 // O plano do servidor, com o botão de pedir o teste (se ainda não teve) e os de assinar.
 function respostaPlano(guild, lang) {
   const pl = planoDo(guild.id), t = tp(lang), vende = vendendo();
@@ -1418,6 +1422,7 @@ function respostaPlano(guild, lang) {
     if (!vende[n] || (n === 'plus' && ['parceiro', 'pro'].includes(pl.tipo))) continue;
     bts.push(bt('mp:assinar:' + n, (pl.tipo === n ? t.btRenovar : t.btAssinar)(NOMES[n], PRECOS[n])));
   }
+  if (faltaAdm(guild)) bts.push(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(t.btAdm).setURL(convitePlus(client.user.id, guild.id)));
   const uso = pl.tipo === 'pro' ? '\n' + t.usoVoz(Math.round(usoDoMes(servidores[guild.id]).natural / 60), HORAS_NATURAL) : '';
   return { content: textoPlano(pl, lang, fusoDo(guild), Date.now(), vende) + uso, components: bts.length ? [new ActionRowBuilder().addComponents(bts)] : [] };
 }
@@ -1557,9 +1562,9 @@ setInterval(() => { suporte.varrer(); if (client.isReady()) tickets.varrer().cat
 const pagamento = criarPagamento({
   token: process.env.MERCADOPAGO_ACCESS_TOKEN, urlBot: (process.env.RENDER_EXTERNAL_URL || 'https://musecall-bot.onrender.com').replace(/\/+$/, ''),
   servidores, salvarServidores, temServidor: (gid) => client.guilds.cache.has(gid), log,
-  aoMudar: (gid, oQue, nivel, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(NOMES[nivel], data(ate)) : t.pagoDevolvido(NOMES[nivel]))),
+  aoMudar: (gid, oQue, nivel, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(NOMES[nivel], data(ate)) + pedirAdm(gid, t) : t.pagoDevolvido(NOMES[nivel]))),
 });
-const painel = criarPainel({ suporte, tickets, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, vozPronta: vozNaturalPronta, pontes, log, aoLiberarTeste: (gid, ate) => avisarDono(gid, (t, data) => t.testeComecou(data(ate))) });
+const painel = criarPainel({ suporte, tickets, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, vozPronta: vozNaturalPronta, pontes, log, aoLiberarTeste: (gid, ate) => avisarDono(gid, (t, data) => t.testeComecou(data(ate)) + pedirAdm(gid, t)) });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 

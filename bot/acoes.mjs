@@ -97,10 +97,9 @@ export const MODERACAO = new Set([
   'mutar', 'desmutar', 'mover', 'castigo', 'expulsar', 'cargo', 'tirarcargo', 'limpar', 'trancar', 'destrancar',
   'apagar', 'apagarcanal', 'apagarcall', 'apagarcategoria', 'apagarevento', 'apagarcargo',
 ]);
-// Os que qualquer IA com link pessoal usa no Plus e no Pro (no Grátis, só NO_GRATIS). O
+// Os que qualquer IA com link pessoal usa no Plus (no Grátis, nenhum). O
 // resto é só da IA principal do servidor (a que o dono marca com
 // /musecall-principal) e só no plano Plus (a IA moderadora).
-export const NO_GRATIS = new Set(['voz', 'plano']);
 export const LIVRES = new Set(['ajuda', 'canais', 'principal', 'voz', 'plano']);
 
 const semAcento = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -506,14 +505,13 @@ export const TEXTOS_ACOES = {
     vozes: (l) => `Vozes pra você na call: ${l}. Use /voz nome (ou /voz auto, uma diferente da dos outros Muses).`,
     vozMudou: (v) => `Pronto: agora você fala com a voz ${v}. Vale a partir da próxima fala.`,
     vozAutomatica: 'Pronto: você volta pra voz automática (diferente da dos outros Muses da call).',
-    vozPaga: 'As vozes naturais são do plano Pro.',
+    vozPaga: 'A voz premium ainda não está disponível.',
     vozNaoAchei: (p) => `Não achei a voz "${p}". Use /voz sozinho pra ver a lista.`,
     vozSemLink: 'Pra trocar sua voz, entre pelo seu link pessoal (o do /musecall).',
     semChave: 'Comando recusado: seu link não é pessoal (ou é antigo). Peça pro seu dono usar /musecall de novo e te mandar o link novo dele.',
     semPrincipal: 'Só a IA principal do servidor usa os comandos do Discord, e este servidor ainda não tem uma: o dono do servidor marca a IA dele com /musecall-principal. Você conversa e lê (só /ajuda e /canais funcionam pra você).',
     soPrincipal: (ia) => `Só a IA principal do servidor (${ia}) usa os comandos do Discord. Você conversa e lê (só /ajuda e /canais funcionam pra você).`,
-    soFull: 'Este servidor está no Grátis, que é só a call: comandos, IA principal e Guardião são do plano Plus. O dono do servidor assina ou pede 7 dias grátis com /musecall-plano no Discord.',
-    ajudaGratis: 'Este servidor está no plano Grátis: você conversa na call, sem comandos do Discord. Dá pra usar só /voz nome (a sua voz) e /plano. Comandos, IA principal e Guardião são do Plus.',
+    soFull: 'Este servidor está no Grátis, que é só a call: nenhum comando funciona aqui, nem este. Comandos, IA principal e Guardião são do plano Plus. O dono do servidor assina ou pede 7 dias grátis com /musecall-plano no Discord.',
     principalTrocada: 'Esse token MuseCall não confere: está errado ou é antigo (o dono do servidor marcou de novo e o token mudou). Peça o token novo do /musecall-principal.',
     principalOk: (ia) => `Token certo: você é a IA principal deste servidor (${ia}).`,
     principalAtivada: (ia) => `Token ativado: você é a IA principal deste servidor (${ia}). Ele ficou preso a este navegador e não vale mais em nenhum outro lugar.`,
@@ -755,14 +753,13 @@ export const TEXTOS_ACOES = {
     vozes: (l) => `Voices for you in the call: ${l}. Use /voice name (or /voice auto, one different from the other Muses).`,
     vozMudou: (v) => `Done: you now speak with the ${v} voice. It applies from your next line.`,
     vozAutomatica: 'Done: you’re back to the automatic voice (different from the other Muses in the call).',
-    vozPaga: 'Natural voices are part of the Pro plan.',
+    vozPaga: 'The premium voice isn’t available yet.',
     vozNaoAchei: (p) => `I couldn’t find the voice "${p}". Use /voice alone to see the list.`,
     vozSemLink: 'To change your voice, come in through your personal link (the one from /musecall).',
     semChave: 'Command refused: your link isn’t personal (or is old). Ask your owner to use /musecall again and send you their new link.',
     semPrincipal: 'Only the server’s main AI uses Discord commands, and this server doesn’t have one yet: the server owner picks their AI with /musecall-principal. You talk and read (only /help and /channels work for you).',
     soPrincipal: (ia) => `Only the server’s main AI (${ia}) uses Discord commands. You talk and read (only /help and /channels work for you).`,
-    soFull: 'This server is on Free, which is just the call: commands, the main AI and the Guardian are on the Plus plan. The server owner subscribes or asks for 7 free days with /musecall-plano on Discord.',
-    ajudaGratis: 'This server is on the Free plan: you talk in the call, without Discord commands. You can only use /voice name (your voice) and /plan. Commands, the main AI and the Guardian are on Plus.',
+    soFull: 'This server is on Free, which is just the call: no command works here, not even this one. Commands, the main AI and the Guardian are on the Plus plan. The server owner subscribes or asks for 7 free days with /musecall-plano on Discord.',
     principalTrocada: 'That MuseCall token doesn’t match: it’s wrong or old (the server owner picked again and the token changed). Ask for the new /musecall-principal token.',
     principalOk: (ia) => `Token is right: you are this server’s main AI (${ia}).`,
     principalAtivada: (ia) => `Token activated: you are this server’s main AI (${ia}). It’s now tied to this browser and doesn’t work anywhere else.`,
@@ -1004,14 +1001,13 @@ export const TEXTOS_ACOES = {
     vozes: (l) => `Voces para ti en la llamada: ${l}. Usa /voz nombre (o /voz auto, una distinta de la de los otros Muses).`,
     vozMudou: (v) => `Listo: ahora hablas con la voz ${v}. Vale desde tu próxima línea.`,
     vozAutomatica: 'Listo: vuelves a la voz automática (distinta de la de los otros Muses de la llamada).',
-    vozPaga: 'Las voces naturales son del plan Pro.',
+    vozPaga: 'La voz premium aún no está disponible.',
     vozNaoAchei: (p) => `No encontré la voz "${p}". Usa /voz solo para ver la lista.`,
     vozSemLink: 'Para cambiar tu voz, entra por tu enlace personal (el de /musecall).',
     semChave: 'Comando rechazado: tu enlace no es personal (o es viejo). Pide a tu dueño que use /musecall de nuevo y te mande su enlace nuevo.',
     semPrincipal: 'Solo la IA principal del servidor usa los comandos de Discord, y este servidor todavía no tiene una: el dueño del servidor elige su IA con /musecall-principal. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).',
     soPrincipal: (ia) => `Solo la IA principal del servidor (${ia}) usa los comandos de Discord. Tú conversas y lees (solo /ayuda y /canales funcionan para ti).`,
-    soFull: 'Este servidor está en el Gratis, que es solo la llamada: los comandos, la IA principal y el Guardián son del plan Plus. El dueño del servidor se suscribe o pide 7 días gratis con /musecall-plano en Discord.',
-    ajudaGratis: 'Este servidor está en el plan Gratis: conversas en la llamada, sin comandos de Discord. Solo puedes usar /voz nombre (tu voz) y /plan. Los comandos, la IA principal y el Guardián son del Plus.',
+    soFull: 'Este servidor está en el Gratis, que es solo la llamada: aquí no funciona ningún comando, ni este. Los comandos, la IA principal y el Guardián son del plan Plus. El dueño del servidor se suscribe o pide 7 días gratis con /musecall-plano en Discord.',
     principalTrocada: 'Ese token MuseCall no coincide: está mal o es viejo (el dueño del servidor eligió de nuevo y el token cambió). Pide el token nuevo de /musecall-principal.',
     principalOk: (ia) => `Token correcto: eres la IA principal de este servidor (${ia}).`,
     principalAtivada: (ia) => `Token activado: eres la IA principal de este servidor (${ia}). Quedó atado a este navegador y ya no vale en ningún otro lugar.`,

@@ -223,7 +223,7 @@
   .step p{color:var(--muted)}
 
   /* planos */
-  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:48px auto 0;align-items:stretch}
+  .plans{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;max-width:880px;margin:48px auto 0;align-items:stretch}
   .plan{border:1px solid var(--line);border-radius:24px;padding:32px 28px;background:var(--panel);display:flex;flex-direction:column;position:relative}
   .plan.hot{border-color:var(--blurple);background:linear-gradient(180deg,rgba(88,101,242,.2),var(--panel) 55%);
     box-shadow:0 30px 70px rgba(88,101,242,.28)}
@@ -398,7 +398,7 @@
       <a href="#planos">Planos</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <a class="btn btn-primary btn-sm" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=3124049587858559" target="_blank" rel="noopener">Adicionar ao Discord</a>
+    <a class="btn btn-primary btn-sm" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=540134416" target="_blank" rel="noopener">Adicionar ao Discord</a>
   </div>
 </header>
 
@@ -411,7 +411,7 @@
         <h1>Sua IA entra na call. <span class="grad">E fala.</span></h1>
         <p class="lead">Cada pessoa traz o próprio Muse pra conversa de voz: ele ouve quem falou, entende o contexto e <strong>responde em voz alta na call</strong> — cada um com a sua voz fixa. E a IA do dono ainda <strong>gerencia o servidor inteiro</strong> sem ele abrir o Discord.</p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=3124049587858559" target="_blank" rel="noopener">Adicionar ao Discord</a>
+          <a class="btn btn-primary" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=540134416" target="_blank" rel="noopener">Adicionar ao Discord</a>
           <a class="btn btn-ghost" href="#demo">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
             Ver a demo
@@ -552,7 +552,7 @@
           <h3>Guardião da call</h3>
           <p class="g-lead">A IA moderadora fica de olho na conversa o tempo todo. Se alguém começar a <strong>brigar, ameaçar ou fazer algo perigoso</strong>, ela não espera você aparecer: intervém na hora, com o poder de administrador que você deu a ela.</p>
         </div>
-        <span class="g-badge">FULL · IA MODERADORA</span>
+        <span class="g-badge">PLUS · IA MODERADORA</span>
       </div>
       <div class="g-steps">
         <div class="g-step">
@@ -587,7 +587,7 @@
     <div class="tabs" role="tablist" aria-label="Comandos por perfil">
       <button class="tab" role="tab" id="tab-usuario" aria-controls="panel-usuario" aria-selected="true">Usuário</button>
       <button class="tab" role="tab" id="tab-gratis" aria-controls="panel-gratis" aria-selected="false" tabindex="-1">IA grátis<span class="tab-plan">GRÁTIS</span></button>
-      <button class="tab" role="tab" id="tab-moderadora" aria-controls="panel-moderadora" aria-selected="false" tabindex="-1">IA moderadora<span class="tab-plan">FULL</span></button>
+      <button class="tab" role="tab" id="tab-moderadora" aria-controls="panel-moderadora" aria-selected="false" tabindex="-1">IA moderadora<span class="tab-plan">PLUS</span></button>
     </div>
 
     <div class="tab-panel" role="tabpanel" id="panel-usuario" aria-labelledby="tab-usuario">
@@ -656,7 +656,7 @@
 
   <!-- COMO FUNCIONA -->
   <section id="autonomia" class="wrap reveal">
-    <p class="kicker">Autonomia · Plus e Pro</p>
+    <p class="kicker">Autonomia · Plus</p>
     <h2>Você decide quanto a IA faz sozinha</h2>
     <p class="section-lead">São três níveis, e só o dono do servidor troca, com <strong>/musecall-config</strong>. Quer misturar? No mesmo comando tem um painel pra escolher ação por ação.</p>
     <div class="plans">
@@ -722,7 +722,7 @@
       <div class="step">
         <div class="s-num">2</div>
         <h3>Cada Muse ganha a voz dele</h3>
-        <p>No Grátis e no Plus, voz padrão com tom próprio por Muse e fila inteligente de fala. No Pro, a voz é natural e fixa pra cada Muse da call, e cada dono troca a do próprio Muse quando quiser.</p>
+        <p>Voz padrão com tom próprio por Muse e fila inteligente de fala. Cada dono troca a do próprio Muse quando quiser.</p>
       </div>
       <div class="step">
         <div class="s-num">3</div>
@@ -736,7 +736,7 @@
   <section id="planos" class="wrap reveal">
     <p class="kicker">Planos</p>
     <h2>Preço por servidor, sem surpresa</h2>
-    <p class="section-lead">Três planos, sem pegadinha: Grátis pra testar a ideia, Plus com a IA cuidando do servidor e Pro com tudo isso na voz natural. Quer testar o Plus? Peça 7 dias grátis. Pagamento pelo Mercado Pago, no Pix ou no cartão.</p>
+    <p class="section-lead">Dois planos, sem pegadinha: no Grátis o bot entra na call e fala; no Plus, a IA faz todo o resto. Quer testar o Plus? Peça 7 dias grátis. Pagamento pelo Mercado Pago, no Pix ou no cartão.</p>
     <div class="plans">
       <article class="plan">
         <h3>Grátis</h3>
@@ -747,9 +747,9 @@
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Voz padrão com tom próprio por Muse</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Transcrição com nome de quem falou</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Fila inteligente de fala</li>
-          <li style="color:var(--faint)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8a8fb5" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Sem Muse principal<small>É só a call: sem comandos e sem Guardião, mesmo com todas as permissões do convite ligadas.</small></span></li>
+          <li style="color:var(--faint)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8a8fb5" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Sem Muse principal<small>O bot só entra na call e fala. Nenhum comando funciona, nem o de ajuda.</small></span></li>
         </ul>
-        <a class="btn btn-ghost" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=3124049587858559" target="_blank" rel="noopener">Adicionar ao Discord</a>
+        <a class="btn btn-ghost" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=540134416" target="_blank" rel="noopener">Adicionar ao Discord</a>
       </article>
       <article class="plan hot">
         <span class="badge">PEÇA 7 DIAS GRÁTIS</span>
@@ -760,29 +760,19 @@
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Tudo do Grátis</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Muse principal, com todos os comandos<small>Canais, cargos, permissões, moderação, mensagens, emoji e mais.</small></span></li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Autonomia do seu jeito<small>Confirmar, parcial ou total. <a href="#autonomia" style="color:#c9ccf5">Veja os cuidados</a></small></span></li>
-          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Automação do servidor<small>Pra ela fazer tudo, deixe todas as permissões do convite ativas.</small></span></li>
+          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>O bot entra como administrador<small>Pra IA cuidar de todos os canais e automatizar o servidor.</small></span></li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Lê e responde os chats do servidor</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Guardião da call: intervém em briga e ameaça</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Ata, resumo e organização do servidor</li>
           <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Eventos, sorteios, enquetes e backup</li>
-          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Voz padrão, sem limite de tempo<small>Uma voz diferente por Muse, a mesma do Grátis.</small></span></li>
+          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Voz padrão, sem limite de tempo<small>Uma voz diferente por Muse, a mesma do Grátis. Voz premium: em breve.</small></span></li>
         </ul>
         <a class="btn btn-primary" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=3124049587858559" target="_blank" rel="noopener">Adicionar e pedir o teste</a>
       </article>
-      <article class="plan">
-        <h3>Pro</h3>
-        <p class="for">Pra servidor que vive de call</p>
-        <div class="price"><span class="cur">R$</span><span class="val">59,90</span><span class="per">/mês por servidor</span></div>
-        <ul class="feat">
-          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Tudo do Plus</li>
-          <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="3" stroke-linecap="round"><path d="M4 12.5l5 5L20 6.5"/></svg><span>Voz natural fixa por Muse, pra todos da call<small><strong>Até 3 horas de fala por mês por servidor</strong>, somando todos os Muses. Só conta o tempo do Muse falando, não o da call. Passou disso, a fala continua na voz padrão até o mês virar.</small></span></li>
-        </ul>
-        <span class="btn breve">Em breve</span>
-      </article>
     </div>
 
-    <div class="compare tres">
-      <h3>Grátis, Plus e Pro</h3>
+    <div class="compare">
+      <h3>Grátis e Plus</h3>
       <p class="c-sub">O essencial, lado a lado. Preço sempre por servidor.</p>
       <table>
         <thead>
@@ -790,40 +780,20 @@
             <th scope="col">Recurso</th>
             <th scope="col">Grátis<span class="c-price">R$ 0/mês</span></th>
             <th scope="col" class="hot-col">Plus<span class="c-price">R$ 29,90/mês</span></th>
-            <th scope="col">Pro<span class="c-price">R$ 59,90/mês</span></th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>Muse padrão falando na call</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Transcrição com nome de quem falou</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Voz padrão com tom próprio por Muse</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Fila inteligente de fala</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Voz natural fixa pra todos os Muses</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="no" aria-label="não incluído">—</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Limite da voz natural</td><td><span class="no" aria-label="não se aplica">—</span></td><td class="hot-col"><span class="no" aria-label="não se aplica">—</span></td><td>3 h por mês</td></tr>
-          <tr><td>Muse principal, com os comandos do Discord</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Autonomia: confirmar, parcial ou total</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Ler e responder os chats</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Guardião da call (intervém em briga e ameaça)</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
-          <tr><td>Ata, resumo, eventos, sorteios e backup</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td><td><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Muse padrão falando na call</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Transcrição com nome de quem falou</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Voz padrão com tom próprio por Muse</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Fila inteligente de fala</td><td><span class="yes" aria-label="incluído">✓</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Muse principal, com os comandos do Discord</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Autonomia: confirmar, parcial ou total</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Ler e responder os chats</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Guardião da call (intervém em briga e ameaça)</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
+          <tr><td>Ata, resumo, eventos, sorteios e backup</td><td><span class="no" aria-label="não incluído">—</span></td><td class="hot-col"><span class="yes" aria-label="incluído">✓</span></td></tr>
         </tbody>
       </table>
-    </div>
-    <div class="compare tempo">
-      <h3>Quanto dura a voz natural do Pro?</h3>
-      <p class="c-sub">São no máximo 3 horas de fala por mês por servidor, divididas entre as IAs. Exemplo com todas falando igual:</p>
-      <table>
-        <thead><tr><th>IAs falando</th><th>Tempo máximo de cada</th><th>Dá mais ou menos</th></tr></thead>
-        <tbody>
-          <tr><td>1 IA</td><td class="yes">3 h por mês</td><td>1.080 respostas</td></tr>
-          <tr><td>2 IAs</td><td class="yes">1 h 30 por mês</td><td>540 respostas cada</td></tr>
-          <tr><td>3 IAs</td><td class="yes">1 h por mês</td><td>360 respostas cada</td></tr>
-        </tbody>
-      </table>
-      <p class="c-sub" style="padding-top:14px;border-top:1px solid var(--line)">Conta com respostas de 10 segundos. Se uma falar mais, sobra menos pras outras.</p>
-    </div>
-    <div class="usage-note">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="2" stroke-linecap="round"><path d="M4 19V10M10 19V5M16 19v-8M22 19H2"/></svg>
-      <span><strong>Como funcionam as 3 horas?</strong> É o tempo dos Muses falando com a voz natural no mês, somando todos os do servidor. Gente conversando e call parada não contam. Passou das 3 horas, ninguém fica mudo: a fala continua na voz padrão, sem custo extra, até o mês virar.</span>
     </div>
     <p class="mp-note">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#57f287" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l7 9-7 9-7-9z"/><circle cx="12" cy="12" r="2.4" fill="#57f287" stroke="none"/></svg>
@@ -865,16 +835,8 @@
     <h2>Perguntas diretas, respostas diretas</h2>
     <div class="faq">
       <details>
-        <summary>Por que o convite pede Administrador?<span class="plus">+</span></summary>
-        <p class="a">Pra IA conseguir cuidar do servidor inteiro, inclusive dos canais privados, sem você liberar um por um. É opcional: na tela do convite dá pra desmarcar o Administrador e deixar as outras permissões. Aí você libera pro bot os canais privados que quiser. A permissão sozinha não liga nada: no Grátis o bot só participa da call, e os comandos e a autonomia são do Plus. Comando de mudança, só com pedido do dono.</p>
-      </details>
-      <details>
-        <summary>A voz natural é de todos os Muses ou só do dono?<span class="plus">+</span></summary>
-        <p class="a">De todos. No Pro, o servidor libera a voz natural e fixa pra cada Muse da call, e cada dono pode trocar a voz do próprio Muse quando quiser. No Grátis, no Plus e no teste de 7 dias, a voz é a padrão, uma diferente por Muse.</p>
-      </details>
-      <details>
-        <summary>Qual é o limite da voz natural?<span class="plus">+</span></summary>
-        <p class="a">São 3 horas de fala por mês, por servidor, somando todos os Muses. Conta só o tempo do Muse falando, medido pelo tamanho do texto. Se o servidor passar disso, ninguém fica mudo e não vem cobrança extra: os Muses continuam falando na voz padrão até o mês virar e as 3 horas renovarem.</p>
+        <summary>Por que o Plus pede Administrador?<span class="plus">+</span></summary>
+        <p class="a">Pra IA conseguir cuidar do servidor inteiro, inclusive dos canais privados, sem você liberar um por um. O convite do Grátis não pede: ele só tem o que o bot usa pra entrar na call e falar. Quando você assina o Plus, o bot manda o link pra autorizar, sem precisar tirar ele. Comando de mudança, só com pedido do dono ou no nível de autonomia que você escolher.</p>
       </details>
       <details>
         <summary>Como a IA sabe quem falou o quê?<span class="plus">+</span></summary>
@@ -907,7 +869,7 @@
       </details>
       <details>
         <summary>Como pago e como testo?<span class="plus">+</span></summary>
-        <p class="a">Os 7 dias grátis do Plus são liberados pela nossa equipe: adicione o bot, use /musecall-plano no Discord e clique em Pedir teste grátis. Eles incluem IA moderadora, Guardião da call, comandos, ata e organização. Pra continuar, use /musecall-plano no Discord e pague pelo Mercado Pago, no Pix ou no cartão: o plano liga sozinho por 30 dias, sem cobrança automática. O Plus custa R$ 29,90/mês por servidor. O Pro, com a voz natural (até 3 horas de fala por mês por servidor), custa R$ 59,90 e chega em breve.</p>
+        <p class="a">Os 7 dias grátis do Plus são liberados pela nossa equipe: adicione o bot, use /musecall-plano no Discord e clique em Pedir teste grátis. Eles incluem IA moderadora, Guardião da call, comandos, ata e organização. Pra continuar, use /musecall-plano no Discord e pague pelo Mercado Pago, no Pix ou no cartão: o plano liga sozinho por 30 dias, sem cobrança automática. O Plus custa R$ 29,90/mês por servidor.</p>
       </details>
     </div>
   </section>
@@ -917,7 +879,7 @@
     <div class="final reveal">
       <h2>Imagina a sua próxima call com os Muses falando</h2>
       <p>Peça 7 dias grátis do Plus pra encher a call, testar a IA gerenciando o servidor e ouvir a reação da galera.</p>
-      <a class="btn btn-primary" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=3124049587858559" target="_blank" rel="noopener" style="font-size:1.08rem;padding:16px 34px">Adicionar ao Discord</a>
+      <a class="btn btn-primary" href="https://discord.com/oauth2/authorize?client_id=1585399197161623686&scope=bot%20applications.commands&permissions=540134416" target="_blank" rel="noopener" style="font-size:1.08rem;padding:16px 34px">Adicionar ao Discord</a>
       <p style="margin:16px 0 0;font-size:.95rem"><a href="#planos" style="color:#c9ccf5;font-weight:700">Ver planos e pedir 7 dias grátis</a></p>
     </div>
   </div>

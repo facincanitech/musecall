@@ -15,17 +15,10 @@ const DISCORD_APP = '1585399197161623686';
 // Gerenciar canais (cria a categoria MuseCall com #muse-transcrição e
 // #muse-comandos), ver canais, enviar mensagens, links, ler histórico, entrar e
 // falar na call, e webhooks (cada Muse aparece no canal com o próprio nome e
-// imagem). Pros comandos da IA principal (sempre limitados ao que o dono pode):
-// anexar arquivos (imagens e backup), gerenciar servidor (descrição dele), status
-// da call, mutar, mover, expulsar e castigar, eventos, fixar mensagens (regras),
-// gerenciar mensagens (limpar), gerenciar cargos (dar e tirar cargo, trancar
-// canal) e enquetes. Quem convida pode desmarcar o que quiser.
+// imagem). É o convite do Grátis: só a call. O do Plus pede Administrador, e o
+// bot manda ele pro dono quando o plano liga (planos.mjs).
 const PERMISSOES_DISCORD = String(
-  [4, 10, 11, 14, 16, 20, 21, 29] // gerenciar canais, ver, enviar, links, histórico, conectar, falar, webhooks
-    .concat([15, 5, 48, 22, 24, 1, 40, 33, 44, 51]) // anexos, servidor, status da call, mutar, mover, expulsar, castigo, eventos (2), fixar
-    .concat([13, 28, 49]) // gerenciar mensagens, gerenciar cargos, enquetes
-    .concat([3]) // administrador: opcional, quem convida pode desmarcar
-    .concat([0, 2, 6, 23, 27, 30, 34, 35, 38, 43]) // convite, banir, reagir, ensurdecer, apelidos, emojis (2), tópicos (3)
+  [4, 10, 11, 14, 15, 16, 20, 21, 29] // gerenciar canais, ver, enviar, links, anexos, histórico, conectar, falar, webhooks
     .reduce((s, b) => s + (1n << BigInt(b)), 0n),
 );
 const PRESENCA = 8000;

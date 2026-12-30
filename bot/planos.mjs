@@ -1,9 +1,10 @@
-// Planos do MuseCall, por servidor: Grátis, Plus (R$ 29,90/mês) e Pro (R$ 59,90/mês).
+// Planos do MuseCall, por servidor: Grátis e Plus (R$ 29,90/mês).
 // Grátis: o bot na call, as vozes básicas, a transcrição, a fila e a escolha da
-//   voz (/voz, /plano). Sem comandos, IA principal nem Guardião.
+//   voz no /musecall-voz. Nenhum comando de IA, sem IA principal nem Guardião.
 // Plus: a IA moderadora (os outros comandos da IA principal: organização, eventos,
 //   sorteios, backup…), o Guardião e a ata. Vozes básicas.
-// Pro: tudo do Plus e as vozes naturais, com limite por mês (cota.mjs).
+// Pro (guardado pro futuro: não vende nem aparece): tudo do Plus e as vozes
+//   naturais, com limite por mês (cota.mjs).
 // Servidor novo entra no Grátis. Os 7 dias de teste do Plus, quem libera é o dono do
 // MuseCall, no painel (o servidor pede por ticket). Servidor parceiro (PARCEIROS no .env, ids separados por vírgula, ou marcado no painel) tem o
 // Plus sem pagar. O pagamento (pagamento.mjs) soma 30 dias por vez, sozinho.
@@ -30,6 +31,10 @@ export function planoDe(s, gid, parceiros, agora = Date.now()) {
 }
 
 export const temComandos = (pl) => pl.tipo !== 'gratis';
+// O convite do Grátis só pede o que a call usa; o do Plus pede Administrador.
+export const PERMISSOES_GRATIS = '540134416';
+export const PERMISSOES_PLUS = '3124049587858559';
+export const convitePlus = (app, gid) => `https://discord.com/oauth2/authorize?client_id=${app}&scope=bot%20applications.commands&permissions=${PERMISSOES_PLUS}&guild_id=${gid}&disable_guild_select=true`;
 export const temVozNatural = (pl) => pl.tipo === 'pro';
 
 // Soma dias pagos. Ninguém perde dia trocando de plano: o Pro vale primeiro, e o
@@ -101,15 +106,15 @@ const diasAte = (ate, agora) => Math.max(1, Math.ceil((ate - agora) / UM_DIA));
 
 export const TEXTOS_PLANO = {
   pt: {
-    desc: 'Plano do MuseCall neste servidor: Grátis, Plus ou Pro, e o teste de 7 dias do Plus',
+    desc: 'Plano do MuseCall neste servidor: Grátis ou Plus, e o teste de 7 dias do Plus',
     status: (pl, data, agora) => ({
       pro: `Plano: **Pro**, até ${data(pl.ate)}.`,
       parceiro: 'Plano: **Plus** (servidor parceiro do MuseCall).',
       plus: `Plano: **Plus**, até ${data(pl.ate)}.`,
       teste: `Plano: **Plus em teste**, até ${data(pl.ate)} (falta${diasAte(pl.ate, agora) > 1 ? 'm' : ''} ${diasAte(pl.ate, agora)} dia${diasAte(pl.ate, agora) > 1 ? 's' : ''}).`,
-      gratis: 'Plano: **Grátis**. Bot na call, uma voz diferente por Muse, transcrição e fila de fala. Aqui o bot não faz comandos, mesmo com todas as permissões do convite ligadas.',
+      gratis: 'Plano: **Grátis**. Bot na call, uma voz diferente por Muse, transcrição e fila de fala. Aqui o bot só entra na call e fala: nenhum comando funciona.',
     })[pl.tipo],
-    oQuePlus: '**Plus** (R$ 29,90/mês por servidor): IA moderadora (os comandos da IA principal), Guardião da call, ata, organização, eventos, sorteios e backup, com as vozes básicas. Pra ter autonomia e automação, deixe todas as permissões do convite ativas.',
+    oQuePlus: '**Plus** (R$ 29,90/mês por servidor): IA moderadora (os comandos da IA principal), Guardião da call, ata, organização, eventos, sorteios e backup, com as vozes básicas. O bot entra como administrador.',
     oQuePro: (vende) => '**Pro** (R$ 59,90/mês por servidor): tudo do Plus e voz natural por Muse (**3 h de fala por mês** por servidor; depois, voz básica até o mês virar).' + (vende ? '' : ' Em breve.'),
     podeTestar: 'Dá pra testar o Plus por **7 dias grátis**: aperte **Pedir teste grátis**, e a equipe do MuseCall libera.',
     testeUsado: 'O teste de 7 dias deste servidor já foi usado.',
@@ -124,6 +129,7 @@ export const TEXTOS_PLANO = {
     pagoTresDias: (n, data) => `⏳ O ${n} deste servidor vence em ${data}. Pra renovar: /musecall-plano. Os 30 dias novos somam no fim.`,
     pagoAcabou: (n, sobrou) => `⌛ O ${n} venceu e o servidor ${sobrou ? 'segue no **Plus**' : 'voltou pro Grátis'}. Pra ligar de novo: /musecall-plano.`,
     vozAcabou: (horas) => `🔈 As ${horas} h de voz natural deste mês acabaram. Os Muses seguem na voz básica até o mês virar.`,
+    darAdm: '🔑 **Falta um passo:** no Plus o bot entra como administrador, pra cuidar de todos os canais. Abra o link e autorize, sem tirar o bot:', btAdm: 'Dar administrador ao bot',
     btTeste: 'Pedir teste grátis',
     principalGratis: '💎 O Muse principal é do plano **Plus**, e este servidor está no Grátis (só a call). Pra conversar agora, use 🎙️ **Chamar Muse padrão**.',
     testeEntrada: '🎁 Este servidor pode testar o **Plus por 7 dias grátis**: todos os comandos da IA principal, o Guardião, a ata e o backup. Clique no botão pra pedir: a equipe do MuseCall libera e eu aviso aqui. Sem o teste, ele fica no Grátis: bot na call, vozes, transcrição e fila. O botão também está em /musecall-plano.',
@@ -132,15 +138,15 @@ export const TEXTOS_PLANO = {
     avisoAcabou: '⌛ O teste do Plus acabou e o servidor voltou pro Grátis: bot na call, vozes, transcrição e fila continuam. A IA moderadora, o Guardião e a ata pararam. Pra ter acesso completo aos comandos, precisa assinar o Plus (R$ 29,90/mês por servidor).',
   },
   en: {
-    desc: 'MuseCall plan on this server: Free, Plus or Pro, and the 7-day Plus trial',
+    desc: 'MuseCall plan on this server: Free or Plus, and the 7-day Plus trial',
     status: (pl, data, agora) => ({
       pro: `Plan: **Pro**, until ${data(pl.ate)}.`,
       parceiro: 'Plan: **Plus** (MuseCall partner server).',
       plus: `Plan: **Plus**, until ${data(pl.ate)}.`,
       teste: `Plan: **Plus trial**, until ${data(pl.ate)} (${diasAte(pl.ate, agora)} day${diasAte(pl.ate, agora) > 1 ? 's' : ''} left).`,
-      gratis: 'Plan: **Free**. Bot in the call, a different voice per Muse, transcription and speaking queue. Here the bot runs no commands, even with every invite permission on.',
+      gratis: 'Plan: **Free**. Bot in the call, a different voice per Muse, transcription and speaking queue. Here the bot only joins the call and talks: no command works.',
     })[pl.tipo],
-    oQuePlus: '**Plus** (R$ 29.90/month per server): moderator AI (the main AI’s commands), call Guardian, minutes, organization, events, giveaways and backup, with the basic voices. For autonomy and automation, keep every invite permission on.',
+    oQuePlus: '**Plus** (R$ 29.90/month per server): moderator AI (the main AI’s commands), call Guardian, minutes, organization, events, giveaways and backup, with the basic voices. The bot joins as administrator.',
     oQuePro: (vende) => '**Pro** (R$ 59.90/month per server): everything in Plus and a natural voice per Muse (**3 h of speech a month** per server; after that, basic voice until the month turns).' + (vende ? '' : ' Coming soon.'),
     podeTestar: 'You can try Plus **free for 7 days**: press **Ask for a free trial**, and the MuseCall team turns it on.',
     testeUsado: 'This server already used its 7-day trial.',
@@ -155,6 +161,7 @@ export const TEXTOS_PLANO = {
     pagoTresDias: (n, data) => `⏳ This server’s ${n} ends on ${data}. To renew: /musecall-plano. The new 30 days are added at the end.`,
     pagoAcabou: (n, sobrou) => `⌛ ${n} has ended and the server is ${sobrou ? 'still on **Plus**' : 'back on Free'}. To turn it on again: /musecall-plano.`,
     vozAcabou: (horas) => `🔈 This month’s ${horas} h of natural voice are used up. The Muses keep talking in the basic voice until the month turns.`,
+    darAdm: '🔑 **One step left:** on Plus the bot joins as administrator, to look after every channel. Open the link and authorize, without removing the bot:', btAdm: 'Make the bot administrator',
     btTeste: 'Ask for a free trial',
     principalGratis: '💎 The main Muse is on the **Plus** plan, and this server is on Free (just the call). To talk now, use the button that brings your **regular Muse**.',
     testeEntrada: '🎁 This server can try **Plus free for 7 days**: every main AI command, the Guardian, minutes and backup. Press the button to ask: the MuseCall team turns it on and I’ll tell you here. Without the trial, the server stays on Free: bot in the call, voices, transcription and queue. The button is also in /musecall-plano.',
@@ -163,15 +170,15 @@ export const TEXTOS_PLANO = {
     avisoAcabou: '⌛ The Plus trial ended and the server is back on Free: bot in the call, voices, transcription and queue keep working. The moderator AI, the Guardian and the minutes stopped. Plus access to the commands needs the Plus subscription (R$ 29.90/month per server).',
   },
   es: {
-    desc: 'Plan de MuseCall en este servidor: Gratis, Plus o Pro, y la prueba de 7 días del Plus',
+    desc: 'Plan de MuseCall en este servidor: Gratis o Plus, y la prueba de 7 días del Plus',
     status: (pl, data, agora) => ({
       pro: `Plan: **Pro**, hasta ${data(pl.ate)}.`,
       parceiro: 'Plan: **Plus** (servidor socio de MuseCall).',
       plus: `Plan: **Plus**, hasta ${data(pl.ate)}.`,
       teste: `Plan: **Plus en prueba**, hasta ${data(pl.ate)} (falta${diasAte(pl.ate, agora) > 1 ? 'n' : ''} ${diasAte(pl.ate, agora)} día${diasAte(pl.ate, agora) > 1 ? 's' : ''}).`,
-      gratis: 'Plan: **Gratis**. Bot en la llamada, una voz distinta por Muse, transcripción y cola de habla. Aquí el bot no hace comandos, aunque todos los permisos de la invitación estén activos.',
+      gratis: 'Plan: **Gratis**. Bot en la llamada, una voz distinta por Muse, transcripción y cola de habla. Aquí el bot solo entra en la llamada y habla: ningún comando funciona.',
     })[pl.tipo],
-    oQuePlus: '**Plus** (R$ 29,90/mes por servidor): IA moderadora (los comandos de la IA principal), Guardián de la llamada, acta, organización, eventos, sorteos y respaldo, con las voces básicas. Para tener autonomía y automatización, deja activos todos los permisos de la invitación.',
+    oQuePlus: '**Plus** (R$ 29,90/mes por servidor): IA moderadora (los comandos de la IA principal), Guardián de la llamada, acta, organización, eventos, sorteos y respaldo, con las voces básicas. El bot entra como administrador.',
     oQuePro: (vende) => '**Pro** (R$ 59,90/mes por servidor): todo lo del Plus y voz natural por Muse (**3 h de habla al mes** por servidor; después, voz básica hasta que cambie el mes).' + (vende ? '' : ' Muy pronto.'),
     podeTestar: 'Puedes probar el Plus **7 días gratis**: pulsa **Pedir prueba gratis**, y el equipo de MuseCall la activa.',
     testeUsado: 'La prueba de 7 días de este servidor ya se usó.',
@@ -186,6 +193,7 @@ export const TEXTOS_PLANO = {
     pagoTresDias: (n, data) => `⏳ El ${n} de este servidor vence el ${data}. Para renovar: /musecall-plano. Los 30 días nuevos se suman al final.`,
     pagoAcabou: (n, sobrou) => `⌛ El ${n} venció y el servidor ${sobrou ? 'sigue en el **Plus**' : 'volvió al Gratis'}. Para encenderlo de nuevo: /musecall-plano.`,
     vozAcabou: (horas) => `🔈 Se acabaron las ${horas} h de voz natural de este mes. Los Muses siguen con la voz básica hasta que cambie el mes.`,
+    darAdm: '🔑 **Falta un paso:** en el Plus el bot entra como administrador, para cuidar todos los canales. Abre el enlace y autoriza, sin sacar el bot:', btAdm: 'Dar administrador al bot',
     btTeste: 'Pedir prueba gratis',
     principalGratis: '💎 El Muse principal es del plan **Plus**, y este servidor está en el Gratis (solo la llamada). Para conversar ahora, usa 🎙️ **Traer Muse normal**.',
     testeEntrada: '🎁 Este servidor puede probar el **Plus 7 días gratis**: todos los comandos de la IA principal, el Guardián, el acta y el respaldo. Pulsa el botón para pedirla: el equipo de MuseCall la activa y te aviso aquí. Sin la prueba, queda en el Gratis: bot en la llamada, voces, transcripción y cola. El botón también está en /musecall-plano.',
@@ -204,12 +212,12 @@ export function textoPlano(pl, lang, fuso, agora = Date.now(), vende = {}) {
   const t = tp(lang);
   const linhas = [t.status(pl, dataEm(lang, fuso), agora)], assinar = vende.plus ? t.assinarJa : t.assinar;
   if (pl.tipo === 'gratis') {
-    linhas.push(t.oQuePlus, t.oQuePro(vende.pro));
+    linhas.push(t.oQuePlus, ...(vende.pro ? [t.oQuePro(true)] : []));
     linhas.push(pl.testeUsado ? t.testeUsado + ' ' + assinar : t.podeTestar);
   } else if (pl.tipo === 'teste') {
-    linhas.push(t.oQuePro(vende.pro), assinar);
+    linhas.push(...(vende.pro ? [t.oQuePro(true)] : []), assinar);
   } else if (pl.tipo !== 'pro') {
-    linhas.push(t.oQuePro(vende.pro));
+    if (vende.pro) linhas.push(t.oQuePro(true));
     if (vende.pro && pl.tipo === 'plus') linhas.push(t.trocaPro);
   }
   return linhas.join('\n');
