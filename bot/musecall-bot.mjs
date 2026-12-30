@@ -1665,7 +1665,7 @@ async function voltaPronta() {
   }
   return voltaVista.ok;
 }
-const assinar = criarAssinar({ client, planoDo, pagamento, preco: PRECOS.plus, idiomaServ: idiomaDoServidor, app: () => client.user?.id || '', voltaPronta, log });
+const assinar = criarAssinar({ botsEm, client, planoDo, pagamento, preco: PRECOS.plus, idiomaServ: idiomaDoServidor, app: () => client.user?.id || '', voltaPronta, log });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 

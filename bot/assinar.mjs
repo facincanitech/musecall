@@ -7,7 +7,7 @@ const ORIGENS = ['https://facincanitech.github.io'];
 const VALE_PIX = 25 * 60 * 1000; // o QR vale 30 min: até aqui, devolve o mesmo
 const POR_MINUTO = 30; // consultas ao Mercado Pago, somando todo mundo
 
-export function criarAssinar({ client, planoDo, pagamento, preco, idiomaServ = () => 'pt', voltaPronta = async () => false, app = () => '', log = () => {}, origensExtra = [] }) {
+export function criarAssinar({ client, botsEm = () => [], planoDo, pagamento, preco, idiomaServ = () => 'pt', voltaPronta = async () => false, app = () => '', log = () => {}, origensExtra = [] }) {
   const origens = new Set([...ORIGENS, ...origensExtra]);
   const abertos = new Map(); // "servidor|e-mail" -> { hora, pix }
   const porIp = new Map();
@@ -20,7 +20,7 @@ export function criarAssinar({ client, planoDo, pagamento, preco, idiomaServ = (
   };
   async function lerCorpo(req) {
     let txt = '';
-    for await (const c of req) { txt += c; if (txt.length > 2000) throw new Error('grande'); }
+    for await (const c of req) { txt += c; if (txt.length > 9000) throw new Error('grande'); }
     return JSON.parse(txt || '{}') || {};
   }
   function passou(req, limite) {
@@ -54,9 +54,19 @@ export function criarAssinar({ client, planoDo, pagamento, preco, idiomaServ = (
       const gid = url.searchParams.get('s') || '';
       return /^\d{5,25}$/.test(gid) ? responder(res, 200, estado(gid)) : responder(res, 400, { erro: 'servidor' });
     }
-    if (req.method !== 'POST' || !['/assinar/pix', '/assinar/cartao'].includes(url.pathname)) return responder(res, 404, { erro: 'nada' });
+    if (req.method !== 'POST' || !['/assinar/lista', '/assinar/pix', '/assinar/cartao'].includes(url.pathname)) return responder(res, 404, { erro: 'nada' });
     let corpo;
     try { corpo = await lerCorpo(req); } catch { return responder(res, 400, { erro: 'pedido' }); }
+    // Os servidores de quem entrou com o Discord: quais bots estão em cada um e o plano.
+    if (url.pathname === '/assinar/lista') {
+      const ids = (Array.isArray(corpo.ids) ? corpo.ids : []).slice(0, 200).map(String).filter((x) => /^\d{5,25}$/.test(x));
+      const servidores = {};
+      for (const id of ids) {
+        const bots = botsEm(id);
+        if (bots.length) { const pl = planoDo(id); servidores[id] = { bots, plano: pl.tipo, ate: pl.ate || null }; }
+      }
+      return responder(res, 200, { servidores });
+    }
     const gid = String(corpo.servidor || '');
     const e = /^\d{5,25}$/.test(gid) ? estado(gid) : { bot: false };
     if (!e.bot) return responder(res, 409, { erro: 'semBot' });

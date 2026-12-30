@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark" />
 <meta name="referrer" content="no-referrer" />
 <link rel="icon" href="data:," />
-<title>Assinar o MuseCall Plus</title>
+<title>MuseCall · seus servidores</title>
 <style>
   :root{--bg:#070812;--panel:#12132a;--line:rgba(148,155,255,.2);--ink:#f2f3ff;--muted:#a7aad0;--blurple:#5865f2;--mint:#57f287;--red:#ff8f8f}
   *{box-sizing:border-box}
@@ -35,15 +35,42 @@
   #codigo{font:.8rem ui-monospace,monospace;color:var(--muted)}
   #erro{color:var(--red);margin-top:12px;min-height:1.5em}
   .ok{border-color:var(--mint)}
+  #lista{list-style:none;margin:0;padding:0}
+  #lista li{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  #lista .foto{width:44px;height:44px;border-radius:12px;flex:none;background:#23264d;display:grid;place-items:center;font-weight:700}
+  #lista .sit{display:block;font-weight:400;font-size:.88rem;color:var(--muted)}
+  .par{display:flex;gap:10px;flex-wrap:wrap} .par .bt{flex:1 1 180px;width:auto}
+  .linha{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+  .txt{background:none;border:0;color:#c9ccf5;font:inherit;font-size:.92rem;text-decoration:underline;cursor:pointer;min-height:36px;padding:4px 0}
   [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
   <a class="volta" href="./#planos" data-t="volta"></a>
-  <h1 data-t="titulo"></h1>
-  <p class="preco" data-t="preco"></p>
+  <h1 id="titulo" data-t="titulo"></h1>
+  <p class="preco" id="preco" data-t="preco"></p>
 
+  <section class="passo" id="entrar" hidden>
+    <p data-t="entrarTxt"></p>
+    <button class="bt" id="btEntrar" type="button" data-t="btEntrar"></button>
+    <p class="nota" data-t="entrarNota"></p>
+    <p id="erroEntrar" class="nota" role="alert" style="color:var(--red)"></p>
+  </section>
+  <section class="passo" id="direto" hidden>
+    <p data-t="diretoTxt"></p>
+    <a class="bt sec" id="addFree" target="_blank" rel="noopener" data-t="addFree"></a>
+    <a class="bt" id="addPlus" target="_blank" rel="noopener" data-t="convidar"></a>
+    <p class="nota" data-t="depoisDeAdd"></p>
+  </section>
+  <section id="servidores" hidden>
+    <div class="linha"><span id="quem"></span><button class="txt" id="sair" type="button" data-t="sair"></button></div>
+    <p id="aviso" role="status"></p>
+    <ul id="lista"></ul>
+  </section>
+
+  <div id="assinatura" hidden>
+  <button class="txt" id="voltarLista" type="button" data-t="voltarLista" hidden></button>
   <section class="passo" id="p1">
     <h2><i>1</i><span data-t="p1"></span></h2>
     <div id="semBot"><p data-t="p1txt"></p><a class="bt" id="convidar" href="#" data-t="convidar"></a><p class="nota" id="aguardo" data-t="depoisDeAdd" hidden></p></div>
@@ -79,11 +106,14 @@
     <p data-t="p3txt"></p>
     <a class="bt" id="abrir" href="#" data-t="abrir"></a>
   </section>
+  </div>
 </main>
 <script>
 (function () {
   const TX = {
     pt: {
+      painel: 'Seus servidores', entrarTxt: 'Entre com o Discord pra ver os servidores que você administra, convidar os bots e assinar o Plus.', btEntrar: 'Entrar com Discord', entrarNota: 'Só pede seu nome e a lista de servidores. O acesso fica nesta aba do navegador e some quando você fecha ela.',
+      diretoTxt: 'Escolha o bot e o servidor:', addFree: 'Adicionar o MuseCall Free', sair: 'Sair', voltarLista: '← Seus servidores', ola: (n) => 'Olá, ' + n, carregando: 'Buscando seus servidores…', nenhum: 'Você não administra nenhum servidor nesta conta.', recusou: 'O Discord não autorizou. Tente de novo.', semBots: 'Sem o MuseCall', soFree: 'MuseCall Free', soPlus: 'MuseCall Plus', bloq: 'Plus bloqueado: falta assinar', ativo: (d) => d ? 'Plus até ' + d : 'Plus liberado', assinarBt: 'Assinar o Plus', renovarBt: 'Renovar o Plus',
       volta: '← Voltar pro site', titulo: 'Assinar o MuseCall Plus', preco: '<b>R$ 29,90</b> por 30 dias, por servidor. Sem cobrança automática.',
       p1: 'Adicione o bot ao servidor', p1txt: 'O MuseCall Plus entra como administrador. Ele fica bloqueado até o pagamento cair.', convidar: 'Adicionar o MuseCall Plus',
       depoisDeAdd: 'Depois de adicionar, clique em “Assinar o Plus” no canal #muse-painel do seu servidor pra continuar daqui.',
@@ -95,6 +125,8 @@
       erros: { email: 'Confira o e-mail.', semBot: 'O MuseCall Plus ainda não está nesse servidor. Adicione no passo 1.', jaTem: 'Este servidor já tem o Plus.', semVenda: 'O pagamento está fora do ar agora. Tente mais tarde.', calma: 'Muitas tentativas. Espere um minuto.', mercadopago: 'O Mercado Pago não respondeu. Tente de novo ou pague com cartão.', rede: 'Sem resposta agora. Tente de novo em um minuto.' },
     },
     en: {
+      painel: 'Your servers', entrarTxt: 'Log in with Discord to see the servers you manage, invite the bots and get Plus.', btEntrar: 'Log in with Discord', entrarNota: 'It only asks for your name and server list. The access stays in this browser tab and is gone when you close it.',
+      diretoTxt: 'Pick the bot and the server:', addFree: 'Add MuseCall Free', sair: 'Log out', voltarLista: '← Your servers', ola: (n) => 'Hi, ' + n, carregando: 'Loading your servers…', nenhum: 'You don’t manage any server on this account.', recusou: 'Discord didn’t authorize it. Try again.', semBots: 'No MuseCall yet', soFree: 'MuseCall Free', soPlus: 'MuseCall Plus', bloq: 'Plus locked: not subscribed', ativo: (d) => d ? 'Plus until ' + d : 'Plus is on', assinarBt: 'Get Plus', renovarBt: 'Renew Plus',
       volta: '← Back to the site', titulo: 'Get MuseCall Plus', preco: '<b>R$ 29.90</b> for 30 days, per server. No automatic charge.',
       p1: 'Add the bot to your server', p1txt: 'MuseCall Plus joins as administrator. It stays locked until the payment lands.', convidar: 'Add MuseCall Plus',
       depoisDeAdd: 'After adding it, press “Subscribe to Plus” in your server’s #muse-panel channel to continue from here.',
@@ -106,6 +138,8 @@
       erros: { email: 'Check the email.', semBot: 'MuseCall Plus isn’t on that server yet. Add it in step 1.', jaTem: 'This server already has Plus.', semVenda: 'Payments are down right now. Try later.', calma: 'Too many tries. Wait a minute.', mercadopago: 'Mercado Pago didn’t respond. Try again or pay by card.', rede: 'No response right now. Try again in a minute.' },
     },
     es: {
+      painel: 'Tus servidores', entrarTxt: 'Entra con Discord para ver los servidores que administras, invitar los bots y suscribirte al Plus.', btEntrar: 'Entrar con Discord', entrarNota: 'Solo pide tu nombre y la lista de servidores. El acceso queda en esta pestaña y desaparece cuando la cierras.',
+      diretoTxt: 'Elige el bot y el servidor:', addFree: 'Agregar MuseCall Free', sair: 'Salir', voltarLista: '← Tus servidores', ola: (n) => 'Hola, ' + n, carregando: 'Buscando tus servidores…', nenhum: 'No administras ningún servidor en esta cuenta.', recusou: 'Discord no lo autorizó. Intenta de nuevo.', semBots: 'Sin MuseCall', soFree: 'MuseCall Free', soPlus: 'MuseCall Plus', bloq: 'Plus bloqueado: falta suscribirse', ativo: (d) => d ? 'Plus hasta ' + d : 'Plus activo', assinarBt: 'Suscribirse al Plus', renovarBt: 'Renovar el Plus',
       volta: '← Volver al sitio', titulo: 'Suscribirse a MuseCall Plus', preco: '<b>R$ 29,90</b> por 30 días, por servidor. Sin cobro automático.',
       p1: 'Agrega el bot al servidor', p1txt: 'MuseCall Plus entra como administrador. Queda bloqueado hasta que llegue el pago.', convidar: 'Agregar MuseCall Plus',
       depoisDeAdd: 'Después de agregarlo, pulsa “Suscribirse al Plus” en el canal #muse-panel de tu servidor para seguir desde aquí.',
@@ -121,16 +155,14 @@
   const lang = (navigator.language || 'pt').slice(0, 2).toLowerCase();
   const L = TX[lang] ? lang : 'en', t = TX[L];
   document.documentElement.lang = { pt: 'pt-BR', en: 'en', es: 'es' }[L];
-  document.title = t.titulo;
+  document.title = 'MuseCall · ' + t.painel;
   for (const e of document.querySelectorAll('[data-t]')) { if (e.dataset.t === 'preco') e.innerHTML = t.preco; else e.textContent = t[e.dataset.t]; }
   const $ = (id) => document.getElementById(id);
   // ?bot=http://localhost:porta: só pra testar na própria máquina.
   const teste = q.get('bot') || '';
   const BOT = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(teste) ? teste : 'https://musecall-bot.onrender.com';
-  const APP = '1585838563176489072', ADM = '3124049587858559', AQUI = 'https://facincanitech.github.io/musecall/assinar.html';
-  const gid = /^\d{5,25}$/.test(q.get('guild_id') || '') ? q.get('guild_id') : '';
-  // O Discord devolve um código que não usamos: sai do endereço.
-  if (q.has('code')) history.replaceState(null, '', location.pathname + (gid ? '?guild_id=' + gid : ''));
+  const APP = '1585838563176489072', FREE = '1585399197161623686', ADM = '3124049587858559', PERM_FREE = '540134416', AQUI = 'https://facincanitech.github.io/musecall/assinar.html';
+  let gid = /^\d{5,25}$/.test(q.get('guild_id') || '') ? q.get('guild_id') : '';
 
   const data = (h) => new Date(h).toLocaleDateString(document.documentElement.lang);
   const erro = (c) => { $('erro').textContent = c ? t.erros[c] || t.erros.rede : ''; };
@@ -144,15 +176,99 @@
     return j;
   }
 
-  const convite = (volta) => 'https://discord.com/oauth2/authorize?client_id=' + APP + '&scope=bot%20applications.commands&permissions=' + ADM +
-    (volta ? '&response_type=code&redirect_uri=' + encodeURIComponent(AQUI) : '') + (gid ? '&guild_id=' + gid : '');
-  function semVolta() { $('convidar').target = '_blank'; $('convidar').rel = 'noopener'; $('aguardo').hidden = !!gid; }
-  $('convidar').href = convite(false);
-  semVolta();
-  pedir('/assinar/inicio').then((j) => {
-    if (!j.volta) return;
-    $('convidar').href = convite(true); $('convidar').removeAttribute('target'); $('aguardo').hidden = true;
-  }).catch(() => {});
+  // Convite numa aba nova: esta fica de olho e mostra quando o bot entrou.
+  const convite = (plus, g) => 'https://discord.com/oauth2/authorize?client_id=' + (plus ? APP : FREE) + '&scope=bot%20applications.commands&permissions=' + (plus ? ADM : PERM_FREE) + (g ? '&guild_id=' + g + '&disable_guild_select=true' : '');
+  $('convidar').target = '_blank'; $('convidar').rel = 'noopener';
+  $('addFree').href = convite(false); $('addPlus').href = convite(true);
+
+  // ---------- Entrar com Discord ----------
+  // O acesso (só nome e lista de servidores) vem no # e fica nesta aba: a conversa é
+  // do navegador direto com o Discord, e o nosso servidor nunca recebe ele.
+  const guarda = { ler: (k) => { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } }, por: (k, v) => { try { v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch {} } };
+  let acesso = '', recusado = false;
+  {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.has('access_token') || h.has('error')) {
+      history.replaceState(null, '', location.pathname);
+      // O state prova que o login começou aqui, nesta aba.
+      if (h.get('access_token') && h.get('state') && h.get('state') === guarda.ler('mc-state')) {
+        guarda.por('mc-acesso', JSON.stringify({ t: h.get('access_token'), ate: Date.now() + (Number(h.get('expires_in')) || 3600) * 1000 }));
+      } else recusado = true;
+      guarda.por('mc-state', '');
+    }
+    try { const a = JSON.parse(guarda.ler('mc-acesso') || '{}'); if (a.ate > Date.now()) acesso = a.t; } catch {}
+  }
+  const tela = (qual) => {
+    for (const id of ['entrar', 'direto', 'servidores', 'assinatura']) $(id).hidden = id !== qual;
+    $('titulo').textContent = qual === 'assinatura' ? t.titulo : qual === 'servidores' ? t.painel : 'MuseCall';
+    $('preco').hidden = qual !== 'assinatura';
+  };
+  $('btEntrar').addEventListener('click', () => {
+    const state = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    guarda.por('mc-state', state);
+    location.href = 'https://discord.com/oauth2/authorize?response_type=token&client_id=' + APP + '&scope=identify%20guilds&state=' + state + '&redirect_uri=' + encodeURIComponent(AQUI);
+  });
+  const deslogar = (aviso) => { acesso = ''; meus = []; guarda.por('mc-acesso', ''); clearInterval(relogio); tela('entrar'); $('erroEntrar').textContent = aviso || ''; };
+  $('sair').addEventListener('click', () => deslogar());
+  $('voltarLista').addEventListener('click', () => { clearInterval(relogio); gid = ''; mostrarLista(); });
+  async function doDiscord(caminho) {
+    const r = await fetch('https://discord.com/api/v10' + caminho, { headers: { Authorization: 'Bearer ' + acesso } }).catch(() => { throw 'rede'; });
+    if (r.status === 401) throw 'sair';
+    if (!r.ok) throw 'rede';
+    return r.json();
+  }
+  let meus = [], relogio = 0;
+  // Dono, Administrador (8) ou Gerenciar servidor (32): quem pode convidar bot.
+  const administra = (g) => g.owner || (BigInt(g.permissions || 0) & 40n) !== 0n;
+  async function carregar() {
+    tela('servidores'); $('aviso').textContent = t.carregando;
+    try {
+      const [eu, lista] = await Promise.all([doDiscord('/users/@me'), doDiscord('/users/@me/guilds?limit=200')]);
+      $('quem').textContent = t.ola(eu.global_name || eu.username);
+      meus = lista.filter(administra);
+      if (!meus.length) { $('aviso').textContent = t.nenhum; return; }
+      await mostrarLista();
+    } catch (e) { if (e === 'sair') deslogar(t.recusou); else $('aviso').textContent = t.erros[e] || t.erros.rede; }
+  }
+  let desenhado = '';
+  async function atualizarLista() {
+    const { servidores } = await pedir('/assinar/lista', { ids: meus.map((g) => g.id) });
+    $('aviso').textContent = '';
+    const agora = JSON.stringify(servidores);
+    if (agora === desenhado) return; // nada mudou: não tira o foco de quem está no teclado
+    desenhado = agora;
+    const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt) x.textContent = txt; return x; };
+    const tem = (g) => servidores[g.id]?.bots || [];
+    $('lista').replaceChildren(...[...meus].sort((a, b) => tem(b).length - tem(a).length || a.name.localeCompare(b.name)).map((g) => {
+      const s = servidores[g.id], bots = tem(g), plus = bots.includes('plus'), pago = plus && s.plano !== 'gratis';
+      const li = el('li'), topo = el('div', 'srv');
+      if (g.icon) { const im = el('img'); im.alt = ''; im.src = 'https://cdn.discordapp.com/icons/' + g.id + '/' + g.icon + '.png?size=96'; topo.append(im); } else topo.append(el('span', 'foto', g.name.slice(0, 1).toUpperCase()));
+      const nome = el('div', '', g.name);
+      nome.append(el('span', 'sit', [bots.includes('free') && t.soFree, plus && (pago ? t.ativo(s.ate && data(s.ate)) : t.bloq)].filter(Boolean).join(' · ') || t.semBots));
+      topo.append(nome); li.append(topo);
+      const par = el('div', 'par');
+      const add = (qual, txt, cls) => { const a = el('a', cls, txt); a.href = convite(qual, g.id); a.target = '_blank'; a.rel = 'noopener'; par.append(a); };
+      if (!bots.includes('free')) add(false, t.addFree, 'bt sec');
+      if (!plus) add(true, t.convidar, 'bt');
+      else if (s.plano !== 'parceiro') { const b = el('button', pago ? 'bt sec' : 'bt', pago ? t.renovarBt : t.assinarBt); b.type = 'button'; b.addEventListener('click', () => abrirAssinatura(g.id)); par.append(b); }
+      if (par.children.length) li.append(par);
+      return li;
+    }));
+  }
+  async function mostrarLista() {
+    tela('servidores'); desenhado = '';
+    clearInterval(relogio);
+    relogio = setInterval(() => { if (!document.hidden) atualizarLista().catch(() => {}); }, 5000);
+    try { await atualizarLista(); } catch (e) { $('aviso').textContent = t.erros[e] || t.erros.rede; }
+  }
+  function abrirAssinatura(g) {
+    gid = g; ateAntes = null; pagando = false; vezes = 0; erro('');
+    tela('assinatura');
+    $('convidar').href = convite(true, gid); $('voltarLista').hidden = !meus.length;
+    for (const [id, some] of [['semBot', false], ['srv', true], ['p2', false], ['pagar', true], ['pix', true], ['p3', true], ['icone', true], ['antes', false], ['aguardo', true]]) $(id).hidden = some;
+    $('p1').classList.remove('feito'); $('p2').classList.add('off'); $('antes').textContent = t.antes;
+    clearInterval(relogio); relogio = setInterval(ver, 4000); ver();
+  }
 
   let ateAntes = null, pagando = false, vezes = 0;
   function mostrar(s) {
@@ -172,9 +288,16 @@
     $('antes').textContent = s.plano === 'parceiro' ? t.parceiro : pago ? t.renovar(data(s.ate)) : t.erros.semVenda;
     if (!pagando) $('pagar').hidden = s.plano === 'parceiro' || !s.vende;
   }
-  const ver = () => { vezes++; return pedir('/assinar/estado?s=' + gid).then((s) => { mostrar(s); if (ateAntes === null) return; if (!pagando && $('erro').textContent === t.erros.rede) erro(''); }).catch(() => { if (ateAntes === null) erro('rede'); }); };
-  let relogio = 0;
-  if (gid) { ver(); relogio = setInterval(ver, 4000); }
+  const ver = () => { vezes++; const g = gid; return pedir('/assinar/estado?s=' + g).then((s) => { if (g !== gid) return; mostrar(s); if (ateAntes === null) return; if (!pagando && $('erro').textContent === t.erros.rede) erro(''); }).catch(() => { if (ateAntes === null) erro('rede'); }); };
+
+  if (gid) abrirAssinatura(gid); // veio do botão do Discord: já sabe o servidor
+  else if (acesso) carregar();
+  else {
+    tela('entrar');
+    if (recusado) $('erroEntrar').textContent = t.recusou;
+    // Sem este endereço cadastrado no Discord, o login daria erro: mostra os convites.
+    pedir('/assinar/inicio').then((j) => { if (!j.volta) tela('direto'); }).catch(() => {});
+  }
 
   $('form').addEventListener('submit', async (ev) => {
     ev.preventDefault(); erro('');
