@@ -56,7 +56,7 @@ export function criarPainel({ suporte = null, tickets = null, senha, client, ser
       return {
         id: g.id, nome: g.name, icone: g.iconURL?.({ size: 64 }) || null, membros: g.memberCount || 0, entrou: g.joinedTimestamp || null,
         plano: pl.tipo, ate: pl.ate || null, testeUsado: !!s.plano?.teste,
-        principal: !!s.principal, guardiao: !!s.guardiao?.ligado && pl.tipo !== 'gratis', naCall: !!call, voz: { natural: Math.round(usoDoMes(s).natural / 60), basica: Math.round(usoDoMes(s).basica / 60) }, muses: call ? call.ponte.muses().length : 0,
+        principal: !!s.principal && pl.tipo !== 'gratis', guardiao: !!s.guardiao?.ligado && pl.tipo !== 'gratis', naCall: !!call, voz: { natural: Math.round(usoDoMes(s).natural / 60), basica: Math.round(usoDoMes(s).basica / 60) }, muses: call ? call.ponte.muses().length : 0,
       };
     }).sort((a, b) => b.membros - a.membros);
   }
