@@ -273,9 +273,10 @@ vira ticket, e só o dono do MuseCall libera, no painel admin; o bot avisa lá.
 
 `https://facincanitech.github.io/musecall/admin.html`: entra com a
 `PAINEL_SENHA` (do `bot\.env`) e mostra os servidores com o bot (membros,
-plano, IA principal, Guardião, se está em call). Em cada um: **liberar teste de
-7 dias** (mesmo se já usou), **Plus** ou **Pro + N dias**, **parceiro** ou **voltar pro
-Grátis**. A página só fala com o bot (`/painel/...` no Render), a senha vai no
+plano, IA principal, Guardião, se está em call). Em cada um: o plano atual
+marcado e os botões pra trocar: **Grátis**, **teste de 7 dias** (mesmo se já usou),
+**Plus** ou **Pro** por N dias (somam se já for o atual) e **parceiro**. O que o painel
+escolher vale mais que o `PARCEIROS` do `.env`. A página só fala com o bot (`/painel/...` no Render), a senha vai no
 cabeçalho e fica só no navegador. 5 senhas erradas travam o IP por 15 min. O
 painel nunca devolve token, link ou chave.
 

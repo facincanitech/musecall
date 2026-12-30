@@ -1,11 +1,11 @@
 // Painel do dono do MuseCall: a página docs/admin.html fala com o bot por aqui.
-// Mostra os servidores onde o bot está e libera planos: teste do Plus (mesmo se
-// o servidor já usou), Plus ou Pro por N dias, parceiro ou voltar pro Grátis.
+// Mostra os servidores onde o bot está e troca o plano de cada um:
+// Grátis, teste do Plus (mesmo se já usou), Plus ou Pro por N dias, ou parceiro.
 // Entra com a senha do painel (PAINEL_SENHA no .env e no Render), que vai no
 // cabeçalho Authorization (nunca na URL). 5 senhas erradas: o IP espera 15 min.
 // Nada de segredo sai daqui: só ids, nomes, contagens e o plano.
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { TESTE, somarDias } from './planos.mjs';
+import { TESTE, UM_DIA, somarDias, tirarDias } from './planos.mjs';
 import { usoDoMes } from './cota.mjs';
 
 const ORIGENS = new Set(['https://facincanitech.github.io']);
@@ -13,7 +13,7 @@ const ERROS_MAX = 5;
 const ESPERA = 15 * 60 * 1000;
 const hash = (s) => createHash('sha256').update(String(s)).digest();
 
-export function criarPainel({ suporte = null, tickets = null, senha, client, servidores, salvarServidores, planoDo, parceirosEnv = new Set(), pontes = new Map(), log = () => {}, aoLiberarTeste = () => {}, origensExtra = [] }) {
+export function criarPainel({ suporte = null, tickets = null, senha, client, servidores, salvarServidores, planoDo, vozPronta = () => false, pontes = new Map(), log = () => {}, aoLiberarTeste = () => {}, origensExtra = [] }) {
   if (!senha || String(senha).length < 20) return null; // senha curta: painel desligado
   const alvo = hash(senha);
   const origens = new Set([...ORIGENS, ...origensExtra]);
@@ -55,32 +55,39 @@ export function criarPainel({ suporte = null, tickets = null, senha, client, ser
       const call = [...pontes.values()].find((e) => e.voz.guild.id === g.id && e.conexao);
       return {
         id: g.id, nome: g.name, icone: g.iconURL?.({ size: 64 }) || null, membros: g.memberCount || 0, entrou: g.joinedTimestamp || null,
-        plano: pl.tipo, ate: pl.ate || null, testeUsado: !!s.plano?.teste, parceiroEnv: parceirosEnv.has(g.id),
+        plano: pl.tipo, ate: pl.ate || null, testeUsado: !!s.plano?.teste,
         principal: !!s.principal, guardiao: !!s.guardiao?.ligado, naCall: !!call, voz: { natural: Math.round(usoDoMes(s).natural / 60), basica: Math.round(usoDoMes(s).basica / 60) }, muses: call ? call.ponte.muses().length : 0,
       };
     }).sort((a, b) => b.membros - a.membros);
   }
 
-  // acao: 'teste' (7 dias a partir de agora), 'plus' ou 'pro' (+dias), 'parceiro', 'gratis'.
+  // acao: o plano novo. 'plus' ou 'pro' levam os dias, e somam se já for o atual.
+  // 'pro' num parceiro ou num Plus: quando acabar, volta a valer o que ele tinha.
   function liberar(gid, acao, dias) {
     if (!client.guilds.cache.has(gid)) return { erro: 'Servidor não encontrado (o bot não está nele).' };
     const s = (servidores[gid] ||= {});
     const p = (s.plano ||= {});
     const agora = Date.now();
+    // Tira o Pro; o Plus que esperava ele acabar começa agora.
+    const semPro = () => { if (p.pro) tirarDias(p, 'pro', Math.max(0, p.pro.ate - agora) / UM_DIA, agora); delete p.pro; };
     if (acao === 'teste') {
+      delete p.plus;
+      delete p.pro;
+      p.parceiro = false;
       p.teste = { inicio: agora, fim: agora + TESTE, via: 'painel' };
       p.avisos = {};
     } else if (acao === 'plus' || acao === 'pro') {
       const d = Math.round(Number(dias));
       if (!(d >= 1 && d <= 3660)) return { erro: 'Dias: de 1 a 3660.' };
+      if (acao === 'plus') { semPro(); p.parceiro = false; }
       somarDias(p, acao, d, 'painel', agora);
     } else if (acao === 'parceiro') {
+      semPro();
       p.parceiro = true;
     } else if (acao === 'gratis') {
-      if (parceirosEnv.has(gid)) return { erro: 'Esse é parceiro pelo PARCEIROS do .env: tire de lá.' };
       delete p.plus;
       delete p.pro;
-      delete p.parceiro;
+      p.parceiro = false;
       if (p.teste && p.teste.fim > agora) p.teste.fim = agora;
     } else {
       return { erro: 'Ação desconhecida.' };
@@ -107,7 +114,7 @@ export function criarPainel({ suporte = null, tickets = null, senha, client, ser
     const e = entrou(req);
     if (e === 'travado') { responder(res, 429, { erro: 'Muitas senhas erradas. Espere 15 minutos.' }); return true; }
     if (e !== 'ok') { responder(res, 401, { erro: 'Senha errada.' }); return true; }
-    if (req.method === 'GET' && url.pathname === '/painel/servidores') { responder(res, 200, { servidores: lista(), suporte: suporte?.resumo() || null }); return true; }
+    if (req.method === 'GET' && url.pathname === '/painel/servidores') { responder(res, 200, { servidores: lista(), vozPronta: vozPronta(), suporte: suporte?.resumo() || null }); return true; }
     if (req.method === 'POST' && url.pathname === '/painel/suporte' && suporte) {
       let corpo;
       try { corpo = await lerCorpo(req); } catch { responder(res, 400, { erro: 'Pedido inválido.' }); return true; }

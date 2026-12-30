@@ -16,11 +16,14 @@ export const NOMES = { plus: 'Plus', pro: 'Pro' };
 
 export const lerParceiros = (texto) => new Set(String(texto || '').split(/[\s,;]+/).filter((x) => /^\d{5,25}$/.test(x)));
 
+// Parceiro: o painel manda (plano.parceiro true ou false); sem nada lá, vale o .env.
+export const ehParceiro = (s, gid, parceiros) => s?.plano?.parceiro ?? parceiros.has(gid);
+
 // s: servidores[id]. Devolve { tipo: 'pro'|'parceiro'|'plus'|'teste'|'gratis', ate?, testeUsado? }.
 export function planoDe(s, gid, parceiros, agora = Date.now()) {
   const p = s?.plano || {};
   if (p.pro?.ate > agora) return { tipo: 'pro', ate: p.pro.ate };
-  if (parceiros.has(gid) || p.parceiro) return { tipo: 'parceiro' }; // pelo .env ou pelo painel
+  if (ehParceiro(s, gid, parceiros)) return { tipo: 'parceiro' };
   if (p.plus?.ate > agora) return { tipo: 'plus', ate: p.plus.ate };
   if (p.teste?.fim > agora) return { tipo: 'teste', ate: p.teste.fim };
   return { tipo: 'gratis', testeUsado: !!p.teste };
@@ -81,7 +84,7 @@ export function avisoDoPago(s, parceiro = false, agora = Date.now()) {
   const p = s?.plano;
   for (const nivel of NIVEIS_PAGOS) {
     const pago = p?.[nivel];
-    if (!pago?.ate || (nivel === 'plus' && (parceiro || p.parceiro))) continue;
+    if (!pago?.ate || (nivel === 'plus' && parceiro)) continue;
     const falta = pago.ate - agora;
     const qual = falta <= 0 ? 'acabou' : falta <= 3 * UM_DIA ? 'tresDias' : null;
     if (!qual || falta < -3 * UM_DIA || pago.avisou === qual) continue;

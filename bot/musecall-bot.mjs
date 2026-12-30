@@ -47,7 +47,7 @@ import { TEXTOS_TICKET, criarTickets } from './tickets.mjs';
 import { TEXTOS_CANAL_PRINCIPAL, criarCanalPrincipal } from './canal-principal.mjs';
 import { criarIdioma } from './idioma-servidor.mjs';
 import { TEXTOS_SUPORTE, criarSuporte, tSup } from './suporte.mjs';
-import { NOMES, PRECOS, TEXTOS_PLANO, avisoDoPago, avisoDoTeste, dataDoPlano, lerParceiros, planoDe, semTeste, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
+import { NOMES, PRECOS, TEXTOS_PLANO, avisoDoPago, avisoDoTeste, dataDoPlano, ehParceiro, lerParceiros, planoDe, semTeste, temComandos, temVozNatural, textoPlano, tp } from './planos.mjs';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
 const ARQ_CANAIS = path.join(PASTA, 'canais.json'); // segredos das salas: nunca vai pro git
@@ -1451,7 +1451,7 @@ function oferecerTeste(guild, canal) {
 // Avisa o dono no #muse-comandos: falta 1 dia pro teste acabar, e quando acaba.
 async function avisarPlanos() {
   for (const guild of client.guilds.cache.values()) {
-    const s = servidores[guild.id], aviso = avisoDoPago(s, PARCEIROS.has(guild.id));
+    const s = servidores[guild.id], aviso = avisoDoPago(s, ehParceiro(s, guild.id, PARCEIROS));
     if (!aviso) continue;
     salvarServidores();
     log('aviso do plano pago |', aviso.nivel, aviso.qual, '| servidor', guild.id);
@@ -1459,7 +1459,7 @@ async function avisarPlanos() {
   }
   for (const guild of client.guilds.cache.values()) {
     const s = servidores[guild.id];
-    if (!s?.plano?.teste || PARCEIROS.has(guild.id)) continue;
+    if (!s?.plano?.teste || ehParceiro(s, guild.id, PARCEIROS)) continue;
     const aviso = avisoDoTeste(s);
     if (!aviso) continue;
     salvarServidores();
@@ -1543,7 +1543,7 @@ const pagamento = criarPagamento({
   servidores, salvarServidores, temServidor: (gid) => client.guilds.cache.has(gid), log,
   aoMudar: (gid, oQue, nivel, ate) => avisarDono(gid, (t, data) => (oQue === 'pago' ? t.pagoCaiu(NOMES[nivel], data(ate)) : t.pagoDevolvido(NOMES[nivel]))),
 });
-const painel = criarPainel({ suporte, tickets, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, parceirosEnv: PARCEIROS, pontes, log, aoLiberarTeste: (gid, ate) => avisarDono(gid, (t, data) => t.testeComecou(data(ate))) });
+const painel = criarPainel({ suporte, tickets, senha: process.env.PAINEL_SENHA, client, servidores, salvarServidores, planoDo, vozPronta: vozNaturalPronta, pontes, log, aoLiberarTeste: (gid, ate) => avisarDono(gid, (t, data) => t.testeComecou(data(ate))) });
 const painelDono = criarPainelDono({ client, servidores, salvarServidores, full, log });
 if (!painel) log('sem PAINEL_SENHA (20+ letras): painel desligado');
 
