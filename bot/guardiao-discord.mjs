@@ -362,6 +362,7 @@ export function criarGuardiao({
     const t = tg(lang);
     const veio = Object.fromEntries(Object.entries(mud).filter(([, v]) => v !== null && v !== undefined));
     if (!Object.keys(veio).length) return status(gid, lang) + '\n' + t.comoMudar; // só olhar
+    if (veio.ligado && !full(gid)) return t.paradoFull; // no Grátis nem liga
     let novo = { ...cfgDe(gid), ...veio };
     if ('ligado' in veio) novo = comPadrao(novo);
     // No nível por conta, o registro que o dono escolheu vale como a escolha da IA (ela pode mudar depois).

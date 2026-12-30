@@ -169,6 +169,16 @@ lista completa fica na página, em **Comandos do Discord**. Os principais:
 | `/postar canal \| texto` | Posta o texto no canal, com o nome e a imagem do Muse. |
 | `/imagem canal \| descrição`, `/banner canal \| descrição` | Cria uma imagem (ou um banner largo) e posta. Texto que deve aparecer na imagem vai entre aspas. |
 | `/descricao canal \| texto`, `/descricao servidor \| texto` | Troca a descrição de um canal, o status da call ou a do servidor (só em servidor Comunidade). |
+| `/renomear` | Muda o nome de canal, call, categoria, cargo ou do servidor: `/renomear canal geral \| novidades`. Também `/renomearcanal`, `/renomearcategoria` etc. |
+| `/apelido` | Muda ou tira o apelido de alguém (menos do dono do servidor: o Discord não deixa). Precisa da permissão "Gerenciar apelidos". |
+| `/categoria`, `/lento`, `/limite` | Muda o canal de categoria, liga o modo lento, limita as pessoas da call. |
+| `/novocargo`, `/corcargo` | Cria cargo (sem permissão nenhuma) e muda a cor. |
+| `/ler`, `/acompanhar` | Lê as últimas mensagens de um canal ou mostra as novas ao vivo na página da IA (responde com `/postar`). Canal privado espera o clique do dono. O texto não vai pro diário nem pro histórico. |
+| Moderação | `/banir`, `/desbanir`, `/bans`, `/ensurdecer`, `/desensurdecer`, `/tirarcastigo`, `/info`, `/bloquearpalavra`, `/desbloquearpalavra`. |
+| Mensagens | `/responder`, `/reagir`, `/fixar`, `/desfixar`, `/apagarmensagem`, `/thread`, `/fecharthread`. |
+| Permissões | `/privado`, `/publico`, `/permitir`, `/negar`, `/padraopermissao`, `/permcargo` (esse e o `/publico` sempre esperam o clique; Administrador, nunca). |
+| Ajustes | `/posicao`, `/duplicar`, `/nsfw`, `/qualidade`, `/separar`, `/novoforum`, `/convite`, `/icone`, `/emoji`, `/apagaremoji`, `/emojis`, `/mudarevento`. |
+| `/cargos`, `/pessoas` | Lista os cargos e quem está em cada call. |
 | `/novocanal`, `/novacall`, `/novacategoria` | Cria canal de texto, call ou categoria. |
 | `/boasvindas canal \| mensagem`, `/regras canal \| regras` | Mensagem pra quem entra no servidor e regras fixadas no canal. |
 | `/registro canal` | Canal onde fica o registro da moderação. |

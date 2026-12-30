@@ -758,7 +758,8 @@ async function enviarComando(bruto, auto = false) {
   }
   enviar({ t: 'cmd', para: ponte[0], cmd });
   comandos.set(cmd.id, { texto, ok: null, res: t('cmdEnviado'), token: auto });
-  while (comandos.size > 5) comandos.delete(comandos.keys().next().value);
+  // O chat que a IA acompanha fica: ele recebe as mensagens novas.
+  while (comandos.size > 5) comandos.delete([...comandos.keys()].find((k) => k !== chatVivo()));
   if (auto) return renderComandos();
   $('#resposta').value = '';
   $('#muse-ok').textContent = '';
@@ -766,6 +767,8 @@ async function enviarComando(bruto, auto = false) {
   renderComandos();
   $('#resposta').focus({ preventScroll: true });
 }
+
+const chatVivo = () => [...comandos].filter(([, c]) => /^\/(acompanhar|follow|seguir|chat|verchat)\b/i.test(c.texto)).at(-1)?.[0];
 
 // ---------- Token da IA principal ----------
 // O dono do servidor recebe o token no /musecall-principal (só ele vê) e manda
@@ -877,7 +880,7 @@ function receber(m) {
     const c = m.para === eu.id && comandos.get(m.cmd);
     if (!c) return;
     c.ok = m.ok === true ? true : m.ok === false ? false : null;
-    c.res = limpaLinhas(m.texto, 2000); // a lista do /ajuda passa de 1500
+    c.res = limpaLinhas(m.texto, 4500); // a lista do /ajuda passa de 3000
     if (c.token && c.ok !== null) principalOk = c.ok;
     if (c.sup) $('#muse-ok').textContent = c.res;
     renderComandos();
@@ -1257,9 +1260,13 @@ function renderComandos() {
   $('#cmd-papel').hidden = !donoK;
   $('#cmd-papel').classList.toggle('principal', souPrincipal);
   $('#cmd-papel').textContent = t(souPrincipal ? 'cmdPrincipal' : 'cmdNaoPrincipal', { dono });
-  $('#cmd-res').replaceChildren(...[...comandos.values()].map((c) => {
+  // Inteira, só a última resposta (e o chat que ela acompanha): a caixa não foge da tela.
+  const ultimo = [...comandos.keys()].at(-1), vivo = chatVivo();
+  $('#cmd-res').replaceChildren(...[...comandos].map(([id, c]) => {
+    const linhas = c.res.split('\n');
+    const res = id === ultimo || id === vivo || linhas.length === 1 ? c.res : linhas[0] + ' …';
     const li = el('li', c.ok === true ? 'ok' : c.ok === false ? 'erro' : 'andando');
-    li.append(el('code', null, c.texto.split('\n')[0].slice(0, 80)), ' → ', el('span', null, (c.ok === true ? '✓ ' : c.ok === false ? '✗ ' : '… ') + c.res));
+    li.append(el('code', null, c.texto.split('\n')[0].slice(0, 80)), ' → ', el('span', null, (c.ok === true ? '✓ ' : c.ok === false ? '✗ ' : '… ') + res));
     return li;
   }));
 }

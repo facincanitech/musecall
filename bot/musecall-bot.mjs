@@ -1721,6 +1721,7 @@ client.on(Events.MessageCreate, (m) => {
   if (m.type === MessageType.UserJoin && m.guild) return cmds.aoEntrouNoServidor(m).catch((e) => log('boas-vindas falhou', e.message));
   if (m.author.bot || m.webhookId || m.system) return;
   if (tickets.aoMensagem(m)) return;
+  cmds.aoMensagem(m);
   // O chat da call que o MuseGuard vigia (o MuseCall é quem lê).
   const vigiada = !pontes.has(m.channelId) && guardas.get(m.channelId);
   if (vigiada) guardiao.ouvir(vigiada, m.member, textoDe(m)).catch((e) => log('guardião falhou', e.message));

@@ -18,10 +18,11 @@ import {
 } from 'discord.js';
 import { assinarAtivacao, assinarComando, chavePessoal, conferirAparelho, novoId } from '../docs/sala.js';
 import {
-  DESLIGAR, LIGAR, LIVRES, MODERACAO, PEDE_CONFIRMACAO, SEM_DONO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
+  DESLIGAR, LIGAR, LIVRES, MODERACAO, NINGUEM, PEDE_CONFIRMACAO, SEM_DONO, SERVIDOR, criarPintor, criarRedator, escolherCanal, escolherCargo,
   escolherEvento, escolherPessoa, fusoPadrao, fusoValido, lerComando, lerQuando, limpaLinhas, mostrarHora, normNome,
-  lerApagar, quebrarRegras, ta,
+  lerAlvo, lerApagar, lerCor, lerLento, quebrarRegras, ta,
 } from './acoes.mjs';
+import { LEITURA_EXTRA, criarExtras } from './acoes-extra.mjs';
 import { AUTONOMIAS, lerConfig, tc } from './config.mjs';
 import { itemDe, modoDe, nivelDe, textoPraIa } from './permissoes.mjs';
 import { TEXTOS_GUARDIAO, falta as faltaGuardiao } from './guardiao.mjs';
@@ -41,7 +42,7 @@ const MARCACOES = new Set(['marcada', 'tirada', 'ativada']); // no histórico: o
 
 const nomeCanal = (c) => (c.isVoiceBased() ? '🔊 ' : '#') + c.name;
 
-export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, vozNatural = () => true, viuPrincipal = () => {}, fusoServ = (guild) => fusoPadrao(guild.preferredLocale), guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 6 }) {
+export function criarComandos({ client, log, servidores, salvarServidores, salvarCanais, pontes, falar, nomeWebhook, imagemMuse, conta, token, trocarVoz = () => {}, vozNatural = () => true, viuPrincipal = () => {}, fusoServ = (guild) => fusoPadrao(guild.preferredLocale), guardiao = null, full = () => true, textoPlano = () => '', porMinuto = 15 }) {
   const pintor = criarPintor({ conta, token, log });
   const redator = criarRedator({ conta, token, log });
   const vistos = new Set(); // comandos já feitos (a mesma mensagem chega por vários caminhos)
@@ -213,7 +214,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     return `${a.histTitulo}\n${pr ? a.histPrincipal(pr.ia) : a.histSemPrincipal}\n\n${linhas.join('\n') || a.histVazio}`;
   }
 
-  // No máximo porMinuto (6) comandos por minuto por dono.
+  // No máximo porMinuto (15: dá pra IA organizar um servidor) comandos por minuto por dono.
   function semPressa(uid) {
     const agora = Date.now();
     const h = (porDono.get(uid) || []).filter((x) => agora - x < 60000);
@@ -232,7 +233,9 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   }
 
   // O canal pelo nome que o Muse escreveu. "aqui" é o canal dos Muses; "call", a call.
-  function canalPedido(ctx, alvo, filtro = (c) => POSTAVEL.has(c.type)) {
+  function canalPedido(ctx, alvo, filtro = null) {
+    const soPostar = !filtro;
+    filtro ||= (c) => POSTAVEL.has(c.type);
     const { est, a } = ctx;
     const lista = [...ctx.guild.channels.cache.values()].filter(filtro).map((c) => ({ id: c.id, nome: c.name }));
     const r = escolherCanal(lista, alvo);
@@ -240,6 +243,9 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     if (r.especial === 'call') return { canal: est.voz };
     if (r.id) return { canal: ctx.guild.channels.cache.get(r.id) };
     if (r.erro === 'varios') return { erro: a.canalVarios(r.nomes) };
+    // Tópico (thread) aberto, pra ler e postar nele.
+    const t = escolherCanal([...ctx.guild.channels.cache.values()].filter((c) => c.isThread?.() && !c.archived && !filtro(c)).map((c) => ({ id: c.id, nome: c.name })), alvo);
+    if (t.id && soPostar) return { canal: ctx.guild.channels.cache.get(t.id) };
     return { erro: a.canalNenhum(limpa(alvo, 60)), nenhum: true };
   }
 
@@ -320,11 +326,19 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   FAZ.canais = async ({ guild, dono, a }) => {
     const eu = guild.members.me;
     const ordem = (ch) => [ch.parent?.rawPosition ?? -1, ch.isVoiceBased() ? 1 : 0, ch.rawPosition];
+    // Por categoria (as vazias também): pra IA saber o nome delas e onde fica cada canal.
+    const grupos = new Map();
+    for (const c of [...guild.channels.cache.values()].filter((x) => x.type === ChannelType.GuildCategory && x.permissionsFor(dono)?.has(P.ViewChannel)).sort((x, y) => x.rawPosition - y.rawPosition)) grupos.set(c.id, { nome: c.name, canais: [] });
     const lista = [...guild.channels.cache.values()]
       .filter((ch) => POSTAVEL.has(ch.type) && ch.permissionsFor(dono)?.has([P.ViewChannel, P.SendMessages]) && ch.permissionsFor(eu)?.has(P.ViewChannel))
-      .sort((x, y) => { const p = ordem(x), q = ordem(y); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; })
-      .map(nomeCanal);
-    return { ok: true, texto: a.canais(lista.slice(0, 60).join(', ')) };
+      .sort((x, y) => { const p = ordem(x), q = ordem(y); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; });
+    const soltos = [];
+    for (const c of lista) (grupos.get(c.parent?.id)?.canais || soltos).push(nomeCanal(c));
+    const linhas = [...(soltos.length ? [`[${a.semCategoria}] ${soltos.join(', ')}`] : []), ...[...grupos.values()].map((g) => `[${g.nome}] ${g.canais.join(', ') || '-'}`)];
+    // A resposta tem até 2000 letras.
+    let texto = linhas.join('\n');
+    if (texto.length > 1800) texto = texto.slice(0, 1800).replace(/[,\n][^,\n]*$/, '') + '…';
+    return { ok: true, texto: a.canais(lista.length ? texto : '') };
   };
 
   // /voz: livre pra qualquer IA do link pessoal, e só mexe na voz dela (a do
@@ -438,6 +452,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     if (!canal.permissionsFor(dono)?.has(precisa)) return { ok: false, texto: a.donoNaoPode(dono.displayName, onde) };
     if (!botPostaEm(canal, precisa)) return { ok: false, texto: a.botNaoPode(onde) };
     await postarComoMuse(est, canal, rotulo, { content: args.slice(1).join(' | ') });
+    noChat(est, canal.id, `${rotulo}: ${limpa(args.slice(1).join(' | '), 300)}`);
     return { ok: true, texto: a.postei(onde) };
   };
 
@@ -738,6 +753,220 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
   }
   FAZ.cargo = (ctx) => mexerCargo(ctx, true);
   FAZ.tirarcargo = (ctx) => mexerCargo(ctx, false);
+
+  // ---------- Renomear e organizar ----------
+
+  // Só dá pra mexer em cargo abaixo do maior do dono e do maior do bot.
+  function barraCargo({ a, dono, guild }, cargo) {
+    const eu = guild.members.me;
+    if (!dono.permissions.has(P.ManageRoles)) return a.donoNaoPode(dono.displayName, a.servidor);
+    if (!eu.permissions.has(P.ManageRoles)) return a.botNaoPode(a.servidor);
+    if (!cargo) return null;
+    if (cargo.managed) return a.cargoFixo(cargo.name);
+    if (dono.id !== guild.ownerId && cargo.comparePositionTo(dono.roles.highest) >= 0) return a.cargoAcimaDoDono(dono.displayName, cargo.name);
+    return cargo.comparePositionTo(eu.roles.highest) >= 0 ? a.cargoAcimaDoBot(cargo.name) : null;
+  }
+  function barraCanal({ a, dono, guild }, canal) {
+    const onde = nomeAlvo(a, canal);
+    if (!canal.permissionsFor(dono)?.has([P.ViewChannel, P.ManageChannels])) return a.donoNaoPode(dono.displayName, onde);
+    return canal.permissionsFor(guild.members.me)?.has([P.ViewChannel, P.ManageChannels]) ? null : a.botNaoPode(onde);
+  }
+  const nomeAlvo = (a, c) => (c.type === ChannelType.GuildCategory ? `${a.tipoAlvo.categoria} ${c.name}` : nomeCanal(c));
+
+  // "/renomear canal geral | novidades". Sem o tipo, procura em tudo.
+  FAZ.renomear = async (ctx) => {
+    const { a, guild, dono } = ctx;
+    let args = ctx.args;
+    if (args.length === 1) args = args[0].split(/\s+(?:->|→|para|pra|to)\s+/i); // "geral para novidades"
+    const novo = limpa(args.slice(1).join(' '), 200);
+    if (!args[0] || !novo) return { ok: false, texto: a.uso.renomear };
+    if (novo.length > 100) return { ok: false, texto: a.longo(100) };
+    if (SERVIDOR.has(normNome(args[0]))) {
+      if (!dono.permissions.has(P.ManageGuild)) return { ok: false, texto: a.donoNaoPode(dono.displayName, a.servidor) };
+      if (!guild.members.me.permissions.has(P.ManageGuild)) return { ok: false, texto: a.botNaoPode(a.servidor) };
+      if (novo.length < 2) return { ok: false, texto: a.uso.renomear };
+      return { confirmar: { acao: a.acao.renomear(a.servidor, novo), fazer: async () => { await guild.setName(novo, ctx.motivo); } } };
+    }
+    const achar = (tipo, alvo) => {
+      const serve = (c) => !c.isThread?.() && (tipo ? TIPO_CANAL['apagar' + tipo]?.(c) : !!tipoDoCanal(c));
+      const lista = [
+        ...[...guild.channels.cache.values()].filter(serve).map((c) => ({ id: c.id, nome: c.name })),
+        ...(!tipo || tipo === 'cargo' ? [...guild.roles.cache.values()].filter((r) => r.id !== guild.id).map((r) => ({ id: r.id, nome: r.name })) : []),
+      ];
+      const cargoId = /^<@&(\d+)>$/.exec(alvo)?.[1];
+      return escolherCanal(lista, cargoId || alvo);
+    };
+    const { tipo, alvo } = lerAlvo(args[0]);
+    let r = achar(tipo, alvo);
+    if (r.erro === 'nenhum' && tipo) { const r2 = achar(null, args[0]); if (r2.id) r = r2; } // o canal se chama mesmo "canal geral"
+    if (r.erro) return { ok: false, texto: r.erro === 'varios' ? a.alvoVarios(r.nomes) : a.alvoNenhum(limpa(args[0], 60)) };
+    const canal = r.especial === 'aqui' ? ctx.est.texto : r.especial === 'call' ? ctx.est.voz : guild.channels.cache.get(r.id);
+    const cargo = canal ? null : guild.roles.cache.get(r.id);
+    const barra = canal ? barraCanal(ctx, canal) : barraCargo(ctx, cargo);
+    if (barra) return { ok: false, texto: barra };
+    const onde = canal ? nomeAlvo(a, canal) : `${a.tipoAlvo.cargo} ${cargo.name}`;
+    return { confirmar: { acao: a.acao.renomear(onde, novo), fazer: async () => { await (canal || cargo).setName(novo, ctx.motivo); } } };
+  };
+
+  FAZ.apelido = async (ctx) => {
+    const { args, a, dono, guild } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.apelido };
+    const { membro, erro } = await acharPessoa(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    if (membro.id === guild.ownerId) return { ok: false, texto: a.apelidoDono };
+    const proprio = membro.id === dono.id;
+    if ((!proprio && !acimaDe(dono, membro)) || !acimaDe(guild.members.me, membro)) return { ok: false, texto: a.naoMexe(membro.displayName) };
+    if (!dono.permissions.has(proprio ? P.ChangeNickname : P.ManageNicknames)) return { ok: false, texto: a.donoNaoPode(dono.displayName, a.servidor) };
+    if (!guild.members.me.permissions.has(P.ManageNicknames)) return { ok: false, texto: a.apelidoSemPermissao };
+    const novo = DESLIGAR.has(normNome(args[1])) ? '' : limpa(args.slice(1).join(' '), 200);
+    if (novo.length > 32) return { ok: false, texto: a.longo(32) };
+    return { confirmar: { acao: a.acao.apelido(membro.displayName, novo), fazer: async () => { await membro.setNickname(novo || null, ctx.motivo); } } };
+  };
+
+  // Muda o canal de categoria. As permissões dele ficam como estão.
+  FAZ.categoria = async (ctx) => {
+    const { args, a } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.categoria };
+    const { canal, erro } = canalPedido(ctx, args[0], (c) => DE_TEXTO.has(c.type) || DE_VOZ.has(c.type));
+    if (erro) return { ok: false, texto: erro };
+    let cat = null;
+    if (!NINGUEM.has(normNome(args[1]))) {
+      const r = canalPedido(ctx, lerAlvo(args[1]).alvo, (c) => c.type === ChannelType.GuildCategory);
+      if (r.canal?.type !== ChannelType.GuildCategory) return { ok: false, texto: r.erro && !r.nenhum ? r.erro : a.categoriaNenhuma(limpa(args[1], 60)) };
+      cat = r.canal;
+    }
+    const barra = barraCanal(ctx, canal) || (cat && barraCanal(ctx, cat));
+    if (barra) return { ok: false, texto: barra };
+    return { confirmar: { acao: a.acao.categoria(nomeCanal(canal), cat?.name), fazer: async () => { await canal.setParent(cat?.id ?? null, { lockPermissions: false, reason: ctx.motivo }); } } };
+  };
+
+  FAZ.lento = async (ctx) => {
+    const { args, a } = ctx;
+    const seg = lerLento(args[1]);
+    if (args.length < 2 || seg == null) return { ok: false, texto: a.uso.lento };
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const barra = barraCanal(ctx, canal);
+    if (barra) return { ok: false, texto: barra };
+    return { confirmar: { acao: a.acao.lento(nomeCanal(canal), seg), fazer: async () => { await canal.setRateLimitPerUser(seg, ctx.motivo); } } };
+  };
+
+  FAZ.limite = async (ctx) => {
+    const { args, a } = ctx;
+    const n = DESLIGAR.has(normNome(args[1])) ? 0 : /^\d{1,2}(\s|$)/.test(args[1] || '') ? parseInt(args[1], 10) : null;
+    if (args.length < 2 || n == null) return { ok: false, texto: a.uso.limite };
+    const { canal, erro } = canalPedido(ctx, args[0], (c) => VOZ.has(c.type));
+    if (erro) return { ok: false, texto: erro };
+    if (!canal.isVoiceBased()) return { ok: false, texto: a.uso.limite };
+    const barra = barraCanal(ctx, canal);
+    if (barra) return { ok: false, texto: barra };
+    return { confirmar: { acao: a.acao.limite(nomeCanal(canal), n), fazer: async () => { await canal.setUserLimit(n, ctx.motivo); } } };
+  };
+
+  // Cargo novo sai sem permissão nenhuma: poder, só o dono dá, no Discord.
+  FAZ.novocargo = async (ctx) => {
+    const { args, a, guild } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso.novocargo };
+    const nome = limpa(args[0], 100);
+    const cor = args[1] ? lerCor(args[1]) : 0;
+    if (cor == null) return { ok: false, texto: a.corRuim };
+    const barra = barraCargo(ctx, null);
+    if (barra) return { ok: false, texto: barra };
+    return { confirmar: { acao: a.acao.novocargo(nome), fazer: async () => { await guild.roles.create({ name: nome, colors: { primaryColor: cor }, permissions: [], reason: ctx.motivo }); } } };
+  };
+
+  FAZ.corcargo = async (ctx) => {
+    const { args, a } = ctx;
+    if (args.length < 2) return { ok: false, texto: a.uso.corcargo };
+    const { cargo, erro } = acharCargo(ctx, args[0]);
+    if (erro) return { ok: false, texto: erro };
+    const cor = lerCor(args[1]);
+    if (cor == null) return { ok: false, texto: a.corRuim };
+    const barra = barraCargo(ctx, cargo);
+    if (barra) return { ok: false, texto: barra };
+    return { confirmar: { acao: a.acao.corcargo(cargo.name, limpa(args[1], 20)), fazer: async () => { await cargo.setColors({ primaryColor: cor }, ctx.motivo); } } };
+  };
+
+  FAZ.cargos = async ({ a, guild }) => ({
+    ok: true,
+    texto: a.cargosLista([...guild.roles.cache.values()].filter((r) => r.id !== guild.id && !r.managed).sort((x, y) => y.position - x.position).map((r) => r.name).join(', ').slice(0, 1800)),
+  });
+
+  // Quem está em cada call que o dono enxerga.
+  FAZ.pessoas = async ({ a, guild, dono }) => ({
+    ok: true,
+    texto: a.pessoasLista([...guild.channels.cache.values()].filter((c) => VOZ.has(c.type) && c.permissionsFor(dono)?.has(P.ViewChannel))
+      .map((c) => [c, [...(c.members?.values() || [])].filter((m) => !m.user.bot).map((m) => m.displayName)])
+      .filter(([, g]) => g.length).map(([c, g]) => `${nomeCanal(c)} (${g.join(', ')})`).join('; ').slice(0, 1800)),
+  });
+
+  // ---------- Ler e acompanhar um chat ----------
+  // O texto das mensagens só vai pra página da IA: nunca pro diário, pro
+  // histórico nem pro #muse-comandos. Canal que nem todo mundo vê espera o dono.
+
+  const linhaChat = (a, m) => `${limpa(m.member?.displayName || m.author?.globalName || m.author?.username, 40) || '?'}: ${limpa(m.cleanContent ?? m.content, 300) || a.chatAnexo}`;
+  // As mais novas que couberem.
+  const cabe = (linhas, max = 2300) => { const l = [...linhas]; while (l.length > 1 && l.join('\n').length > max) l.shift(); return l.join('\n').slice(0, max); };
+
+  async function chatPedido(ctx) {
+    const { args, a, dono, guild } = ctx;
+    const { canal, erro } = canalPedido(ctx, args[0]);
+    if (erro) return { erro };
+    const precisa = [P.ViewChannel, P.ReadMessageHistory];
+    if (!canal.permissionsFor(dono)?.has(precisa)) return { erro: a.donoNaoPode(dono.displayName, nomeCanal(canal)) };
+    if (!canal.permissionsFor(guild.members.me)?.has(precisa)) return { erro: a.botNaoPode(nomeCanal(canal)) };
+    return { canal, privado: !canal.permissionsFor(guild.roles.everyone)?.has(P.ViewChannel) };
+  }
+  const ultimas = async (a, canal, n) => [...(await canal.messages.fetch({ limit: n })).values()]
+    .sort((x, y) => x.createdTimestamp - y.createdTimestamp).filter((m) => !m.system).map((m) => linhaChat(a, m));
+
+  FAZ.ler = async (ctx) => {
+    const { args, a } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso.ler };
+    const { canal, privado, erro } = await chatPedido(ctx);
+    if (erro) return { ok: false, texto: erro };
+    const n = Math.min(50, Math.max(1, parseInt(String(args[1] || '').replace(/\D/g, ''), 10) || 20));
+    const ler = async () => a.chatLido(nomeCanal(canal), cabe(await ultimas(a, canal, n)));
+    if (privado) return { confirmar: { acao: a.acao.ler(nomeCanal(canal)), sempre: true, fazer: async () => ({ praIa: await ler() }) } };
+    return { ok: true, texto: await ler() };
+  };
+
+  // Um chat por call. Cada mensagem nova atualiza a resposta deste comando na página.
+  FAZ.acompanhar = async (ctx) => {
+    const { args, a, est, de, cmd } = ctx;
+    if (!args[0]) return { ok: false, texto: a.uso.acompanhar };
+    if (DESLIGAR.has(normNome(args[0]))) {
+      clearTimeout(est.chat?.timer);
+      est.chat = null;
+      return { ok: true, texto: a.chatParou };
+    }
+    const { canal, privado, erro } = await chatPedido(ctx);
+    if (erro) return { ok: false, texto: erro };
+    const ligar = async () => {
+      const linhas = await ultimas(a, canal, 10);
+      clearTimeout(est.chat?.timer);
+      est.chat = { canal: canal.id, onde: nomeCanal(canal), linhas, de, id: cmd.id, a, timer: null };
+      return a.chatVivo(nomeCanal(canal), cabe(linhas));
+    };
+    if (privado) return { confirmar: { acao: a.acao.acompanhar(nomeCanal(canal)), sempre: true, fazer: async () => ({ praIa: await ligar() }) } };
+    return { ok: true, texto: await ligar() };
+  };
+
+  function noChat(est, canalId, linha) {
+    const c = est.chat;
+    if (c?.canal !== canalId) return;
+    c.linhas.push(linha);
+    if (c.linhas.length > 15) c.linhas.shift();
+    // Junta o que chegar no mesmo segundo e meio.
+    c.timer ||= setTimeout(() => {
+      c.timer = null;
+      if (est.chat === c) est.ponte.responder(c.de, c.id, true, c.a.chatVivo(c.onde, cabe(c.linhas)));
+    }, 1500);
+  }
+  // Toda mensagem de gente num canal: vai pra IA que acompanha ele.
+  function aoMensagem(m) {
+    for (const est of pontes.values()) if (est.chat?.canal === m.channelId) noChat(est, m.channelId, linhaChat(est.chat.a, m));
+  }
 
   // ---------- Enquete e sorteio ----------
 
@@ -1241,7 +1470,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     // Trava do bot, que não depende da IA obedecer: sem o dono do servidor falar
     // ou escrever na call nos últimos 2 minutos, o comando (até postar) espera ele
     // clicar em Confirmar. Ninguém usa a IA principal "em nome dele" sem ele ali.
-    const leSo = c.nome === 'resumo' && !c.args[0]; // resumo só pra IA: não muda nada
+    const leSo = ['cargos', 'pessoas', 'ler', 'acompanhar', ...LEITURA_EXTRA].includes(c.nome) || (c.nome === 'resumo' && !c.args[0]); // só pra IA ler: não muda nada
     const donoAqui = Date.now() - (est.falaDono || 0) < DONO_RECENTE;
     // O que o dono escolheu pra este comando (painel ou nível).
     const modo = modoDe(servidores[guild.id], c.nome, PEDE_CONFIRMACAO.has(c.nome));
@@ -1282,7 +1511,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
       return pedirConfirmacao(ctx, r.confirmar);
     }
     // O resumo vai inteiro pra IA, mas não pro histórico (é a conversa da call).
-    auditar(est, rotulo, nome, r.ok ? 'ok' : 'recusado', c.nome === 'resumo' && r.ok ? '' : r.texto);
+    auditar(est, rotulo, nome, r.ok ? 'ok' : 'recusado', ['resumo', 'ler', 'acompanhar', 'pessoas', ...LEITURA_EXTRA].includes(c.nome) && r.ok ? '' : r.texto);
     return resp(r.ok, r.texto);
   }
 
@@ -1303,10 +1532,11 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     const fim = await Promise.race([tarefa.then((t) => ({ t }), (e) => ({ e })), new Promise((r) => setTimeout(() => r('espera'), 15000))]);
     if (fim === 'espera') {
       resp(null, a.esperaDiscord);
-      return tarefa.then((t) => resp(true, pronto(t)), (e) => resp(false, erro(e)));
+      return tarefa.then((t) => { const x = pronto(t); return resp(true, t?.praIa ?? x); }, (e) => resp(false, erro(e)));
     }
     if (fim.e) return resp(false, erro(fim.e));
-    return resp(true, pronto(fim.t));
+    const texto = pronto(fim.t);
+    return resp(true, fim.t?.praIa ?? texto);
   }
 
   async function pedirConfirmacao(ctx, { acao, fazer, longo = false }, aviso = null) {
@@ -1381,7 +1611,7 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
         const texto = typeof t === 'string' ? t : a.feito(p.acao.split('\n')[0]);
         i.editReply({ content: p.base + '\n\n✅ ' + texto }).catch(() => {});
         registrar(p);
-        avisar(true, texto);
+        avisar(true, t?.praIa ?? texto);
       }, (e) => {
         auditar(p.est, p.rotulo, p.nome, 'falhou', e.message, { postar: false });
         i.editReply({ content: p.base + '\n\n⚠️ ' + a.falhou(e.message) }).catch(() => {});
@@ -1397,11 +1627,16 @@ export function criarComandos({ client, log, servidores, salvarServidores, salva
     auditar(p.est, p.rotulo, p.nome, 'confirmado', texto);
     await i.editReply({ content: p.base + '\n\n✅ ' + texto }).catch(() => {});
     registrar(p);
-    return avisar(true, texto);
+    return avisar(true, fim.t?.praIa ?? texto); // o que foi lido só vai pra IA
   }
 
+  Object.assign(FAZ, criarExtras({
+    normNome, DESLIGAR, LIGAR, canalPedido, acharPessoa, acharCargo, acimaDe, alvoModeracao, barraCargo, barraCanal, nomeAlvo, nomeCanal, sozinhaCom, protegido,
+    pintor, cotaImagem, lerQuando, mostrarHora, fusoDe, escolherEvento, postarComoMuse, noChat, linhaChat, criarCanal,
+  }));
+
   return {
-    aoComandoMuse, aoBotao, aoEntrouNoServidor, vigiarLembretes, verLembretes, anotar, fimDaCall, marcarPrincipal, principalDe, verHistorico,
+    aoComandoMuse, aoMensagem, aoBotao, aoEntrouNoServidor, vigiarLembretes, verLembretes, anotar, fimDaCall, marcarPrincipal, principalDe, verHistorico,
     resumoConfig, mudarAutonomia, autonomiaDe,
   };
 }
